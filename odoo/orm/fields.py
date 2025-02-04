@@ -278,7 +278,6 @@ class Field[T]:
 
     name: str = ''                      # name of the field
     model_name: str = ''                # name of the model of this field
-    comodel_name: str | None = None     # name of the model of values (if relational)
 
     store: bool = True                  # whether the field is stored in database
     index: str | None = None            # how the field is indexed in database
@@ -592,7 +591,7 @@ class Field[T]:
                     field_model = model.env[field_model_name]
                     field = field_model._fields[field_name]
                     depends_context.extend(field.get_depends(field_model)[1])
-                    field_model_name = field.comodel_name
+                    field_model_name = field.comodel_name if field.relational else None
                 depends_context = tuple(unique(depends_context))
             return [self.related], depends_context
 
@@ -627,6 +626,10 @@ class Field[T]:
         field_seq = []
         model_name = self.model_name
         for name in self.related.split('.'):
+            if not model_name:
+                raise ValueError(
+                    f"Field {name} is not reachable."
+                )
             field = model.pool[model_name]._fields.get(name)
             if field is None:
                 raise KeyError(
@@ -635,7 +638,7 @@ class Field[T]:
             if not field._setup_done:
                 field.setup(model.env[model_name])
             field_seq.append(field)
-            model_name = field.comodel_name
+            model_name = field.comodel_name if field.relational else None
 
         # check type consistency
         if self.type != field.type:
@@ -806,7 +809,7 @@ class Field[T]:
         for fname in self.related.split('.'):
             field = records.env[model_name]._fields[fname]
             field_seq.append(field)
-            model_name = field.comodel_name
+            model_name = field.comodel_name if field.relational else None
 
         # build the domain backwards with the any operator
         domain = Domain(field_seq[-1].name, operator, value)
@@ -817,7 +820,6 @@ class Field[T]:
         return domain
 
     # properties used by setup_related() to copy values from related field
-    _related_comodel_name = property(attrgetter('comodel_name'))
     _related_string = property(attrgetter('string'))
     _related_help = property(attrgetter('help'))
     _related_groups = property(attrgetter('groups'))
@@ -865,6 +867,10 @@ class Field[T]:
             check_precompute = self.precompute
 
             for index, fname in enumerate(dotnames.split('.')):
+                if not model_name:
+                    raise ValueError(
+                        f"Field {fname} is not reachable."
+                    )
                 Model = registry[model_name]
                 if Model0._transient and not Model._transient:
                     # modifying fields on regular models should not trigger
@@ -913,7 +919,7 @@ class Field[T]:
                 if check_precompute and field.type == 'many2one':
                     check_precompute = False
 
-                model_name = field.comodel_name
+                model_name = field.comodel_name if field.relational else None
 
     ############################################################################
     #
