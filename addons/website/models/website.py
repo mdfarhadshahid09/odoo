@@ -285,6 +285,8 @@ class Website(models.CachedModel):
             groups = self.env['res.groups'].concat(self.env.ref(it) for it in all_user_groups.split(','))
             groups.write({'implied_ids': [(4, self.env.ref('website.group_multi_website').id)]})
 
+        self._ensure_default_website_consistency()
+
         return websites
 
     def write(self, vals):
@@ -332,6 +334,9 @@ class Website(models.CachedModel):
         # invalidate cache for `company.website_id` to be recomputed
         if 'sequence' in values or 'company_id' in values:
             (original_company | self.company_id)._compute_website_id()
+
+        if 'sequence' in values:
+            self._ensure_default_website_consistency()
 
         return result
 
@@ -388,6 +393,76 @@ class Website(models.CachedModel):
         for website in self.filtered('homepage_url'):
             if not website.homepage_url.startswith('/'):
                 raise ValidationError(_("The homepage URL should be relative and start with '/'."))
+
+    @api.model
+    def _ensure_default_website_consistency(self):
+        """
+        Ensure the website.default_website record
+        points to the first website by sequence
+        """
+        first_website = self.sudo().search([], limit=1, order='sequence, id')
+        default_website = self.env.ref("base.default_website", raise_if_not_found=False)
+        if not first_website:
+            return
+        if not default_website:
+            # Set the first website as default one
+            self.env['ir.model.data'].create({
+                'name': 'default_website',
+                'module': 'base',
+                'model': 'website',
+                'res_id': first_website.id,
+            })
+            return
+
+        if default_website.id != first_website.id:
+            default_website_data = self.env['ir.model.data'].search([
+                ('module', '=', 'base'),
+                ('name', '=', 'default_website'),
+                ('model', '=', 'website'),
+            ], limit=1)
+
+            existing_settings = filter(lambda s: s in self._fields, self._get_settings_to_copy_onto_new_default_website())
+            transferred_settings = []
+            for s in existing_settings:
+                if default_website[s] and not first_website[s]:
+                    # If s is set in the old default website and not in the new
+                    # default website, transfer it
+                    first_website[s] = default_website[s]
+                    field_description = self.env['ir.model.fields'].search([
+                        ('name', '=', s),
+                        ('model', '=', 'website'),
+                    ], limit=1).field_description
+                    transferred_settings.append(field_description)
+
+            # Mark the first website as default
+            default_website_data.res_id = first_website.id
+            self.env['ir.model.data']._update_xmlids([{
+                'xml_id': 'base.default_website',
+                'record': first_website,
+                'noupdate': True,
+            }])
+
+            # Display a notification to inform the user
+            if len(transferred_settings) > 0:
+                self.env.user._bus_send("simple_notification", {
+                    'type': 'info',
+                    'title': _("Default website changed"),
+                    'message': _(
+                        'The new default website is %(default_website_name)s. '
+                        'The following default settings were copied from the old default website '
+                        'to the new one: %(transferred_settings)s. Note that these settings are still '
+                        'present on the old default website.',
+                        default_website_name=first_website.name,
+                        transferred_settings=", ".join(transferred_settings)),
+                    'sticky': True,
+                })
+            else:
+                self.env.user._bus_send("simple_notification", {
+                    'type': 'success',
+                    'title': _("Default website changed"),
+                    'message': _('The new default website is %(default_website_name)s.',
+                        default_website_name=first_website.name),
+                })
 
     @api.ondelete(at_uninstall=False)
     def _unlink_except_default_website(self):
@@ -2436,3 +2511,8 @@ class Website(models.CachedModel):
 
     def _is_tag_classes_watchlisted(self, tagName, atts):
         return self._get_blocked_iframe_containers_classes().intersection((atts.get('class') or '').split(' '))
+
+    @api.model
+    def _get_settings_to_copy_onto_new_default_website(self):
+        # This list is extended by other modules
+        return []
