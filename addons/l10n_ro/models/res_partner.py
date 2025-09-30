@@ -8,6 +8,7 @@
 # Copyright (C) 2009 (<http://www.filsystem.ro>)
 
 from odoo import api, fields, models
+from odoo.tools.business_data import split_vat
 
 
 class ResPartner(models.Model):
@@ -25,6 +26,6 @@ class ResPartner(models.Model):
         # In Romania, if you have a VAT number, it's also your company registry (CUI) number
         super()._compute_company_registry()
         for partner in self.filtered(lambda p: p.country_id.code == 'RO' and p.vat):
-            vat_country, vat_number = self._split_vat(partner.vat)
+            vat_country, vat_number = split_vat(partner.vat, default_country_code='RO')
             if vat_country in ('RO', '') and self._check_vat_number('RO', vat_number):
                 partner.company_registry = vat_number

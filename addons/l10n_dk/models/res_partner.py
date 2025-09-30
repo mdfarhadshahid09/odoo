@@ -5,6 +5,7 @@ from urllib import parse
 
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
+from odoo.tools.business_data import split_vat
 
 from odoo.addons.l10n_dk.tools.demo_utils import handle_demo
 
@@ -63,7 +64,7 @@ class ResPartner(models.Model):
         # In Denmark, if you have a VAT number, it's also your company registry (CVR) number
         super()._compute_company_registry()
         for partner in self.filtered(lambda p: p.country_id.code == 'DK' and p.vat):
-            vat_country, vat_number = self._split_vat(partner.vat)
+            vat_country, vat_number = split_vat(partner.vat)
             if vat_country in ('DK', '') and self._check_vat_number('DK', vat_number):
                 partner.company_registry = vat_number
 
@@ -86,7 +87,7 @@ class ResPartner(models.Model):
                 continue
             country_code = partner._deduce_country_code()
             if country_code == 'DK' and partner.nemhandel_identifier_type == '0184':
-                vat_country, vat_number = partner._split_vat(partner.company_registry or '')
+                vat_country, vat_number = split_vat(partner.company_registry or '')
                 partner.nemhandel_identifier_value = vat_number if vat_country == 'DK' else partner.company_registry
             elif country_code == 'DK':
                 partner.nemhandel_identifier_value = partner.nemhandel_identifier_value
