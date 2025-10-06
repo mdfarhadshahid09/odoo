@@ -39,6 +39,7 @@ const TRANSLATED_ATTRS = [
     "value",
     "data-oe-translate-src",
     "data-oe-translate-srcset",
+    "data-oe-translate-data-oe-expression",
 ];
 const TRANSLATION_ATTRIBUTES_SELECTOR = TRANSLATED_ATTRS.map(
     (att) => `[${att}*="data-oe-translation-source-sha="]`
@@ -233,7 +234,7 @@ export class TranslationPlugin extends Plugin {
         const translationRegex =
             /<span [^>]*data-oe-translation-source-sha="([^"]+)"[^>]*>([\s\S]*?)<\/span>/;
         const isEmpty = (el) => !el.hasChildNodes() || el.innerHTML.trim() === "";
-        const matchTag = (el) => el.matches("input, select, textarea, img");
+        const matchTag = (el) => el.matches("input, select, textarea, img, div");
 
         // Placeholder attributes on non-form elements (i.e. not input, select,
         // textarea) are intended for content editors, not visible text
@@ -241,7 +242,7 @@ export class TranslationPlugin extends Plugin {
         const placeholderEls = editableEls.filter(
             (el) =>
                 el.getAttribute("placeholder")?.includes("data-oe-translation-source-sha=") &&
-                !matchTag(el)
+                !el.matches("input, select, textarea")
         );
         for (const el of placeholderEls) {
             const translation = el.getAttribute("placeholder");
