@@ -59,6 +59,9 @@ class PaymentTransaction(models.Model):
             sales_orders = pending_tx.sale_order_ids.filtered(
                 lambda so: so.state in ["draft", "sent"]
             )
+            if pending_tx.provider_id._is_postpaid():
+                sales_orders.with_context(send_email=True).action_confirm()
+
             sales_orders.filtered(lambda so: so.state == "draft").with_context(
                 tracking_disable=True
             ).action_quotation_sent()

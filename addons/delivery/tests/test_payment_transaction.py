@@ -8,6 +8,11 @@ from odoo.addons.delivery.tests.cash_on_delivery_common import CashOnDeliveryCom
 
 @tagged("post_install", "-at_install")
 class TestCODPaymentTransaction(CashOnDeliveryCommon):
+    def setUp(self):
+        # enable_post_process_patcher=True prevents the call to _post_process() in payment_custom
+        self.enable_post_process_patcher = False
+        super().setUp()
+
     def test_choosing_cod_payment_confirms_order(self):
         order = self.sale_order
         self.free_delivery.allow_cash_on_delivery = True
@@ -20,6 +25,6 @@ class TestCODPaymentTransaction(CashOnDeliveryCommon):
             payment_method_id=self.cod_provider.payment_method_ids.id,
         )
         with mute_logger("odoo.addons.sale.models.payment_transaction"):
-            tx._post_process()
+            self._run_post_processing(tx)
 
         self.assertEqual(order.state, "sale")

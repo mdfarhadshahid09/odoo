@@ -29,6 +29,11 @@ class PaymentProvider(models.Model):
             vals["is_live"] = True
         return vals_list
 
+    def _is_postpaid(self):
+        """Override of `payment_custom` to return whether a provider is postpaid."""
+        self and self.ensure_one()
+        return True if self.custom_mode == "cash_on_delivery" else super()._is_postpaid()
+
     # === BUSINESS METHODS === #
 
     @api.model

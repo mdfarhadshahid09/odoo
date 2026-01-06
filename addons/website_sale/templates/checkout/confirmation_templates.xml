@@ -112,13 +112,14 @@
             t-att-data-order-tracking-info="json.dumps(order_tracking_info)"
         >
             <t t-set="tx_sudo" t-value="order.get_portal_last_transaction()"/>
+            <t t-set="order_payment_status" t-value="tx_sudo.provider_id._is_postpaid() and 'done' or tx_sudo.state"/>
             <t
                 t-set="alert_class"
                 t-value="
-                    (tx_sudo.state == 'pending' and 'alert-info') or
-                    (tx_sudo.state == 'done' and order.amount_total == tx_sudo.amount and 'alert-success') or
-                    (tx_sudo.state == 'done' and order.amount_total != tx_sudo.amount and 'alert-warning') or
-                    (tx_sudo.state == 'authorized' and 'alert-success') or
+                    (order_payment_status == 'pending' and 'alert-info') or
+                    (order_payment_status == 'done' and order.amount_total == tx_sudo.amount and 'alert-success') or
+                    (order_payment_status == 'done' and order.amount_total != tx_sudo.amount and 'alert-warning') or
+                    (order_payment_status == 'authorized' and 'alert-success') or
                     'alert-danger'"
             />
             <div
@@ -128,7 +129,7 @@
                 role="alert"
             >
                 <t t-out="tx_sudo._get_status_message(order=order)"/>
-                <t t-if="tx_sudo.provider_code == 'custom'">
+                <t t-if="tx_sudo._requires_communication_details()">
                     <div id="order_reference" t-if="order.reference" class="mt-2 mb-3">
                         <b>Communication: </b><span t-out='order.reference'/>
                     </div>

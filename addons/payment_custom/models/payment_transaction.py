@@ -32,6 +32,11 @@ class PaymentTransaction(models.Model):
             "url_params": {"reference": self.reference},
         }
 
+    def _requires_communication_details(self):
+        """Show the communication details for wire transfer transactions."""
+        self.ensure_one()
+        return self.payment_method_code == "wire_transfer"
+
     def _get_communication(self):
         """Return the communication the user should use for their transaction.
 
@@ -100,4 +105,5 @@ class PaymentTransaction(models.Model):
             and is_html_empty(status_message)
         ):
             return Markup("<h4>%s</h4>") % self.env._("Finalize your payment")
+
         return status_message

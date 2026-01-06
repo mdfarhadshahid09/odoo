@@ -768,6 +768,15 @@ class PaymentProvider(models.Model):
         """
         return False
 
+    def _is_postpaid(self):
+        """Return whether the provider is postpaid.
+
+        For a module to make the provider postpaid, it must override this method and return True.
+        :return: Whether the provider is postpaid.
+        :rtype: bool
+        """
+        return False
+
     def _get_validation_amount(self):
         """Return the amount to use for validation operations.
 
