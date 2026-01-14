@@ -87,6 +87,9 @@ export class BuilderList extends Component {
             "isEditable?": t.boolean(),
             "limit?": t.number(),
             "disableLastCheckedCheckbox?": t.boolean(),
+            "fullWidthDropdown?": t.boolean(),
+            "alternativeChoiceItemTemplate?": t.string(),
+            "emptyListMessage?": t.string(),
         },
         {
             addItemTitle: _t("Add"),
@@ -99,6 +102,7 @@ export class BuilderList extends Component {
             isEditable: true,
             limit: 50,
             disableLastCheckedCheckbox: false,
+            fullWidthDropdown: false,
         }
     );
 
