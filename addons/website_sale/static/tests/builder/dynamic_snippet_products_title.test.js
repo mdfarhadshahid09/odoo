@@ -54,6 +54,7 @@ test("dynamic snippet products: adjusts numberOfElements based on title position
     expect(snippetSelector).toHaveCount(1);
     await clickAndWait(snippetSelector);
     const snippetEl = queryOne(snippetSelector);
+    expect("[data-action-param='d-flex justify-content-between']").toHaveClass("active");
     await checkNumberOfElements(
         "s_dynamic_snippet_title_aside",
         "Section Title",
