@@ -21,6 +21,7 @@ import { url } from "@web/core/utils/urls";
 import { isBrowserSafari, isMobileOS } from "@web/core/browser/feature_detection";
 import { CallAction } from "@mail/discuss/call/common/call_actions";
 import { ACTION_TAGS } from "@mail/core/common/action";
+import { setupCallSuggestions } from "./call_suggestions";
 
 let sequence = 1;
 const getSequence = () => sequence++;
@@ -372,7 +373,11 @@ export class Rtc extends Record {
                 this.store["discuss.channel.rtc.session"].get(this._remotelyHostedSessionId)
             );
         },
+        onAdd() {
+            this._muteSuggestionCleanup = setupCallSuggestions(this.store);
+        },
         onDelete() {
+            this._muteSuggestionCleanup?.();
             if (this.channel) {
                 this.channel.promoteFullscreen = CALL_PROMOTE_FULLSCREEN.INACTIVE;
             }
@@ -429,6 +434,30 @@ export class Rtc extends Record {
     _crossTabTimeoutId;
     /** @type {number} count of how many times the p2p service attempted a connection recovery */
     _p2pRecoveryCount = 0;
+
+    callSuggestions = fields.Attr([], {
+        sort(s1, s2) {
+            return s2.priority - s1.priority;
+        },
+    });
+
+    get visibleCallSuggestion() {
+        return this.callSuggestions.find((s) => s.isVisible);
+    }
+
+    addCallSuggestion(targetActionId, id, priority = 10, config = {}) {
+        const existing = this.callSuggestions.find(
+            (s) => s.id === id && s.targetActionId === targetActionId
+        );
+        if (existing) {
+            return existing;
+        }
+        this.callSuggestions = [
+            ...this.callSuggestions,
+            { targetActionId, id, priority, ...config, isVisible: false },
+        ];
+        return this.callSuggestions.find((s) => s.id === id && s.targetActionId === targetActionId);
+    }
 
     /**
      * Whether this tab serves as a remote for a call hosted on another tab.
