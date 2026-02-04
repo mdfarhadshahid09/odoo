@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <record id="view_attendance_overtime_line_list" model="ir.ui.view">
-        <field name="name">hr.attendance</field>
-        <field name="model">hr.attendance</field>
-        <field name="inherit_id" ref="hr_attendance.hr_attendance_view_form"/>
+    <record id="hr_attendance_overtime_line_popover_view_list" model="ir.ui.view">
+        <field name="name">hr.attendance.overtime.line.popover.list.inherit.hr_holidays_attendance</field>
+        <field name="model">hr.attendance.overtime.line</field>
+        <field name="inherit_id" ref="hr_attendance.hr_attendance_overtime_line_popover_view_list"/>
         <field name="arch" type="xml">
             <field name="manual_duration" position="after">
-                <field name="compensable_as_leave" optional="show"/>
-                <field name="leave_compensation_rate" optional="show"/>
+                <field name="compensable_as_leave" string="Compensable as Time Off"/>
+                <field name="leave_compensation_rate" widget="percentage" string="Leave Earn Rate"/>
             </field>
         </field>
     </record>
