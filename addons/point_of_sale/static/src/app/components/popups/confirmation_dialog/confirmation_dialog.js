@@ -42,11 +42,13 @@ ConfirmationDialog.props = {
     ...ConfirmationDialog.props,
     getPayload: { type: Function, optional: true },
     showReloadButton: { type: Boolean, optional: true },
+    backdrop: { type: Boolean, optional: true },
 };
 
 ConfirmationDialog.defaultProps = {
     ...ConfirmationDialog.defaultProps,
     showReloadButton: false,
+    backdrop: false,
 };
 
 AlertDialog.props = {
