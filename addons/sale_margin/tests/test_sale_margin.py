@@ -1,13 +1,26 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+from unittest.mock import patch
+
 from odoo.fields import Command
-from odoo.tests import tagged
+from odoo.tests import Form, tagged
 
 from odoo.addons.sale.tests.common import SaleCommon
 
 
 @tagged("at_install", "-post_install")  # LEGACY at_install
 class TestSaleMargin(SaleCommon):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        tax_group = cls.env["account.tax.group"].create({"name": "Tax Group A"})
+        cls.tax_included = cls.env["account.tax"].create({
+            "name": "Tax with price include",
+            "amount": 10,
+            "price_include_override": "tax_included",
+            "tax_group_id": tax_group.id,
+        })
+
     def test_sale_margin(self):
         """Test the sale_margin module in Odoo."""
         self.product.standard_price = 700.0
@@ -148,3 +161,84 @@ class TestSaleMargin(SaleCommon):
         self.assertAlmostEqual(750.0, following_sale.order_line.purchase_price)
         self.assertAlmostEqual(2500.0, following_sale.order_line.margin)
         self.assertAlmostEqual(0.25, following_sale.order_line.margin_percent)
+
+    def test_margin_onchange(self):
+        self.product.write({
+            "standard_price": 50.0,
+            "list_price": 110.0,
+            "taxes_id": [Command.set(self.tax_included.ids)],
+        })
+        self._enable_discounts()
+
+        with Form(self.sale_order) as order_form, order_form.order_line.new() as sol:
+            sol.product_id = self.product
+            self.assertEqual(sol.price_unit, 110)
+            self.assertEqual(sol.margin, 50)
+            self.assertEqual(sol.margin_percent, 0.5)
+
+            sol.purchase_price = 45
+            sol.product_uom_qty = 3
+            sol.discount = 10
+            sol.margin = 555
+            self.assertEqual(sol.price_unit, 281.12, msg="Should be rounded")
+            self.assertEqual(
+                sol.margin,
+                555,
+                msg="Margin should not be recomputed from the new `price_unit` which would yield"
+                " a different result due to rounding (555.02).",
+            )
+            self.assertAlmostEqual(sol.margin_percent, 0.80432, places=5)
+
+    def test_margin_percentage_onchange(self):
+        self.product.write({
+            "standard_price": 50.0,
+            "list_price": 110.0,
+            "taxes_id": [Command.set(self.tax_included.ids)],
+        })
+        self._enable_discounts()
+
+        with Form(self.sale_order) as order_form, order_form.order_line.new() as sol:
+            sol.product_id = self.product
+            self.assertEqual(sol.price_unit, 110)
+            self.assertEqual(sol.margin, 50)
+
+            sol.purchase_price = 45
+            sol.product_uom_qty = 3
+            sol.discount = 10
+            sol.margin_percent = 0.66
+            self.assertEqual(sol.price_unit, 161.77, msg="Should be rounded")
+            self.assertEqual(
+                sol.margin_percent,
+                0.66,
+                msg="Margin (%) should not be recomputed from the new `price_unit` which would"
+                " yield a different result due to rounding (0.660009...).",
+            )
+            self.assertEqual(sol.margin, 262.07)
+
+    def test_change_margin_depends_field(self):
+        """Ensure margin onchanges don't trigger because of its recomputation."""
+        self.product.write({"standard_price": 50.0, "list_price": 100.0})
+        self._enable_discounts()
+
+        SOLType = self.registry["sale.order.line"]
+        with (
+            patch.object(
+                SOLType, "_set_price_incl_taxes", wraps=SOLType._set_price_incl_taxes, autospec=True
+            ) as set_price,
+            patch.object(
+                SOLType, "_compute_margin", wraps=SOLType._compute_margin, autospec=True
+            ) as compute_margin,
+            Form(self.sale_order) as order_form,
+            order_form.order_line.new() as sol,
+        ):
+            # product_id -> (price_unit -> price_subtotal, purchase_price) -> margin
+            sol.product_id = self.product
+            sol.product_uom_qty = 5  # product_uom_qty -> margin
+            sol.discount = 10  # discount -> price_subtotal -> margin
+
+        self.assertEqual(
+            compute_margin.call_count,
+            4,
+            msg="onchange first call + product_id + product_uom_qty + discount",
+        )
+        set_price.assert_not_called()
