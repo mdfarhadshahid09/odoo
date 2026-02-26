@@ -1,10 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-inherit="mail.Message" t-inherit-mode="extension">
-        <xpath expr="//div[@name='header']" position="after">
-            <div t-if="this.ratingValue" class="mb-2">
+        <xpath expr="//div[hasclass('o-mail-Message-core')]" position="attributes">
+            <attribute name="t-att-class">{ 'o-review-Message-core': this.env.displayRating and this.ratingValue }</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('o-mail-Message-sidebar')]" position="attributes">
+            <attribute name="t-att-class">{ 'align-items-start': !this.isAlignedRight, 'o-inChatWindow': this.env.inChatWindow, 'o-review-Message-sidebar': this.env.displayRating and this.ratingValue }</attribute>
+        </xpath>
+        <div name="header" position="inside">
+            <div t-if="this.ratingValue" class="w-100 mt-1">
                 <t t-call="portal_rating.rating_stars_static" val="this.ratingValue"/>
             </div>
+        </div>
+        <xpath expr="//div[hasclass('o-mail-Message-richBody')]" position="attributes">
+            <attribute name="t-custom-ref">reviewRichBody</attribute>
+            <attribute name="t-att-class">{ 'o-review-richBody': this.env.displayRating and this.ratingValue, 'o-review-body-expanded': this.env.displayRating and this.state.showFullBody }</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('o-mail-Message-richBody')]" position="after">
+            <button
+                t-if="this.env.displayRating and this.ratingValue and this.state.isBodyClamped"
+                class="o-review-show-more btn btn-link p-0 mt-1"
+                t-on-click="this.toggleBodyExpand"
+            >
+                <t t-if="this.state.showFullBody">Show less</t>
+                <t t-else="">Show more</t>
+            </button>
         </xpath>
         <xpath expr="//*[@t-custom-ref='messageContent']" position="inside">
             <!--Only possible if a rating is link to the message, for now we can't comment if no rating
@@ -12,10 +32,10 @@
                 is on the rating.rating model - one comment max) -->
             <div t-if="this.message.rating_id and this.message.rating_id.id" class="o_wrating_publisher_container">
                 <button t-if="this.store.self.is_user_publisher"
-                    t-attf-class="btn px-2 my-2 btn-sm border o_wrating_js_publisher_comment_btn {{ this.message.rating_id.publisher_comment !== '' ? 'd-none' : '' }}"
+                    t-attf-class="btn px-2 my-2 mb-0 btn-sm border o_wrating_js_publisher_comment_btn {{ this.message.rating_id.publisher_comment !== '' ? 'd-none' : '' }}"
                     t-att-data-mes_index="this.message.rating_id.mes_index"
                     t-on-click="this.onClikEditComment">
-                    <i class="fa fa-comment text-muted me-1"/>Comment
+                    <i class="fa fa-comment-o text-muted me-1"/>Comment
                 </button>
                 <div t-if="this.state.editRating" class="mt-2">
                     <Composer autofocus="true" composer="this.message.composer" onDiscardCallback.bind="this.exitEditCommentMode" onPostCallback.bind="this.exitEditCommentMode" mode="'compact'"/>
@@ -50,7 +70,7 @@
                             </div>
                             <div class="position-relative d-flex">
                                 <div class="min-w-0 position-relative d-flex overflow-x-auto d-inline-block">
-                                    <div class="o-mail-Message-bubble rounded-bottom-3 position-absolute top-0 start-0 w-100 h-100 bg-info-light opacity-25 rounded-end-3"/>
+                                    <div class="o-mail-Message-bubble rounded-bottom-3 position-absolute top-0 start-0 w-100 h-100 opacity-25 rounded-end-3"/>
                                     <div class="position-relative text-break o-mail-Message-body mb-0 py-2 px-3 align-self-start rounded-end-3 rounded-bottom-3">
                                         <p><t t-out="this.message.rating_id.publisher_comment"/></p>
                                     </div>

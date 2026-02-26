@@ -34,7 +34,4 @@ patch(Chatter.prototype, {
         );
     },
 
-    get extraMessageFetchRouteParams() {
-        return super.extraMessageFetchRouteParams;
-    },
 });
