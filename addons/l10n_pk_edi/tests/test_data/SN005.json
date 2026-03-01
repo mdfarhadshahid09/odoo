@@ -1,0 +1,36 @@
+{
+  "invoiceType": "Sale Invoice",
+  "invoiceDate": "2026-06-02",
+  "sellerNTNCNIC": "",
+  "sellerBusinessName": "Test Seller Company",
+  "sellerProvince": "SINDH",
+  "sellerAddress": "Plot 1 Block A SITE Area Karachi Sindh Pakistan",
+  "buyerNTNCNIC": "0000000",
+  "buyerBusinessName": "Shahid Afridi",
+  "buyerProvince": "BALOCHISTAN",
+  "buyerAddress": "Street 1 Street 2 Karachi Balochistan Pakistan",
+  "buyerRegistrationType": "Unregistered",
+  "invoiceRefNo": "SN005-INV-001",
+  "scenarioId": "SN005",
+  "items": [
+    {
+      "hsCode": "0101.2100",
+      "productDescription": "Reduced Rate Dummy FBR Product",
+      "rate": "5%",
+      "uoM": "Numbers, pieces, units",
+      "quantity": 1.0,
+      "totalValues": 105.0,
+      "valueSalesExcludingST": 100.0,
+      "fixedNotifiedValueOrRetailPrice": "",
+      "salesTaxApplicable": 5.0,
+      "salesTaxWithheldAtSource": 0.0,
+      "extraTax": "",
+      "furtherTax": 0.0,
+      "sroScheduleNo": "Eighth Schedule Table 1",
+      "fedPayable": 0.0,
+      "discount": 0.0,
+      "saleType": "Goods at Reduced Rate",
+      "sroItemSerialNo": "2"
+    }
+  ]
+}
