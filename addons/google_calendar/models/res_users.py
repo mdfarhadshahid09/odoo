@@ -164,6 +164,7 @@ class ResUsers(models.Model):
     def stop_google_synchronization(self):
         self.ensure_one()
         self.sudo().google_synchronization_stopped = True
+        self.sudo().google_account_email = False
 
     def restart_google_synchronization(self):
         self.ensure_one()
@@ -190,6 +191,10 @@ class ResUsers(models.Model):
         res = super().check_calendar_credentials()
         res['google_calendar'] = self._has_setup_credentials()
         return res
+
+    def get_calendar_email(self):
+        self.ensure_one()
+        return self.sudo().google_account_email or super().get_calendar_email()
 
     def check_synchronization_status(self):
         res = super().check_synchronization_status()
