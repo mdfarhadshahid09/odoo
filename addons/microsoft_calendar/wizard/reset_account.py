@@ -31,4 +31,5 @@ class MicrosoftCalendarAccountReset(models.TransientModel):
         })
 
         self.user_id.stop_microsoft_synchronization()
+        self.user_id._set_microsoft_auth_tokens(False, False, 0)
         return {'type': 'ir.actions.client', 'tag': 'reload'}
