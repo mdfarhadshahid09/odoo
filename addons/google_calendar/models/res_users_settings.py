@@ -13,6 +13,7 @@ class ResUsersSettings(models.Model):
     _inherit = "res.users.settings"
 
     # Google Calendar tokens and synchronization information.
+    google_account_email = fields.Char("Google Calendar Email", copy=False, groups='base.group_system')
     google_calendar_rtoken = fields.Char('Refresh Token', copy=False, groups='base.group_system')
     google_calendar_token = fields.Char('User token', copy=False, groups='base.group_system')
     google_calendar_token_validity = fields.Datetime('Token Validity', copy=False, groups='base.group_system')
@@ -25,6 +26,7 @@ class ResUsersSettings(models.Model):
     def _get_fields_blacklist(self):
         """ Get list of google fields that won't be formatted in session_info. """
         google_fields_blacklist = [
+            'google_account_email',
             'google_calendar_rtoken',
             'google_calendar_token',
             'google_calendar_token_validity',

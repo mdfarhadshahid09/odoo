@@ -27,8 +27,14 @@ class MicrosoftAuth(http.Controller):
                 redirect_uri=f'{base_url}/microsoft_account/authentication'
             )
             request.env.user._set_microsoft_auth_tokens(access_token, refresh_token, ttl)
+
+            self._post_microsoft_auth_success_hook(access_token)
             return request.redirect(url_return)
         elif kw.get('error'):
             return request.redirect("%s%s%s" % (url_return, "?error=", kw['error']))
         else:
             return request.redirect("%s%s" % (url_return, "?error=Unknown_error"))
+
+    def _post_microsoft_auth_success_hook(self, token):
+        """ Hook, which can be used in overrides to do something when the user has successfully logged in with Microsoft """
+        return
