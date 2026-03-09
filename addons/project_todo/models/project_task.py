@@ -21,6 +21,16 @@ class ProjectTask(models.Model):
                     vals['name'] = self.env._('Untitled to-do')
         return super().create(vals_list)
 
+    @api.onchange('project_id')
+    def _onchange_project_id(self):
+        """ Automatically clean up assignees in the popup the moment a project is selected """
+        if self.project_id and self.user_ids:
+            valid_users = self.user_ids.filtered(
+                lambda u: u.has_group('project.group_project_user')
+            )
+            if len(valid_users) != len(self.user_ids):
+                self.user_ids = valid_users or self.env.user
+
     def action_convert_to_task(self):
         self.ensure_one()
         self.company_id = self.project_id.company_id
