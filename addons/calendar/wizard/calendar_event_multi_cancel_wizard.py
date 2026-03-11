@@ -23,6 +23,8 @@ class CalendarEventMultiCancelWizard(models.TransientModel):
     def action_send_mails_and_delete(self):
         self.env['mail.mail'].sudo().create([
             wizard._prepare_mail_values() for wizard in self.cancel_wizard_ids
-            if wizard.calendar_event_id.partner_ids != self.env.user.partner_id and wizard.calendar_event_id.start > fields.Datetime.now()
+            if wizard.calendar_event_id.partner_ids != self.env.user.partner_id
+               and wizard.calendar_event_id.start > fields.Datetime.now()
+               and not wizard.calendar_event_id.is_draft
         ])
         return self.action_delete()

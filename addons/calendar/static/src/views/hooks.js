@@ -13,10 +13,11 @@ export function useDeleteCalendarEvent({ model }) {
     const deleteRecordWithConfirmation = useDeleteRecords(model);
     const orm = useService("orm");
 
-    return async ({ resId, currentAttendeeId, currentStatus, organizerId, partnerIds, recurrency, start, deleteConfirmationDialogProps, nextAction }) => {
+    return async ({ resId, currentAttendeeId, currentStatus, isDraft, organizerId, partnerIds, recurrency, start, deleteConfirmationDialogProps, nextAction }) => {
         if (user.isAdmin || user.userId === organizerId) {
             if (
                 start >= luxon.DateTime.now()
+                && !isDraft
                 && (recurrency || !(partnerIds.length === 1 && partnerIds[0] === user.partnerId))
             ) {
                 const actionOpenDeleteWizard = await orm.call("calendar.event", "action_open_delete_wizard", [resId, currentAttendeeId, nextAction]);
@@ -54,6 +55,7 @@ export function useDeleteCalendarEvents({ model }) {
                 const partnerIds = record.data.partner_ids.resIds;
                 if (
                     record.data.start >= luxon.DateTime.now()
+                    && !record.data.is_draft
                     && (record.data.recurrency || !(partnerIds.length === 1 && partnerIds[0] === user.partnerId))
                 ) {
                     isDeleteWizardRequired = true;
