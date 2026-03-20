@@ -114,7 +114,7 @@ export class ConfirmationPage extends Component {
      */
     async printOrderChanges() {
         const order = this.confirmedOrder;
-        if (!order) {
+        if (!order || !order.access_token) {
             return;
         }
 
