@@ -377,3 +377,14 @@ class ProductProduct(models.Model):
     def _apply_taxes_to_price(self, *args, **kwargs):
         self.ensure_one()
         return self.product_tmpl_id._apply_taxes_to_price(*args, product=self, **kwargs)
+
+    def _is_out_of_stock_for_website(self, warehouse):  # noqa: ARG002
+        """Return whether this variant is out of stock for the given warehouse.
+
+        Overridden in website_sale_stock where stock fields are available.
+
+        :param stock.warehouse warehouse: website warehouse (may be empty)
+        :return: True if the variant is out of stock
+        :rtype: bool
+        """
+        return False
