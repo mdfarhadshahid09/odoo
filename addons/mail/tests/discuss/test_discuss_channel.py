@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from freezegun import freeze_time
 from unittest.mock import patch
 from markupsafe import Markup
+from psycopg2 import errors
 
 from odoo import Command, fields
 from odoo.addons.base.models.avatar_mixin import get_random_ui_color_from_seed
@@ -1154,3 +1155,18 @@ class TestChannelInternals(MailCommon, HttpCase):
         actual_member_ids = [m.partner_id.id if m.partner_id else m.guest_id.id for m in channel.channel_member_ids]
         expected_member_ids = [self.partner_employee.id, self.guest.id, self.env.user.partner_id.id]
         self.assertCountEqual(actual_member_ids, expected_member_ids)
+
+    @mute_logger("odoo.sql_db")
+    def test_chat_cannot_be_duplicated_with_same_partners(self):
+        self.env["discuss.channel"]._get_or_create_chat(self.partner_employee.ids)
+        with self.assertRaises(errors.UniqueViolation):
+            self.env["discuss.channel"].create(
+                {
+                    "name": "Chat",
+                    "channel_type": "chat",
+                    "channel_member_ids": [
+                        Command.create({"partner_id": self.partner_employee.id}),
+                        Command.create({"partner_id": self.env.user.partner_id.id}),
+                    ],
+                }
+            )
