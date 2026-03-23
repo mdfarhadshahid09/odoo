@@ -243,17 +243,15 @@ export class CustomColorPicker extends Component {
     //--------------------------------------------------------------------------
 
     /**
-     * Updates input values, color preview, picker and slider pointer positions.
+     * Updates input value, color preview, picker and slider pointer positions.
      *
      * @private
      */
     _updateUI() {
-        // Update inputs
-        for (const [color, value] of Object.entries(this.colorComponents)) {
-            const input = this.el.querySelector(`.o_${color}_input`);
-            if (input) {
-                input.value = value;
-            }
+        // Update hex input
+        const hexInput = this.el.querySelector(`.o_hex_input`);
+        if (hexInput) {
+            hexInput.value = this.colorComponents.hex;
         }
 
         // Update picker area and picker pointer position
