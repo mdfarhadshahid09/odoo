@@ -19,6 +19,16 @@ export class GDriveVideo extends AbstractThirdPartyVideo {
     }
 
     /**
+     * Returns the url for the thumbnail image of the video.
+     *
+     * @param {string} videoId
+     * @return {string} url
+     */
+    static getThumbnailUrl(videoId) {
+        return `https://drive.google.com/thumbnail?id=${videoId}`;
+    }
+
+    /**
      * Example urls are used to test that the urlMatcher regular expression
      * correctly identifies valid video urls and extracts the video ID.
      * Every urls in this object should be parsable by the urlMatcher.
