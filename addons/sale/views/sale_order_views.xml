@@ -447,10 +447,18 @@
                         <field name="transaction_count" widget="statinfo" string="Payments"/>
                     </button>
                 </div>
-                <div class="badge rounded-pill text-bg-secondary float-end fs-6 border-0"
-                    invisible="not locked">
-                    <i class="fa fa-lock"/>
-                    Locked
+                <div
+                    name="badges_div"
+                    class="position-absolute end-0 d-flex align-items-center gap-2 me-3"
+                >
+                    <div
+                        name="lock_badge"
+                        class="badge rounded-pill text-bg-secondary float-end fs-6 border-0"
+                        invisible="not locked"
+                    >
+                        <i class="fa fa-lock"/>
+                        Locked
+                    </div>
                 </div>
                 <div class="oe_title">
                     <h1 class="o_outlined">
