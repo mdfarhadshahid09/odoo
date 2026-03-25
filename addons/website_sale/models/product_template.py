@@ -1240,9 +1240,15 @@ class ProductTemplate(models.Model):
                 ])
             )
         if min_price:
-            domains.append([("list_price", ">=", min_price)])
+            if website.shop_split_variants:
+                domains.append([("product_variant_ids.lst_price", ">=", min_price)])
+            else:
+                domains.append([("list_price", ">=", min_price)])
         if max_price:
-            domains.append([("list_price", "<=", max_price)])
+            if website.shop_split_variants:
+                domains.append([("product_variant_ids.lst_price", "<=", max_price)])
+            else:
+                domains.append([("list_price", "<=", max_price)])
         if attribute_value_dict:
             domains.extend(self._get_attribute_value_domain(attribute_value_dict))
         search_fields = [

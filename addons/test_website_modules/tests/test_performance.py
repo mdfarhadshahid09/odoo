@@ -308,7 +308,7 @@ class TestWebsiteAllPerformance(TestWebsitePerformanceCommon, TestWebsitePriceLi
             'res_users': 1,
             'res_partner': 2,
             'product_category': 1,
-            'product_pricelist_item': 1,
+            'product_pricelist_item': 2,
             'account_tax': 1,
             'res_currency': 1,
             'product_ribbon': 1,
@@ -316,7 +316,7 @@ class TestWebsiteAllPerformance(TestWebsitePerformanceCommon, TestWebsitePriceLi
             'product_attribute': 1,
             'ir_attachment': 4,
             'product_image': 3,
-            'product_template_attribute_value': 1,
+            'product_template_attribute_value': 0,
             'ir_ui_view': 2,
             'website_menu': 1,
             'website_page': 1,
@@ -341,7 +341,8 @@ class TestWebsiteAllPerformance(TestWebsitePerformanceCommon, TestWebsitePriceLi
             queries['product_template_attribute_value'] += 3
 
         if self.env['res.groups']._is_feature_enabled('uom.group_uom'):
-            queries['uom_uom'] = 1
+            query_count += 2
+            queries['uom_uom'] = 2
 
         # To add queries count you must ask the permission to al
         return queries
