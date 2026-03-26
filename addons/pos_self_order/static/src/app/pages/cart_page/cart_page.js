@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "@web/owl2/utils";
 import { Component, proxy } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
+import { updateServiceFee } from "@point_of_sale/app/utils/service_fee";
 import { useSelfOrder } from "@pos_self_order/app/services/self_order_service";
 import { OrderWidget } from "@pos_self_order/app/components/order_widget/order_widget";
 import { PresetInfoPopup } from "@pos_self_order/app/components/preset_info_popup/preset_info_popup";
@@ -39,6 +40,17 @@ export class CartPage extends Component {
                 return [order.preset_id?.id, nonDeliveryTotal];
             }
         );
+        useLayoutEffect(
+            () => updateServiceFee(this.selfOrder.currentOrder, this.selfOrder.models),
+            () => {
+                const order = this.selfOrder.currentOrder;
+                const serviceFeeProductId = order.preset_id?.service_fee_product_id?.id;
+                const applicableTotal = order.lines
+                    .filter((l) => l.product_id?.id !== serviceFeeProductId)
+                    .reduce((sum, l) => sum + (l.qty || 0) * (l.price_unit || 0), 0);
+                return [order.preset_id?.id, applicableTotal];
+            }
+        );
     }
 
     get showCancelButton() {
@@ -62,7 +74,13 @@ export class CartPage extends Component {
                 ? order.unsentLines
                 : this.selfOrder.currentOrder.lines) || [];
 
-        return lines.filter((line) => !line.combo_parent_id);
+        const regularLines = [];
+        const serviceFeeLines = [];
+        for (const line of lines.filter((line) => !line.combo_parent_id)) {
+            (line.isServiceFeeLine() ? serviceFeeLines : regularLines).push(line);
+        }
+
+        return [...regularLines, ...serviceFeeLines];
     }
 
     get totalPriceAndTax() {
@@ -351,6 +369,12 @@ export class CartPage extends Component {
     isDeliveryLine(line) {
         const deliveryProductId = this.selfOrder.currentOrder.preset_id?.delivery_product_id?.id;
         return deliveryProductId && line.product_id?.id === deliveryProductId;
+    }
+
+    isServiceFeeLine(line) {
+        const serviceFeeProductId =
+            this.selfOrder.currentOrder.preset_id?.service_fee_product_id?.id;
+        return serviceFeeProductId && line.product_id?.id === serviceFeeProductId;
     }
 
     formatProductName(product) {

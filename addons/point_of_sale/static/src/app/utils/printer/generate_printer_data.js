@@ -182,6 +182,22 @@ export class GeneratePrinterData {
             const productData = { ...line.product_id.raw };
             productData.display_name = line.getFullProductName();
 
+            let serviceFeeAmount = false;
+            let serviceFeeDescription = false;
+            if (line.isServiceFeeLine()) {
+                const preset = line.order_id?.preset_id;
+                if (preset) {
+                    serviceFeeAmount =
+                        preset.service_fee_type === "percent"
+                            ? preset.service_fee_amount * 100 + "%"
+                            : line.currencyDisplayPrice;
+                    serviceFeeDescription =
+                        preset.service_fee_based_on === "pre_discount"
+                            ? _t(" (before discount)")
+                            : _t(" (after discount)");
+                }
+            }
+
             return {
                 ...line.raw,
                 product_data: productData,
@@ -189,6 +205,9 @@ export class GeneratePrinterData {
                 unit_price: line.currencyDisplayPriceUnit,
                 product_unit_price: line.product_id.displayPriceUnit,
                 price_subtotal_incl: line.currencyDisplayPrice,
+                is_service_fee: line.isServiceFeeLine(),
+                service_fee_amount: serviceFeeAmount,
+                service_fee_description: serviceFeeDescription,
             };
         });
     }
@@ -218,6 +237,17 @@ export class GeneratePrinterData {
                   this.formatCurrency(this.order.displayPrice * (p / 100)),
               ])
             : false;
+
+        const serviceFeeLines = this.order.serviceFeeLines;
+        let serviceFee = false;
+        const serviceFeeLine = serviceFeeLines?.[0];
+        if (serviceFeeLine) {
+            serviceFee = {
+                amount: serviceFeeLine.currencyDisplayPrice,
+                qty: serviceFeeLine.qty,
+                name: serviceFeeLine.getFullProductName(),
+            };
+        }
 
         return {
             order: this.order.raw,
@@ -249,6 +279,7 @@ export class GeneratePrinterData {
                 prices: this.generateTaxData(),
                 cashier_name: this.order.getCashierName(),
                 formated_date_order: this.order.formatDateOrTime("date_order", "datetime"),
+                service_fee: serviceFee,
             },
         };
     }
