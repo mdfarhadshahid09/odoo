@@ -4,14 +4,12 @@ import uuid
 
 from odoo import fields, models, api
 from odoo.fields import Domain
+from odoo.tools import SQL
 from odoo.tools.urls import urljoin as url_join
 
 
 class ResCompany(models.Model):
     _inherit = 'res.company'
-
-    def _default_company_token(self):
-        return str(uuid.uuid4())
 
     # TODO: Remove in master
     overtime_company_threshold = fields.Integer(string="Tolerance Time In Favor Of Company", default=0)
@@ -61,9 +59,8 @@ class ResCompany(models.Model):
     # ---------------------------------------------------------
     def _auto_init_attendance_kiosk_key(self):
         """ Generate different access tokens. """
-        self.env.cr.execute("SELECT id FROM %s WHERE attendance_kiosk_key IS NULL" % self._table)
-        attendance_ids = self.env.cr.dictfetchall()
-        values_args = [(attendance_id['id'], self._default_company_token()) for attendance_id in attendance_ids]
+        attendance_ids = self.env.execute_query_dict(SQL("SELECT id FROM %s WHERE attendance_kiosk_key IS NULL", SQL.identifier(self._table)))
+        values_args = [(attendance_id['id'], str(uuid.uuid4())) for attendance_id in attendance_ids]
         query = """
             UPDATE {table}
             SET attendance_kiosk_key = vals.token
