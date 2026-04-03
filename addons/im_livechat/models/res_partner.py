@@ -99,6 +99,7 @@ class ResPartner(models.Model):
                         % format_datetime(
                             self.env,
                             fields.Datetime.to_datetime(page["visited_at"]),
+                            # sudo: res.partner - reading member timezone is acceptable to format livechat history pages
                             tz=self.sudo().tz,
                         )
                         if page["visited_at"]
