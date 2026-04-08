@@ -116,3 +116,20 @@ class TestPoSSetup(TestPoSCommon):
         ], limit=1)
         self.assertTrue(card_pm)
         self.assertTrue(card_pm.outstanding_account_id)
+
+    def test_pos_sequence_update_on_warehouse_rename(self):
+        """ Test that point of sale sequence prefix is properly updated when warehouse is renamed. """
+        main_warehouse = self.env['stock.warehouse'].search([('company_id', '=', self.company.id)], limit=1)
+        new_warehouse = main_warehouse.copy()
+
+        pos_picking_type = new_warehouse.pos_type_id
+        self.assertTrue(pos_picking_type, "POS picking type must be generated for the copied warehouse.")
+
+        new_warehouse.write({'name': 'Test Renamed', 'code': 'TSTRN'})
+
+        expected_prefix = 'TSTRN/POS/'
+        self.assertEqual(
+            pos_picking_type.sequence_id.prefix,
+            expected_prefix,
+            "The POS type sequence prefix was not correctly updated."
+        )
