@@ -1,5 +1,6 @@
 import { onWillRender, useLayoutEffect, useRef } from "@web/owl2/utils";
-import { Component, effect, proxy } from "@odoo/owl";
+import { Component, effect, proxy, onMounted } from "@odoo/owl";
+import { isMobileOS } from "@web/core/browser/feature_detection";
 import { useDateTimePicker } from "@web/core/datetime/datetime_picker_hook";
 import { areDatesEqual, deserializeDate, deserializeDateTime, today } from "@web/core/l10n/dates";
 import { localization } from "@web/core/l10n/localization";
@@ -52,6 +53,7 @@ export class DateTimeField extends Component {
         warnFuture: { type: Boolean, optional: true },
         showSeconds: { type: Boolean, optional: true },
         showTime: { type: Boolean, optional: true },
+        autoOpen: { type: Boolean, optional: true },
         minPrecision: {
             type: String,
             optional: true,
@@ -154,6 +156,7 @@ export class DateTimeField extends Component {
         this.picker = proxy({ activeInput: "" });
         this.openPicker = dateTimePicker.open;
         this.isPickerOpen = dateTimePicker.isOpen;
+        this.isMobileOS = isMobileOS();
 
         this.startDate = useRef("start-date");
         this.endDate = useRef("end-date");
@@ -181,6 +184,12 @@ export class DateTimeField extends Component {
         }, () => []);
 
         onWillRender(() => this.triggerIsDirty());
+
+        onMounted(() => {
+            if (this.props.autoOpen && !this.isMobileOS) {
+                this.openPicker();
+            }
+        });
 
         this.futureWarningMsg = _t("This date is in the future");
     }
@@ -490,6 +499,7 @@ export const dateField = {
         warnFuture: Boolean(options.warn_future),
         minPrecision: options.min_precision,
         maxPrecision: options.max_precision,
+        autoOpen: options.auto_open,
     }),
     listViewWidth: ({ options }) =>
         options.numeric ? FIELD_WIDTHS.numeric_date : FIELD_WIDTHS.date,
