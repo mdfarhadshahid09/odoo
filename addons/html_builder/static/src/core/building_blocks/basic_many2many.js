@@ -13,8 +13,12 @@ export class BasicMany2Many extends Component {
         selection: { type: Array, element: Object },
         setSelection: Function,
         create: { type: Function, optional: true },
+        displayField: { type: String, optional: true },
     };
     static components = { SelectMany2X };
+    static defaultProps = {
+        displayField: "display_name",
+    };
 
     select(entry) {
         this.props.setSelection([...this.props.selection, entry]);
