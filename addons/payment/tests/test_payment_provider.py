@@ -59,14 +59,9 @@ class TestPaymentProvider(PaymentCommon):
             "name": "Payment Method With Manual Capture",
             "code": "pm_with_manual_capture",
             "support_manual_capture": "full_only",
+            "provider_id": self.provider.id,
         })
-        self.provider.write({
-            "active": False,
-            "capture_manually": True,
-            "payment_method_ids": [
-                Command.set([self.payment_method.id, payment_method_with_manual_capture.id])
-            ],
-        })
+        self.provider.write({"active": False, "capture_manually": True})
         self.payment_method.support_manual_capture = "none"
         with patch(
             "odoo.addons.payment.models.payment_provider.PaymentProvider"
@@ -76,6 +71,41 @@ class TestPaymentProvider(PaymentCommon):
             self.provider.active = True
             self.assertFalse(self.payment_method.active)
             self.assertTrue(payment_method_with_manual_capture.active)
+
+    def test_copy_provider_copies_methods(self):
+        """Ensure primary PMs are copied to the new provider when the provider is copied."""
+        primary_pm = self.env["payment.method"].create({
+            "name": "Card",
+            "code": "card_test",
+            "active": True,
+            "provider_id": self.dummy_provider.id,
+        })
+        new_provider = self.dummy_provider.copy()
+        new_primary = new_provider.payment_method_ids.filtered(
+            lambda pm: pm.code == primary_pm.code and not pm.primary_payment_method_id
+        )
+        self.assertEqual(len(new_primary), 1)
+
+    def test_copy_provider_copies_brands(self):
+        primary_pm = self.env["payment.method"].create({
+            "name": "Card",
+            "code": "card_test",
+            "active": True,
+            "provider_id": self.dummy_provider.id,
+        })
+        brand_pm = self.env["payment.method"].create({
+            "name": "Visa",
+            "code": "visa_test",
+            "active": True,
+            "primary_payment_method_id": primary_pm.id,
+            "provider_id": self.dummy_provider.id,
+        })
+        new_provider = self.dummy_provider.copy()
+        new_primary = new_provider.payment_method_ids.filtered(
+            lambda pm: pm.code == primary_pm.code and not pm.primary_payment_method_id
+        )
+        new_brand = new_provider.payment_method_ids.filtered(lambda pm: pm.code == brand_pm.code)
+        self.assertEqual(new_brand.primary_payment_method_id, new_primary)
 
     def test_installing_provider_activates_post_processing_cron(self):
         """Test that the post-processing cron is activated when a provider is installed."""

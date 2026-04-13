@@ -46,12 +46,14 @@ class PaymentTransaction(models.Model):
         return_url = urls.urljoin(self.provider_id.get_base_url(), DPOController._return_url)
         first_name, last_name = payment_utils.split_partner_name(self.partner_name)
         create_date = self.create_date.strftime("%Y/%m/%d %H:%M")
+        pm_code = const.PAYMENT_METHODS_MAPPING.get(self.payment_method_id.code)
         payload = (
             f'<?xml version="1.0" encoding="utf-8"?>'
             f"<API3G>"
             f"<CompanyToken>{self.provider_id.dpo_company_token}</CompanyToken>"
             f"<Request>createToken</Request>"
             f"<Transaction>"
+            f"<DefaultPayment>{pm_code}</DefaultPayment>"
             f"<PaymentAmount>{self.amount}</PaymentAmount>"
             f"<PaymentCurrency>{self.currency_id.name}</PaymentCurrency>"
             f"<CompanyRef>{self.reference}</CompanyRef>"

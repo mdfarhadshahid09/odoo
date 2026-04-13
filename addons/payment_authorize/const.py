@@ -9,10 +9,12 @@ DEFAULT_PAYMENT_METHOD_CODES = {
     "ach_direct_debit",
     "card",
     # Brand payment methods.
-    "visa",
-    "mastercard",
     "amex",
+    "diners",
     "discover",
+    "jcb",
+    "mastercard",
+    "visa",
 }
 
 # Mapping of payment method codes to Authorize codes.

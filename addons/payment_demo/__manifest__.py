@@ -1,5 +1,4 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-
 {
     "name": "Payment Provider: Demo",
     "version": "2.0",
@@ -14,7 +13,7 @@
         "views/payment_token_views.xml",
         "views/payment_transaction_views.xml",
         "data/payment_method_data.xml",
-        "data/payment_provider_data.xml",  # Depends on `payment_method_demo`.
+        "data/payment_provider_data.xml",
     ],
     "post_init_hook": "post_init_hook",
     "uninstall_hook": "uninstall_hook",

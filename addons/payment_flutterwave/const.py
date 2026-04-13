@@ -41,12 +41,12 @@ PAYMENT_STATUS_MAPPING = {
 DEFAULT_PAYMENT_METHOD_CODES = {
     # Primary payment methods.
     "card",
-    "mpesa",
     # Brand payment methods.
-    "visa",
-    "mastercard",
     "amex",
+    "credit",
     "discover",
+    "mastercard",
+    "visa",
 }
 
 PAYMENT_METHODS_MAPPING = {"bank_transfer": "banktransfer"}

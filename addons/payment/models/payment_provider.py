@@ -53,9 +53,16 @@ class PaymentProvider(models.Model):
 
     # === RELATED RECORD FIELDS === #
 
-    payment_method_ids = fields.Many2many(
+    payment_method_ids = fields.One2many(
         string="Supported Payment Methods",
         comodel_name="payment.method",
+        inverse_name="provider_id",
+        context={"active_test": False},
+    )
+    displayable_pm_ids = fields.One2many(
+        string="Primary Payment Methods",
+        comodel_name="payment.method",
+        compute="_compute_displayable_pm_ids",
         context={"active_test": False},
     )
     payment_transaction_ids = fields.One2many(
@@ -241,6 +248,13 @@ class PaymentProvider(models.Model):
 
     # === COMPUTE METHODS === #
 
+    @api.depends("payment_method_ids.primary_payment_method_id", "payment_method_ids.code")
+    def _compute_displayable_pm_ids(self):
+        for provider in self:
+            provider.displayable_pm_ids = provider.payment_method_ids.filtered(
+                lambda pm: not pm.primary_payment_method_id and pm.code != "unknown"
+            )
+
     @api.depends("payment_transaction_ids")
     def _compute_processed_amount(self):
         # Compute the sum of confirmed transactions, grouped by provider and currency
@@ -401,7 +415,11 @@ class PaymentProvider(models.Model):
     def _check_manual_capture_supported_by_payment_methods(self):
         if self.capture_manually:
             incompatible_pms = self.payment_method_ids.filtered(
-                lambda method: method.active and method.support_manual_capture == "none"
+                lambda method: (
+                    method.active
+                    and not method.primary_payment_method_id
+                    and method.support_manual_capture == "none"
+                )
             )
             if incompatible_pms:
                 raise ValidationError(
@@ -478,37 +496,44 @@ class PaymentProvider(models.Model):
         self.env["payment.token"].search([("provider_id", "in", self.ids)]).write({"active": False})
 
     def _deactivate_unsupported_payment_methods(self):
-        """Deactivate payment methods linked to only disabled providers.
+        """Deactivate payment methods linked to the provider.
 
         :return: None
         """
-        unsupported_pms = self.payment_method_ids.filtered(
-            lambda pm: not any(p.module_state == "installed" and p.active for p in pm.provider_ids)
-        )
-        (unsupported_pms + unsupported_pms.brand_ids).active = False
+        pms = self.payment_method_ids
+        (pms + pms.brand_ids).active = False
 
     def _activate_default_pms(self):
         """Activate the default payment methods of the provider.
 
         :return: None
         """
-        # Filter out pms that are not compatible with manual capture if any provider requires it.
-        manual_capture_providers = self.env["payment.provider"].search([
-            ("capture_manually", "=", True)
-        ])
-        # TODO VCHU remove the context
-        compatible_pms = self.with_context(active_test=False).payment_method_ids.filtered(
-            lambda pm: (
-                not pm.provider_ids & manual_capture_providers
-                or pm.support_manual_capture != "none"
-            )
+        # Filter out pms that are not compatible with manual capture if the provider requires it.
+        compatible_pms = self.payment_method_ids.filtered(
+            lambda pm: not pm.provider_id.capture_manually or pm.support_manual_capture != "none"
         )
-        # Activate the compatible PMs and brands that are listed as default methods.
-        default_pm_codes = {code for p in self for code in p._get_default_payment_method_codes()}
+        # Activate compatible PMs listed as default for their own provider.
         pms_to_activate = (compatible_pms + compatible_pms.brand_ids).filtered(
-            lambda pm: pm.code in default_pm_codes
+            lambda pm: pm.code in pm.provider_id._get_default_payment_method_codes()
         )
         pms_to_activate.active = True
+
+    def _get_pm_from_code(self, code, mapping=None):
+        """Return the payment method with the given code linked to this provider.
+
+        If a mapping is given, the search uses the generic payment method code that corresponds to
+        the given provider-specific code.
+
+        :param str code: The provider-specific code of the payment method to get.
+        :param dict mapping: A non-exhaustive mapping of generic payment method codes to
+                             provider-specific codes.
+        :return: The matching payment method, if any.
+        :rtype: payment.method
+        """
+        self.ensure_one()
+        if mapping:
+            code = {v: k for k, v in mapping.items()}.get(code, code)
+        return self.payment_method_ids.filtered(lambda pm: pm.code == code)
 
     def _get_default_payment_method_codes(self):
         """Return the default payment methods for this provider.
@@ -529,6 +554,23 @@ class PaymentProvider(models.Model):
                 vals["name"] = provider.env._("%s (copy)", provider.name)
         return vals_list
 
+    def copy(self, default=None):
+        """Override this method to copy the payment methods linked to this provider."""
+        new_provider = super().copy(default)
+        primary_pms = self.payment_method_ids.filtered("is_primary")
+        brand_pms = self.payment_method_ids - primary_pms
+        primary_method_map = {}
+        for method in primary_pms:
+            new_method = method.copy({"provider_id": new_provider.id})
+            primary_method_map[method.id] = new_method.id
+        for method in brand_pms:
+            new_primary_id = primary_method_map.get(method.primary_payment_method_id.id)
+            method.copy({
+                "provider_id": new_provider.id,
+                **({"primary_payment_method_id": new_primary_id} if new_primary_id else {}),
+            })
+        return new_provider
+
     @api.ondelete(at_uninstall=False)
     def _unlink_except_master_data(self):
         """Prevent the deletion of the payment provider if it has an xmlid."""
@@ -545,6 +587,16 @@ class PaymentProvider(models.Model):
                 )
 
     # === ACTION METHODS === #
+
+    def action_add_payment_method(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": "payment.method",
+            "view_mode": "form",
+            "context": {"default_provider_id": self.id},
+            "target": "new",
+        }
 
     def button_immediate_install(self):
         """Install the module and reload the page.
@@ -1040,7 +1092,7 @@ class PaymentProvider(models.Model):
         for company in companies_needing_provider:
             # Create a copy of the provider for each company.
             main_provider.copy({"company_id": company.id})
-
+        main_provider._activate_default_pms()
         self._toggle_post_processing_cron()
 
     @api.model

@@ -16,8 +16,8 @@ The system is able to add and compute the shipping line.
         "data/delivery_data.xml",
         "data/ir_sequence_data.xml",
         "data/mail_template_data.xml",
+        "data/payment_provider_data.xml",
         "data/payment_method_data.xml",
-        "data/payment_provider_data.xml",  # Depends on `payment_method_cash_on_delivery`.
         "security/ir.model.access.csv",
         "security/ir_rules.xml",
         "views/delivery_carrier_views.xml",

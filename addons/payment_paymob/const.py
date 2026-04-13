@@ -32,7 +32,11 @@ PAYMENT_METHODS_MAPPING = {
 # The codes of the payment methods to activate when Paymob is activated.
 DEFAULT_PAYMENT_METHOD_CODES = {
     # Primary payment methods.
-    "card"
+    "card",
+    # Brand payment methods.
+    "amex",
+    "mastercard",
+    "visa",
 }
 
 # The fields to read from the response and order alphabetically to compute the signature.

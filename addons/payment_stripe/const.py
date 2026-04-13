@@ -14,15 +14,17 @@ PROXY_URL = "https://stripe.api.odoo.com/api/stripe/"
 DEFAULT_PAYMENT_METHOD_CODES = {
     # Primary payment methods.
     "card",
-    "bancontact",
-    "eps",
-    "ideal",
-    "p24",
     # Brand payment methods.
-    "visa",
-    "mastercard",
     "amex",
+    "cartes_bancaires",
+    "diners",
     "discover",
+    "ideal_brand",
+    "jcb",
+    "mastercard",
+    "unionpay",
+    "visa",
+    "wero",
 }
 
 # Mapping of payment method codes to Stripe codes.

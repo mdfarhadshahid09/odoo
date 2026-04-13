@@ -15,9 +15,12 @@ SUPPORTED_CURRENCY = "KRW"
 # The codes of the payment methods to activate when Toss Payments is activated.
 DEFAULT_PAYMENT_METHOD_CODES = {
     # Primary payment methods.
-    "bank_transfer",
     "card",
-    "mobile",
+    # Brand payment methods.
+    "amex",
+    "jcb",
+    "mastercard",
+    "visa",
 }
 
 # Mapping of payment method codes to Toss Payments codes.

@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import ValidationError
 from odoo.fields import Command
 from odoo.tests import tagged
 
@@ -11,13 +11,6 @@ from odoo.addons.payment.tests.common import PaymentCommon
 
 @tagged("-at_install", "post_install")
 class TestPaymentMethod(PaymentCommon):
-    def test_unlinking_payment_method_from_provider_state_archives_tokens(self):
-        """Test that the active tokens of a payment method created through a provider are archived
-        when the method is unlinked from the provider."""
-        token = self._create_token()
-        self.payment_method.provider_ids = [Command.unlink(self.payment_method.provider_ids[:1].id)]
-        self.assertFalse(token.active)
-
     def test_brand_compatible_with_manual_capture(self):
         """Test that a "brand" can be enabled for providers which support manual capture."""
         self.provider.update({"capture_manually": True, "support_manual_capture": "partial"})
@@ -27,32 +20,13 @@ class TestPaymentMethod(PaymentCommon):
             "code": "dumbrand",
             "primary_payment_method_id": self.payment_method.id,
             "active": False,
-            "provider_ids": self.provider.ids,
+            "provider_id": self.provider.id,
         })
         self._assert_does_not_raise(ValidationError, brand_payment_method.action_unarchive)
         self.assertTrue(brand_payment_method.active)
 
-    def test_unlink_not_allowed_when_linked_to_providers(self):
-        """Test that the payment method cannot be deleted if it is linked to providers."""
-        payment_method_with_provider = self.env["payment.method"].create({
-            "name": "Dummy Method",
-            "code": "dummymethod",
-            "provider_ids": self.provider.ids,
-        })  # self.payment_method is already checked by _unlink_if_not_default_payment_method.
-        with self.assertRaises(UserError):
-            payment_method_with_provider.unlink()
-
-    def test_unlink_allowed_when_not_linked_providers(self):
-        """Test that the payment method can be deleted if it is not linked to providers."""
-        payment_method_without_provider = self.env["payment.method"].create({
-            "name": "Dummy Method",
-            "code": "dummymethod",
-            "provider_ids": [],
-        })  # self.payment_method is already checked by _unlink_if_not_default_payment_method.
-        self._assert_does_not_raise(UserError, payment_method_without_provider.unlink)
-
-    def test_payment_method_compatible_when_provider_is_installed(self):
-        """Test that a payment method is available when it is supported by an installed provider."""
+    def test_payment_method_compatible_when_provider_is_enabled(self):
+        """Test that a payment method is available when it is supported by an enabled provider."""
         compatible_payment_methods = self.env["payment.method"]._get_compatible_payment_methods(
             self.provider.ids, self.partner.id
         )
@@ -187,13 +161,6 @@ class TestPaymentMethod(PaymentCommon):
         report = {}
         payment_utils.add_to_report(report, self.provider)
 
-        # Prepare a payment method with an unavailable provider.
-        unavailable_provider = self.provider.copy()
-        payment_utils.add_to_report(report, unavailable_provider, available=False, reason="test")
-        no_provider_pm = self.payment_method.copy()
-        no_provider_pm.provider_ids = [Command.set([unavailable_provider.id])]
-        unavailable_provider.payment_method_ids = [Command.set([no_provider_pm.id])]
-
         # Prepare a payment method with an incompatible country.
         invalid_country_pm = self.payment_method.copy()
         belgium = self.env.ref("base.be")
@@ -225,35 +192,22 @@ class TestPaymentMethod(PaymentCommon):
 
         # Compare the generated payment methods report with the expected one.
         expected_pms_report = {
-            self.payment_method: {
-                "available": True,
-                "reason": "",
-                "supported_providers": [(self.provider, True)],
-            },
-            no_provider_pm: {
-                "available": False,
-                "reason": REPORT_REASONS_MAPPING["provider_not_available"],
-                "supported_providers": [(unavailable_provider, False)],
-            },
+            self.payment_method: {"available": True, "reason": ""},
             invalid_country_pm: {
                 "available": False,
                 "reason": REPORT_REASONS_MAPPING["incompatible_country"],
-                "supported_providers": [(self.provider, True)],
             },
             invalid_currency_pm: {
                 "available": False,
                 "reason": REPORT_REASONS_MAPPING["incompatible_currency"],
-                "supported_providers": [(self.provider, True)],
             },
             no_tokenization_pm: {
                 "available": False,
                 "reason": REPORT_REASONS_MAPPING["tokenization_not_supported"],
-                "supported_providers": [(self.provider, True)],
             },
             no_express_checkout_pm: {
                 "available": False,
                 "reason": REPORT_REASONS_MAPPING["express_checkout_not_supported"],
-                "supported_providers": [(self.provider, True)],
             },
         }
         self.maxDiff = None

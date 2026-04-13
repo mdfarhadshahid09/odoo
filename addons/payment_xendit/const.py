@@ -9,7 +9,7 @@ CURRENCY_DECIMALS = {"IDR": 0, "MYR": 0, "PHP": 0, "THB": 0, "VND": 0}
 
 # The codes of the payment methods to activate when Xendit is activated.
 DEFAULT_PAYMENT_METHOD_CODES = {
-    # Primary payment methods.
+    # Primary payment methods
     # ID
     "card",
     "dana",
@@ -25,10 +25,13 @@ DEFAULT_PAYMENT_METHOD_CODES = {
     # VN
     "appota",
     "zalopay",
-    "vnptwallet"
+    "vnptwallet",
     # Brand payment methods.
-    "visa",
+    "amex",
+    "jcb",
     "mastercard",
+    "unionpay",
+    "visa",
 }
 
 # FPX is an online payment method in Malaysia that allows customers to make payments directly from

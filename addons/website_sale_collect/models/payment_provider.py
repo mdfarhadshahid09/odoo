@@ -68,7 +68,7 @@ class PaymentProvider(models.Model):
                 report,
                 unfiltered_providers - compatible_providers,
                 available=False,
-                reason=self.env._("no in-store delivery methods available"),
+                reason=self.env._("No in-store delivery methods available"),
             )
 
         return compatible_providers

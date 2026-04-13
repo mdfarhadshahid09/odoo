@@ -8,12 +8,19 @@ DEFAULT_PAYMENT_METHOD_CODES = {
     # Primary payment methods.
     "card",
     # Brand payment methods.
-    "visa",
-    "mastercard",
+    "abitab",
     "amex",
+    "banco_guayaquil",
+    "banco_pichincha",
+    "diners",
     "discover",
-    "tarjeta_mercadopago",
+    "facilito",
+    "mastercard",
     "naranja",
+    "redpagos",
+    "tarjeta_mercadopago",
+    "unionpay",
+    "visa",
 }
 
 # Some payment methods require no decimal points no matter the currency

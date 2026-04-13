@@ -4,12 +4,18 @@
 DEFAULT_PAYMENT_METHOD_CODES = {
     # Primary payment methods.
     "card",
-    "ideal",
     # Brand payment methods.
-    "visa",
-    "mastercard",
     "amex",
-    "discover",
+    "banco_de_bogota",
+    "bancolombia",
+    "cartes_bancaires",
+    "dankort",
+    "davivienda",
+    "ideal_brand",
+    "maestro",
+    "mastercard",
+    "visa",
+    "wero",
 }
 
 # Mapping of payment method codes to Buckaroo codes.

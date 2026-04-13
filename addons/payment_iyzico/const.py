@@ -8,13 +8,13 @@ SUPPORTED_CURRENCIES = ["CHF", "EUR", "GBP", "IRR", "NOK", "RUB", "TRY", "USD"]
 
 # The codes of the payment methods to activate when Iyzico is activated.
 DEFAULT_PAYMENT_METHOD_CODES = {
-    # Primary payment methods
+    # Primary payment methods.
     "card",
-    # Brand payment methods
-    "mastercard",
-    "visa",
+    # Brand payment methods.
     "amex",
+    "mastercard",
     "troy",
+    "visa",
 }
 
 # Mapping of payment method codes to Iyzico codes.

@@ -2,15 +2,16 @@
 
 # The codes of the payment methods to activate when Redsys is activated.
 DEFAULT_PAYMENT_METHOD_CODES = {
-    # Primary payment methods
-    "card",
+    # Primary payment methods.
     "bizum",
-    # Brand payment methods
-    "visa",
-    "mastercard",
+    "card",
+    # Brand payment methods.
     "amex",
     "diners",
     "jcb",
+    "mastercard",
+    "unionpay",
+    "visa",
 }
 
 # Mapping of payment method codes to Redsys codes.
