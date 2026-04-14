@@ -664,10 +664,8 @@ class ProductTemplate(models.Model):
                 )
 
             if uom_price_enabled:
-                template_price_vals["base_unit_price"] = (
-                    template.product_variant_id._get_base_unit_price(
-                        template_price_vals["price_reduce"]
-                    )
+                template_price_vals["base_unit_price"] = template.product_variant_id._get_base_unit_price(
+                    template_price_vals["price_reduce"]
                 )
 
             res[template.id] = template_price_vals
