@@ -76,7 +76,7 @@ class TestPortalControllers(TestPortal):
         chatter_fetch_params = {
             "thread_id": self.record_portal.id,
             "thread_model": self.record_portal._name,
-            "token": self.record_portal.access_token,
+            "access_params": {"token": self.record_portal.access_token},
         }
         result = self.make_jsonrpc_request(
             "/mail/store",

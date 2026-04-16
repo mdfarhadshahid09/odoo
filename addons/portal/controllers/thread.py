@@ -39,14 +39,16 @@ class PortalWebClientController(WebclientController):
         thread_model,
         thread_id,
         fetch_params=None,
+        access_params=None,
         **params,
     ):
+        access_params = access_params or {}
         # Extract the domain from the `website_message_ids` field to restrict the visible messages according to the model.
         model = request.env[thread_model]
         thread = ThreadController._get_thread_with_access(
             model._name,
             thread_id,
-            token=params.get('token'),
+            token=access_params.get('token'),
         )
         if not thread:
             return
@@ -54,7 +56,7 @@ class PortalWebClientController(WebclientController):
             thread,
             _hash=None,
             pid=None,
-            token=params.get("token"),
+            token=access_params.get("token"),
         ):
             request.update_context(
                 portal_data={"portal_partner": portal_partner, "portal_thread": thread},
@@ -88,7 +90,6 @@ class PortalWebClientController(WebclientController):
         thread_id,
         thread_model,
         access_params=None,
-        **params,
     ):
         access_params = access_params or {}
         store.add_global_values(request.env.user.sudo(False)._store_init_global_fields)
