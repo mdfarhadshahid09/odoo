@@ -9,7 +9,8 @@ from operator import attrgetter
 import psycopg2
 
 from odoo.exceptions import UserError
-from odoo.tools import SQL, human_size
+from odoo.modules import module
+from odoo.tools import SQL
 from odoo.tools.binary import EMPTY_BINARY, BinaryBytes, BinaryValue
 
 from .fields import Field
@@ -75,6 +76,15 @@ class Binary(Field[BinaryValue]):
             # a string may come from RPC, it is base64 encoded
             decoded_value = base64.b64decode(value, validate=validate)
             return BinaryBytes(decoded_value)
+        if isinstance(value, dict):
+            # {file_name, content}
+            if 'content' not in value:
+                raise ValueError(f"{self}: missing 'content' when writing a dict")
+            file_name = value.get('file_name') or ''
+            binary_value = self.convert_to_cache(value['content'], record)
+            if file_name and binary_value.file_name != file_name:
+                binary_value = BinaryBytes(binary_value.content, file_name=file_name)
+            return binary_value
         # Error needed because we used to write base64 encoded data and we
         # cannot distinguish whether bytes are encoded or not in base64.
         if isinstance(value, bytes) and (self.related_field or self).name == 'raw':
@@ -103,15 +113,21 @@ class Binary(Field[BinaryValue]):
         if not value:
             return False
         value = self.convert_to_cache(value, record, validate=False)
-        if (
-            record.env.context.get('bin_size')
-            or record.env.context.get('bin_size_' + self.name)
-        ):
-            # TODO js detects that value looks like a size otherwise it
-            # supposes that this is base64 encoded and requests the image
-            return human_size(value.size)
-        # we read bytes in base64 format for RPC
-        return value.to_base64()
+        file_name = value.file_name
+        if file_name == self.name:
+            file_name = ''
+        res = {
+            'file_name': file_name,
+        }
+        # For NewIds, always include the content, otherwise check the context
+        include_content = not any(record._ids) or record.env.context.get('include_binary_content', 'auto')
+        if include_content == 'auto':
+            # XXX useful? may gain some RPC calls for small files
+            include_content = not module.current_test and value.size <= 2048
+        if include_content:
+            res['content'] = value.to_base64()
+        res['size'] = value.size
+        return res
 
     def read(self, records):
         # values are stored in attachments, retrieve them
@@ -135,7 +151,6 @@ class Binary(Field[BinaryValue]):
         env = record_values[0][0].env
         env['ir.attachment'].sudo().create([
             {
-                'name': self.name,
                 'res_model': self.model_name,
                 'res_field': self.name,
                 'res_id': record.id,
@@ -175,20 +190,19 @@ class Binary(Field[BinaryValue]):
                     ('res_field', '=', self.name),
                     ('res_id', 'in', real_records.ids),
                 ])
-            if value:
+            if cache_value:
                 # update the existing attachments
-                atts.write({'raw': value})
+                atts.write({'raw': cache_value})
                 atts_records = records.browse(atts.mapped('res_id'))
                 # create the missing attachments
                 missing = (real_records - atts_records)
                 if missing:
                     atts.create([{
-                            'name': self.name,
                             'res_model': record._name,
                             'res_field': self.name,
                             'res_id': record.id,
                             'type': 'binary',
-                            'raw': value,
+                            'raw': cache_value,
                         }
                         for record in missing
                     ])
@@ -349,6 +363,13 @@ class BinaryValueAttachment(BinaryValue):
     def content(self) -> bytes:
         self._check_concurrent_modification()
         return self.__attachment.raw.content
+
+    @property
+    def file_name(self) -> str:
+        self._check_concurrent_modification()
+        name = self.__attachment.name
+        field_name = self.__attachment.res_field
+        return name if name != field_name else ''
 
     @property
     def mimetype(self) -> str:
