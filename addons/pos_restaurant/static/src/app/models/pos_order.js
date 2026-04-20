@@ -194,4 +194,23 @@ patch(PosOrder.prototype, {
             ) + 1
         );
     },
+<<<<<<< 962d4b729dd00e71fbc8dc86b8fd351f322e28e9
+||||||| e4d3e79b0056dcdbef5b90fffe97db145f1963c7
+
+    getOrderData(reprint) {
+        return {
+            ...super.getOrderData(reprint),
+            customer_count: this.getCustomerCount(),
+        };
+    },
+=======
+
+    getOrderData(reprint) {
+        return {
+            ...super.getOrderData(reprint),
+            customer_count: this.getCustomerCount(),
+            floor_name: this.table_id?.floor_id?.name || "",
+        };
+    },
+>>>>>>> 8f0f6f4183dbcb871fddc57b8ab237b9c1e6bca3
 });
