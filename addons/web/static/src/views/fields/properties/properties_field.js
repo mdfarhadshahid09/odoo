@@ -16,6 +16,7 @@ import { PropertyDefinition } from "./property_definition";
 import { PropertyValue } from "./property_value";
 
 import { Component, onWillStart, onWillUpdateProps, proxy } from "@odoo/owl";
+import { deepCopy } from "@web/core/utils/objects";
 
 export class PropertiesField extends Component {
     static template = "web.PropertiesField";
@@ -41,13 +42,14 @@ export class PropertiesField extends Component {
         this.orm = useService("orm");
         this.dialogService = useService("dialog");
         this.popover = usePopover(PropertyDefinition, {
-            closeOnClickAway: this.checkPopoverClose,
+            closeOnClickAway: false,
             popoverClass: "o_property_field_popover",
             position: "right",
             onClose: () => this.onCloseCurrentPopover?.(),
             fixedPosition: true,
             arrow: false,
             setActiveElement: false, // make tag navigation work when adding a tag property
+            closeOnEscape: false,
         });
         this.propertiesRef = useRef("properties");
 
@@ -376,42 +378,6 @@ export class PropertiesField extends Component {
      */
     get definitionRecordModel() {
         return this.props.record.fields[this.definitionRecordField].relation;
-    }
-
-    /**
-     * Return true if we should close the popover containing the
-     * properties definition based on the target received.
-     *
-     * If we edit the datetime, it will open a popover with the date picker
-     * component, but this component won't be a child of the current popover.
-     * So when we will click on it to select a date, it will close the definition
-     * popover. It's the same for other similar components (many2one modal, etc).
-     *
-     * @param {HTMLElement} target
-     * @returns {boolean}
-     */
-    checkPopoverClose(target) {
-        if (target.closest(".o_datetime_picker")) {
-            // selected a datetime, do not close the definition popover
-            return false;
-        }
-
-        if (target.closest(".modal")) {
-            // close a many2one modal
-            return false;
-        }
-
-        if (target.closest(".o_tag_popover")) {
-            // tag color popover
-            return false;
-        }
-
-        if (target.closest(".o_model_field_selector_popover")) {
-            // domain selector
-            return false;
-        }
-
-        return true;
     }
 
     /**
@@ -886,6 +852,7 @@ export class PropertiesField extends Component {
      */
     _openPropertyDefinition(target, propertyName, isNewlyCreated = false) {
         const propertiesList = this.propertiesList;
+        const initialPropertiesSnapshot = deepCopy(propertiesList);
 
         // maybe the property has been renamed because the type / model
         // changed, retrieve the new one
@@ -901,11 +868,20 @@ export class PropertiesField extends Component {
             }
             return propertyName;
         };
+        let closeAction = "add";
 
         this.onCloseCurrentPopover = () => {
             this.state.isPopoverOpen = false;
             this.onCloseCurrentPopover = null;
             target.classList.remove("disabled");
+            if (closeAction === "discard") {
+                this._discardPropertyDefinitionChanges(
+                    isNewlyCreated,
+                    initialPropertiesSnapshot,
+                    currentName(propertyName)
+                );
+                return;
+            }
             if (isNewlyCreated) {
                 this._setDefaultPropertyValue(currentName(propertyName));
             }
@@ -922,6 +898,14 @@ export class PropertiesField extends Component {
             context: this.props.context,
             onChange: this.onPropertyDefinitionChange.bind(this),
             onDelete: () => this.onPropertyDelete(currentName(propertyName)),
+            onAdd: () => {
+                closeAction = "add";
+                this.popover.close();
+            },
+            onDiscard: () => {
+                closeAction = "discard";
+                this.popover.close();
+            },
             isNewlyCreated: isNewlyCreated,
             propertiesSize: propertiesList.length,
             record: this.props.record,
@@ -937,7 +921,7 @@ export class PropertiesField extends Component {
     _setDefaultPropertyValue(propertyName) {
         const propertiesValues = this.propertiesList;
         const newProperty = propertiesValues.find((property) => property.name === propertyName);
-        if (newProperty.default) {
+        if (newProperty?.default) {
             newProperty.value = newProperty.default;
         }
         // it won't update the props, it's a trick because the onClose event of the popover
@@ -1018,6 +1002,33 @@ export class PropertiesField extends Component {
 
     _isPropertyDefinitionWidget() {
         return false;
+    }
+
+    /**
+     * Discard recent changes on a property definition.
+     *
+     * If the property definition was newly created during the current editing
+     * session, remove it entirely. Otherwise, restore the previous snapshot
+     * of the properties definitions.
+     *
+     * @param {boolean} isNewlyCreated
+     * @param {array} initialPropertiesSnapshot
+     * @param {string} currentName
+     */
+    async _discardPropertyDefinitionChanges(
+        isNewlyCreated,
+        initialPropertiesSnapshot,
+        currentName
+    ) {
+        if (isNewlyCreated) {
+            const propertiesValues = this.propertiesList;
+            this._onDeleteConfirm(propertiesValues, currentName);
+            this.props.record.update({ [this.props.name]: propertiesValues });
+            return;
+        }
+        await this.props.record.update({
+            [this.props.name]: initialPropertiesSnapshot,
+        });
     }
 
     setEditMode(editable) {
