@@ -1,7 +1,8 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import api, Command, fields, models
-from odoo.tools.misc import groupby
+from odoo.exceptions import UserError
+
 
 MAP_REPAIR_LINE_TYPE_TO_MOVE_LOCATIONS_FROM_REPAIR = {
     'add': {'location_id': 'location_id', 'location_dest_id': 'location_dest_id'},
@@ -19,6 +20,7 @@ class StockMove(models.Model):
         ('remove', 'Remove'),
         ('recycle', 'Recycle')
     ], 'Type', store=True, index=True)
+    invoice_line_id = fields.One2many('account.move.line', 'stock_move_id', 'Invoice Line', index='btree_not_null')
 
     @api.depends('repair_line_type')
     def _compute_forecast_information(self):
@@ -84,7 +86,7 @@ class StockMove(models.Model):
         return super()._unlink_if_draft_or_cancel()
 
     def unlink(self):
-        self._clean_repair_sale_order_line()
+        self._clean_repair_linked_lines()
         return super().unlink()
 
     @api.model_create_multi
@@ -110,38 +112,64 @@ class StockMove(models.Model):
         res = draft_repair_moves._action_confirm()
         res._trigger_scheduler()
         confirmed_repair_moves = (res | other_repair_moves)
-        confirmed_repair_moves._create_repair_sale_order_line()
+        confirmed_repair_moves._create_repair_linked_line()
         return (confirmed_repair_moves | no_repair_moves)
 
     def write(self, vals):
         res = super().write(vals)
         repair_moves = self.env['stock.move']
-        moves_to_create_so_line = self.env['stock.move']
+        moves_to_create_linked_line = self.env['stock.move']
         for move in self:
             if not move.repair_id:
                 continue
             # checks vals update
-            if not move.sale_line_id and 'sale_line_id' not in vals and move.repair_line_type == 'add':
-                moves_to_create_so_line |= move
-            if move.sale_line_id and ('repair_line_type' in vals or 'product_uom_qty' in vals):
+            if (
+                not move.sale_line_id
+                and "sale_line_id" not in vals
+                and not move.invoice_line_id
+                and "invoice_line_id" not in vals
+                and move.repair_line_type == "add"
+            ):
+                moves_to_create_linked_line |= move
+            if (move.sale_line_id or move.invoice_line_id) and any(field in vals for field in ('repair_line_type', 'product_uom_qty', 'uom_id', 'product_id')):
                 repair_moves |= move
 
-        repair_moves._update_repair_sale_order_line()
-        moves_to_create_so_line._create_repair_sale_order_line()
+        repair_moves._update_repair_linked_line()
+        moves_to_create_linked_line._create_repair_linked_line()
         return res
 
     def action_add_from_catalog_repair(self):
         repair_order = self.env['repair.order'].browse(self.env.context.get('order_id'))
+        repair_order.service_catalog = False
         return repair_order.action_add_from_catalog()
 
     # Needed to also cancel the lastly added part
     def _action_cancel(self):
-        self._clean_repair_sale_order_line()
+        self._clean_repair_linked_lines
         return super()._action_cancel()
 
+    def _create_repair_invoice_line(self):
+        invoice_lines_vals = []
+        for move in self:
+            invoice_id = move.repair_id.invoice_ids.filtered(lambda invoice: invoice.state != 'posted')
+            if move.invoice_line_id or move.repair_line_type != 'add' or not invoice_id:
+                continue
+            product_qty = move.product_uom_qty if move.repair_id.state != 'done' else move.quantity
+            invoice_lines_vals.append({
+                'move_id': invoice_id[0].id,  # Add to the most recent 'draft' invoice
+                'product_id': move.product_id.id,
+                'quantity': product_qty,
+                'product_uom_id': move.uom_id.id,
+                'stock_move_id': move.id,
+            })
+            if move.repair_id.under_warranty:
+                invoice_lines_vals[-1]['price_unit'] = 0.0
+            elif move.price_unit:
+                invoice_lines_vals[-1]['price_unit'] = move.price_unit
+
+        self.env['account.move.line'].create(invoice_lines_vals)
+
     def _create_repair_sale_order_line(self):
-        if not self:
-            return
         so_line_vals = []
         for move in self:
             if move.sale_line_id or move.repair_line_type != 'add' or not move.repair_id.sale_order_id:
@@ -162,26 +190,67 @@ class StockMove(models.Model):
 
         self.env['sale.order.line'].create(so_line_vals)
 
-    def _clean_repair_sale_order_line(self):
-        self.filtered(
-            lambda m: m.repair_id and m.sale_line_id
-        ).mapped('sale_line_id').write({'product_uom_qty': 0.0})
+    def _clean_repair_linked_lines(self):
+        if self.repair_id.invoice_ids:
+            self.filtered(
+                lambda m: m.repair_id and m.invoice_line_id and m.invoice_line_id.move_id.state != 'posted'
+            ).mapped('invoice_line_id').write({'quantity': 0.0})
+        else:
+            self.filtered(
+                lambda m: m.repair_id and m.sale_line_id
+            ).mapped('sale_line_id').write({'product_uom_qty': 0.0})
 
-    def _update_repair_sale_order_line(self):
-        if not self:
-            return
+    def _pre_update_repair_linked_lines(self):
         moves_to_clean = self.env['stock.move']
         moves_to_update = self.env['stock.move']
         for move in self:
             if not move.repair_id:
                 continue
-            if move.sale_line_id and move.repair_line_type != 'add':
+            if (move.sale_line_id or move.invoice_line_id) and move.repair_line_type != 'add':
                 moves_to_clean |= move
-            if move.sale_line_id and move.repair_line_type == 'add':
+            if (move.sale_line_id or move.invoice_line_id) and move.repair_line_type == 'add':
                 moves_to_update |= move
-        moves_to_clean._clean_repair_sale_order_line()
-        for sale_line, _ in groupby(moves_to_update, lambda m: m.sale_line_id):
-            sale_line.product_uom_qty = sum(sale_line.move_ids.mapped('product_uom_qty'))
+        moves_to_clean._clean_repair_linked_lines()
+        return moves_to_update
+
+    def _update_repair_linked_line(self):
+        if self.repair_id.sale_order_id:
+            return self._update_repair_sale_order_line()
+        if self.repair_id.invoice_ids:
+            return self._update_repair_invoice_line()
+        return
+
+    def _create_repair_linked_line(self):
+        if self.repair_id.sale_order_id:
+            return self._create_repair_sale_order_line()
+        if self.repair_id.invoice_ids:
+            return self._create_repair_invoice_line()
+        return
+
+    def _update_repair_sale_order_line(self):
+        moves_to_update = self._pre_update_repair_linked_lines()
+        for move in moves_to_update:
+            move.sale_line_id.product_uom_id = move.uom_id
+            move.sale_line_id.product_uom_qty = move.product_uom_qty if move.repair_id.state != 'done' else move.quantity
+            # If we change the product we have to unlink the current sale_line and create a new one
+            # to avoid inconsistencies and ensure everything is computed correctly.
+            if move.product_id != move.sale_line_id.product_id:
+                move.description_picking = ""
+                move.sale_line_id.unlink()
+                move._create_repair_sale_order_line()
+
+    def _update_repair_invoice_line(self):
+        moves_to_update = self._pre_update_repair_linked_lines()
+        for move in moves_to_update:
+            if move.invoice_line_id.move_id.state == 'posted':
+                raise UserError(self.env._("This line is linked to a posted invoice and cannot be modified.\n"
+                                    "Please create a new line to link to a new invoice or reset the invoice to draft."))
+            move.invoice_line_id.product_uom_id = move.uom_id
+            move.invoice_line_id.quantity = move.product_uom_qty if move.repair_id.state != 'done' else move.quantity
+            if move.product_id != move.invoice_line_id.product_id:
+                move.description_picking = ""
+                move.invoice_line_id.unlink()
+                move._create_repair_invoice_line()
 
     def _is_consuming(self):
         return super()._is_consuming() or (self.repair_id and self.repair_line_type == 'add')

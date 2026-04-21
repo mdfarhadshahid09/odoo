@@ -249,7 +249,7 @@ class SaleOrderLine(models.Model):
     def _compute_product_updatable(self):
         super()._compute_product_updatable()
         for line in self:
-            if line.move_ids.filtered(lambda m: m.state != 'cancel'):
+            if line.move_ids.filtered(lambda m: m.state not in ['draft', 'cancel']):
                 line.product_updatable = False
 
     def _inverse_customer_lead(self):
