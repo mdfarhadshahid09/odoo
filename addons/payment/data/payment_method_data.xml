@@ -161,7 +161,7 @@
     </record>
 
     <record id="payment_method_alipay_hk" model="payment.method">
-        <field name="name">AliPayHK</field>
+        <field name="name">AlipayHK</field>
         <field name="code">alipay_hk</field>
         <field name="sequence">1000</field>
         <field name="active">False</field>
@@ -1219,7 +1219,7 @@
         <field name="code">fps</field>
         <field name="sequence">1000</field>
         <field name="active">False</field>
-        <field name="image" type="bytes" file="payment/static/img/card.png"/>
+        <field name="image" type="bytes" file="payment/static/img/fps.png"/>
         <field name="support_tokenization">False</field>
         <field name="support_express_checkout">False</field>
         <field name="support_manual_capture">none</field>
