@@ -143,6 +143,9 @@ class SaleOrder(models.Model):
         :rtype: bool | dict
         """
         for order in self:
+            program = order.code_enabled_rule_ids.program_id
+            if program.once_per_user and order.partner_id in program.user_ids:
+                raise UserError(order.env._("This promo code can only be used once."))
             all_coupons = (
                 order.applied_coupon_ids
                 | order.coupon_point_ids.coupon_id
@@ -182,7 +185,7 @@ class SaleOrder(models.Model):
                 )
             coupon.points += change
         res = super().action_confirm()
-        self._assign_program_to_user()
+        self._add_users_to_program()
         # Prioritize any action from super()
         if isinstance(res, bool) and has_claimable_rewards:
             res = {
@@ -249,15 +252,11 @@ class SaleOrder(models.Model):
             "context": {"create": False},
         }
 
-    def _assign_program_to_user(self):
-        for order in self:
-            program = order.code_enabled_rule_ids.program_id
-            partner = order.partner_id
-
+    def _add_users_to_program(self):
+        for program, orders in self.grouped(lambda o: o.code_enabled_rule_ids.program_id).items():
             if program.once_per_user:
-                program.sudo().write({
-                    'user_ids': [(4, partner.id)]
-                })
+                partners = orders.mapped("partner_id")
+                program.sudo().write({"user_ids": [Command.link(p.id) for p in partners]})
 
     def _send_reward_coupon_mail(self):
         coupons = self.env["loyalty.card"]
@@ -1666,18 +1665,21 @@ class SaleOrder(models.Model):
         coupon = False
         check_date = self._get_confirmed_tx_create_date()
 
+        if program.once_per_user and self.env.user._is_public():
+            return {
+                "error": self.env._(
+                    "You must "
+                    "<a href='/web/login?redirect=/shop/checkout'>"
+                    "login</a> to use this code"
+                )
+            }
+        if program.once_per_user and self.env.user.partner_id in program.user_ids:
+            return {"error": self.env._("This promo code can only be used once.")}
         if (
             rule in self.code_enabled_rule_ids
             and program in self.order_line.filtered("is_reward_line").reward_id.program_id
         ):
             return {"error": self.env._("This promo code is already applied.")}
-        if program.once_per_user and self.env.user.id == self.env.ref('base.public_user').id:
-            return {'error': (
-            "%s <a href=%s><u>%s</u></a> %s"
-        ) % (_("You must"), "/web/login", _("login"), _("to use this code"))}
-        if program.once_per_user and self.env.user.partner_id in program.user_ids:
-            return {'error': _("This promo code can only be used once.")}
-            
 
         # No trigger was found from the code, try to find a coupon
         if not program:
@@ -1728,8 +1730,7 @@ class SaleOrder(models.Model):
             # Update the points for our programs, this will take the new trigger in account
             self._update_programs_and_rewards()
         elif program.applies_on != "future" or not coupon:
-            if not program.once_per_user or not self.env.user.partner_id in program.user_ids:
-                apply_result = self._try_apply_program(program, coupon)
+            apply_result = self._try_apply_program(program, coupon)
             if "error" in apply_result and (
                 not program.is_nominative or (program.is_nominative and not coupon)
             ):
