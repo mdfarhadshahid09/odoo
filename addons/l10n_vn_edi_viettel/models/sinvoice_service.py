@@ -113,27 +113,6 @@ class SInvoiceService:
             headers={'Content-Type': 'application/x-www-form-urlencoded;'},
         )
 
-    def cancel_invoice(self, template_code, invoice_no, issue_date_ms, reason,
-                       agreement_desc=None, agreement_date_ms=None):
-        """
-        Cancel an invoice on SInvoice.
-        :return: (response_dict, error_message).
-        """
-        return self._send_request(
-            method='POST',
-            endpoint='InvoiceAPI/InvoiceWS/cancelTransactionInvoice',
-            params={
-                'supplierTaxCode': self.vat,
-                'templateCode': template_code,
-                'invoiceNo': invoice_no,
-                'strIssueDate': issue_date_ms,
-                'additionalReferenceDesc': agreement_desc,
-                'additionalReferenceDate': agreement_date_ms,
-                'reasonDelete': reason,
-            },
-            headers={'Content-Type': 'application/x-www-form-urlencoded;'},
-        )
-
     def update_payment_status(self, invoice_no, issue_date_ms, template_code):
         """
         Mark an invoice as paid on SInvoice.

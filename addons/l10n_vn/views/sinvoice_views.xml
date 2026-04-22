@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <record id="view_l10n_vn_sinvoice_symbol_search" model="ir.ui.view" >
+        <field name="name">l10n_vn.sinvoice.symbol.search</field>
+        <field name="model">l10n_vn.sinvoice.symbol</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" string="Symbol"/>
+                <field name="usage"/>
+                <field name="invoice_template_code"/>
+                <field name="company_id"/>
+                <filter name="symbol_invoice_usage" string="Invoice" domain="[('usage', '=', 'invoice')]"/>
+                <filter name="symbol_vendor_bill_usage" string="Vendor Bill" domain="[('usage', '=', 'vendor_bill')]"/>
+                <filter name="symbol_inactive" string="Inactive" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_l10n_vn_sinvoice_symbol_create" model="ir.actions.act_window">
+        <field name="name">Add E-Invoice Symbol</field>
+        <field name="res_model">l10n_vn.sinvoice.symbol</field>
+        <field name="view_mode">form</field>
+        <field name="target">current</field>
+        <field name="context">{'default_usage': 'invoice', 'form_view_initial_mode': 'edit'}</field>
+    </record>
+
+    <record id="view_l10n_vn_sinvoice_symbol_list" model="ir.ui.view" >
+        <field name="name">l10n_vn.sinvoice.symbol.list</field>
+        <field name="model">l10n_vn.sinvoice.symbol</field>
+        <field name="arch" type="xml">
+            <list>
+                <header>
+                    <button name="%(action_l10n_vn_sinvoice_symbol_create)d"
+                            string="Create"
+                            type="action"
+                            class="btn-secondary"
+                            display="always"/>
+                </header>
+                <field name="name"/>
+                <field name="usage"/>
+                <field name="invoice_template_code"/>
+                <field name="company_id"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_l10n_vn_sinvoice_symbol_form" model="ir.ui.view" >
+        <field name="name">l10n_vn.sinvoice.symbol.form</field>
+        <field name="model">l10n_vn.sinvoice.symbol</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="usage"/>
+                            <field name="company_id"/>
+                        </group>
+                        <group>
+                            <field name="invoice_template_code"/>
+                            <field name="active"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_l10n_vn_sinvoice_symbol" model="ir.actions.act_window">
+        <field name="name">Symbols</field>
+        <field name="res_model">l10n_vn.sinvoice.symbol</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Add an e-invoice symbol
+            </p>
+            <p>
+                An e-invoice symbol is used to identify different invoice series in your e-invoicing system.
+            </p>
+        </field>
+    </record>
+
+    <menuitem id="l10n_vn_sinvoice_menu" name="SInvoice" groups="account.group_account_manager"
+              parent="account.menu_finance_configuration" sequence="99">
+        <menuitem id="l10n_vn_sinvoice_symbols" action="action_l10n_vn_sinvoice_symbol"/>
+    </menuitem>
+</odoo>
