@@ -3,11 +3,18 @@ import { addBuilderOption } from "@html_builder/../tests/helpers";
 import { expect, test } from "@odoo/hoot";
 import { waitFor, waitForNone, click, queryOne } from "@odoo/hoot-dom";
 import { xml } from "@odoo/owl";
-import { contains, patchWithCleanup } from "@web/../tests/web_test_helpers";
+import {
+    contains,
+    defineModels,
+    models,
+    onRpc,
+    patchWithCleanup,
+} from "@web/../tests/web_test_helpers";
 import {
     defineWebsiteModels,
     setupWebsiteBuilder,
 } from "@website/../tests/builder/website_helpers";
+import { CustomizeWebsitePlugin } from "@website/builder/plugins/customize_website_plugin";
 
 defineWebsiteModels();
 
@@ -121,4 +128,51 @@ test("Elements with withBSClass = false don't reset their style when width is ch
     expect(":iframe .s_hr hr").toHaveStyle({
         "border-top": "10px dotted rgb(255, 255, 255)",
     });
+});
+test("round corner option suggestion list matches roundness values in theme tab", async () => {
+    const variables = {};
+    class WebsiteAssets extends models.Model {
+        _name = "website.assets";
+        make_scss_customization(location, changes) {
+            for (const [variable, value] of Object.entries(changes)) {
+                variables[variable] = value;
+            }
+        }
+    }
+    defineModels([WebsiteAssets]);
+
+    onRpc("/website/theme_customize_bundle_reload", async (request) => {
+        expect.step("asset reload");
+        return "";
+    });
+
+    patchWithCleanup(CustomizeWebsitePlugin.prototype, {
+        getWebsiteVariableValue(variable) {
+            return variables[variable] || "";
+        },
+    });
+
+    addBuilderOption({
+        selector: ".test-options-target",
+        template: xml`<BorderConfigurator label="'Border'"/>`,
+    });
+
+    await setupWebsiteBuilder(`<section class="test-options-target">Bordered block</section>`, {
+        loadIframeBundles: true,
+    });
+
+    await contains("#theme-tab").click();
+
+    // Change the border-radius variable
+    await contains("[data-action-id='customizeBorderRadiusVariable'] input[type='number']").edit(
+        10
+    );
+    expect.waitForSteps(["asset reload"]);
+
+    // Check if the suggestion list contains the updated value of border-radius
+    await contains(":iframe section").click();
+    await contains(".options-container [data-label='Round Corners'] input").click();
+    expect(
+        "span.o-hb-border-radius-item:has(span:contains('Normal')) span.d-inline-block"
+    ).toHaveText("10");
 });
