@@ -457,7 +457,8 @@ class L10nEsEdiVerifactuDocument(models.Model):
                 _logger.error("%s\n%s\n%s", error_title, errors[0], json.dumps(document_dict, indent=4))
 
             if create_message:
-                batch_dict = self.with_company(record_values['company'])._get_batch_dict([document_dict])
+                emisor_values = record_values['record'].partner_id._l10n_es_edi_verifactu_get_values() if record_values.get('is_self_billing') else None
+                batch_dict = self.with_company(record_values['company'])._get_batch_dict([document_dict], emisor_values=emisor_values)
                 try:
                     _xml_node = create_message(batch_dict['Cabecera'], batch_dict['RegistroFactura'])
                 except zeep.exceptions.ValidationError as error:
@@ -572,21 +573,31 @@ class L10nEsEdiVerifactuDocument(models.Model):
         if vals['cancellation']:
             render_vals = {
                 'IDFactura': {
-                    'IDEmisorFacturaAnulada': company_values['NIF'],
+                    'IDEmisorFacturaAnulada': company_values['NIF'] if not vals.get('is_self_billing', False) else vals['record'].partner_id.vat,
                     'NumSerieFacturaAnulada': vals['name'],
                     'FechaExpedicionFacturaAnulada': invoice_date,
                 }
             }
             return render_vals
 
-        render_vals = {
-            'NombreRazonEmisor': company_values['NombreRazon'],
-            'IDFactura': {
-                'IDEmisorFactura': company_values['NIF'],
-                'NumSerieFactura': vals['name'],
-                'FechaExpedicionFactura': invoice_date,
+        if vals.get('is_self_billing', False):
+            render_vals = {
+                'NombreRazonEmisor': vals['record'].partner_id.name,
+                'IDFactura': {
+                    'IDEmisorFactura': vals['record'].partner_id.vat,
+                    'NumSerieFactura': vals['name'],
+                    'FechaExpedicionFactura': invoice_date,
+                }
             }
-        }
+        else:
+            render_vals = {
+                'NombreRazonEmisor': company_values['NombreRazon'],
+                'IDFactura': {
+                    'IDEmisorFactura': company_values['NIF'],
+                    'NumSerieFactura': vals['name'],
+                    'FechaExpedicionFactura': invoice_date,
+                }
+            }
 
         rectified_document = vals['refunded_document'] or vals['substituted_document']
         if vals['verifactu_move_type'] == 'invoice':
@@ -614,9 +625,18 @@ class L10nEsEdiVerifactuDocument(models.Model):
         # Si TipoFactura es F1 o F3 o R1 o R2 o R3 o R4 el bloque Destinatarios tiene que estar cumplimentado.
 
         if not vals['is_simplified']:
-            render_vals['Destinatarios'] = {
-                'IDDestinatario': [vals['partner']._l10n_es_edi_verifactu_get_values()]
-            }
+            if not vals.get('is_self_billing', False):
+                render_vals['Destinatarios'] = {
+                    'IDDestinatario': [vals['partner']._l10n_es_edi_verifactu_get_values()]
+                }
+            else:
+                render_vals['EmitidaPorTerceroODestinatario'] = 'D'
+                render_vals['Destinatarios'] = {
+                    'IDDestinatario': {
+                        'NIF': company_values['NIF'],
+                        'NombreRazon': company_values['NombreRazon']
+                    }
+                }
 
         render_vals.update({
             'TipoFactura': tipo_factura,
@@ -884,6 +904,40 @@ class L10nEsEdiVerifactuDocument(models.Model):
     # Sending #
     ###########
 
+    def _l10n_es_edi_verifactu_get_obligado_partner(self):
+        """Return the partner that acts as 'ObligadoEmision' for this document.
+
+        For a self-billing document (emitted by the recipient on behalf of the vendor) the
+        ObligadoEmision is the vendor (move partner). For every other document it is the
+        company itself.
+        """
+        self.ensure_one()
+        move = self.move_id
+        if move.journal_id.is_self_billing:
+            return move.partner_id
+        return self.company_id.partner_id
+
+    def _l10n_es_edi_verifactu_split_into_batches(self, batch_limit):
+        """Split ``self`` (already sorted by ``chain_index``) into a list of recordsets.
+
+        Each recordset has at most ``batch_limit`` documents and a single ObligadoEmision.
+        A new group is opened whenever the obligado changes or the size limit is reached,
+        so the strict chain order is always preserved.
+        """
+        groups = []
+        current = self.browse()
+        current_obligado = None
+        for document in self:
+            obligado = document._l10n_es_edi_verifactu_get_obligado_partner()
+            if current and (obligado != current_obligado or len(current) >= batch_limit):
+                groups.append(current)
+                current = self.browse()
+            current |= document
+            current_obligado = obligado
+        if current:
+            groups.append(current)
+        return groups
+
     @api.model
     def trigger_next_batch(self):
         """
@@ -917,25 +971,25 @@ class L10nEsEdiVerifactuDocument(models.Model):
             # We sort the `documents` to batch them in the order they were chained
             documents = documents.sorted('chain_index')
 
-            # Send batches with size BATCH_LIMIT; they are not restricted by the waiting time
-            next_batch = documents[:BATCH_LIMIT]
-            start_index = 0
-            while len(next_batch) == BATCH_LIMIT:
-                next_batch.with_company(company)._send_as_batch()
-                start_index += BATCH_LIMIT
-                next_batch = documents[start_index:start_index + BATCH_LIMIT]
-            # Now: len(next_batch) < BATCH_LIMIT ; we need to respect the waiting time
-
-            if not next_batch:
-                continue
-
-            next_batch_time = company.l10n_es_edi_verifactu_next_batch_time
-            if not next_batch_time or fields.Datetime.now() >= next_batch_time:
-                next_batch.with_company(company)._send_as_batch()
-            else:
-                # Since we have a `next_batch_time` the `next_trigger_time` will be set to a datetime
-                # We set it to the minimum of all the already encountered `next_batch_time`
-                next_trigger_time = min(next_trigger_time or datetime.max, next_batch_time)
+            # Split into consecutive single-ObligadoEmision groups of at most BATCH_LIMIT
+            # documents. Each group is sent in a separate SOAP call because the AEAT requires
+            # that all RegistroFactura in a submission share the same ObligadoEmision as the
+            # Cabecera. Keeping the strict chain_index order ensures that each
+            # RegistroAnterior is sent before (or together with) its successor.
+            for group in documents._l10n_es_edi_verifactu_split_into_batches(BATCH_LIMIT):
+                if len(group) == BATCH_LIMIT:
+                    # Full catch-up batch: send eagerly (not restricted by the waiting time)
+                    group.with_company(company)._send_as_batch()
+                    continue
+                # Partial / obligado-boundary group: respect the AEAT waiting time
+                next_batch_time = company.l10n_es_edi_verifactu_next_batch_time
+                if not next_batch_time or fields.Datetime.now() >= next_batch_time:
+                    group.with_company(company)._send_as_batch()
+                else:
+                    # Strict chain order: do not send any later group before this one.
+                    # Schedule a cron re-trigger and stop processing groups for this company.
+                    next_trigger_time = min(next_trigger_time or datetime.max, next_batch_time)
+                    break
 
         # In case any of the documents were not successfully sent we trigger the cron again in 60s
         # (or at the next batch time if the 60s is earlier)
@@ -1080,7 +1134,8 @@ class L10nEsEdiVerifactuDocument(models.Model):
         incident = any(document.create_date > fields.Datetime.now() + timedelta(seconds=240) for document in self)
 
         document_dict_list = [document._get_document_dict() for document in self]
-        batch_dict = self.with_company(sender_company)._get_batch_dict(document_dict_list, incident=incident)
+        emisor_values = self[0].move_id.partner_id._l10n_es_edi_verifactu_get_values() if self and self[0].move_id.journal_id.is_self_billing else None
+        batch_dict = self.with_company(sender_company)._get_batch_dict(document_dict_list, incident=incident, emisor_values=emisor_values)
 
         info = self.with_company(sender_company)._send_batch(batch_dict)
 
@@ -1180,16 +1235,17 @@ class L10nEsEdiVerifactuDocument(models.Model):
         return errors
 
     @api.model
-    def _get_batch_dict(self, document_dict_list, incident=False):
+    def _get_batch_dict(self, document_dict_list, incident=False, emisor_values=None):
         company = self.env.company
         company_values = company.partner_id._l10n_es_edi_verifactu_get_values()
+        obligado = emisor_values or company_values
 
         batch_dict = {
-          "Cabecera": {
-              "ObligadoEmision": {
-                  "NombreRazon": company_values['NombreRazon'],
-                  "NIF": company_values['NIF'],
-              },
+            "Cabecera": {
+                "ObligadoEmision": {
+                    "NombreRazon": obligado['NombreRazon'],
+                    "NIF": obligado['NIF'],
+                },
               "RemisionVoluntaria": {
                   "Incidencia": 'S' if incident else 'N',
               },
