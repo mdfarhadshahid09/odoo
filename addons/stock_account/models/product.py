@@ -389,6 +389,12 @@ class ProductProduct(models.Model):
         value_by_product_id = {p.id: p.qty_available * std_price_by_product_id.get(p.id, 0) for p in self}
         return std_price_by_product_id, value_by_product_id
 
+    def _get_prefetch_move_fields(self):
+        return ['date', 'is_dropship', 'is_in', 'is_out', 'location_dest_id', 'location_id', 'move_line_ids', 'picked', 'value', 'product_id', 'manual_value_id']
+
+    def _get_prefetch_move_line_fields(self):
+        return ['company_id', 'location_id', 'location_dest_id', 'lot_id', 'owner_id', 'picked', 'quantity_product_uom']
+
     def _run_average_batch(self, at_date=None, lot=None, force_recompute=False):
         std_price_by_product_id = {}
         value_by_product_id = {}
@@ -444,8 +450,8 @@ class ProductProduct(models.Model):
             order='product_id, date, id'
         )
         # PERF avoid memoryerror
-        move_fields = ['date', 'is_dropship', 'is_in', 'is_out', 'location_dest_id', 'location_id', 'move_line_ids', 'picked', 'value', 'product_id']
-        move_line_fields = ['company_id', 'location_id', 'location_dest_id', 'lot_id', 'owner_id', 'picked', 'quantity_product_uom']
+        move_fields = self._get_prefetch_move_fields()
+        move_line_fields = self._get_prefetch_move_line_fields()
 
         product, valuation_from_date = False, False
         batch_size = 50000
