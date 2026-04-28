@@ -92,8 +92,7 @@ export default class DevicesSynchronisation {
      * and synchronize the records with other devices.
      */
     async readDataFromServer() {
-        const serverOpenOrders = this.pos.getOpenOrders().filter((o) => o.isSynced);
-        const { domain, recordIds } = this.constructOrdersDomain(serverOpenOrders);
+        const { domain, recordIds } = this.constructOrdersDomain();
         let response = {};
         try {
             response = await this.pos.data.call("pos.config", "read_config_open_orders", [
@@ -192,6 +191,7 @@ export default class DevicesSynchronisation {
             const serverRecs = records.filter((r) => r.isSynced);
             const ids = serverRecs.map((r) => r.id);
             const config = this.pos.config;
+            const session = this.pos.session;
             const domains = [];
 
             if (ids.length === 0 && model !== "pos.order") {
@@ -227,10 +227,18 @@ export default class DevicesSynchronisation {
             if (model === "pos.order") {
                 domain = Domain.or([
                     domain,
-                    new Domain([
-                        ["id", "not in", ids],
-                        ["state", "=", "draft"],
-                        ["config_id", "in", [config.id, ...config.raw.trusted_config_ids]],
+                    Domain.and([
+                        new Domain([
+                            ["id", "not in", ids],
+                            ["config_id", "in", [config.id, ...config.raw.trusted_config_ids]],
+                        ]),
+                        Domain.or([
+                            new Domain([["state", "=", "draft"]]),
+                            new Domain([
+                                ["state", "=", "cancel"],
+                                ["session_id", "=", session.id],
+                            ]),
+                        ]),
                     ]),
                 ]);
 
