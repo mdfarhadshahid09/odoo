@@ -179,11 +179,10 @@ class MailingMailing(models.Model):
         readonly=False, compute='_compute_use_exclusion_list',
         help='Prevent sending messages to blacklisted contacts. Disable only when absolutely necessary.')
     # Mailing Filter
-    mailing_filter_id = fields.Many2one(
-        'mailing.filter', string='Favorite Filter',
-        compute='_compute_mailing_filter_id', readonly=False, store=True,
-        domain="[('mailing_model_name', '=', mailing_model_name)]")
-    mailing_filter_domain = fields.Char('Favorite filter domain', related='mailing_filter_id.mailing_domain')
+    mailing_filter_ids = fields.Many2many(
+        'mailing.filter', 'mail_mass_mailing_filter_rel', 'mailing_mailing_id', 'mailing_filter_id', compute='_compute_mailing_filter_ids',
+        readonly=False, store=True, string="Dynamic Lists", domain="[('mailing_model_name', '=', mailing_model_name)]")
+    mailing_filter_domain = fields.Char('Filter domain', compute='_compute_mailing_filter_domain')
     mailing_filter_count = fields.Integer('# Favorite Filters', compute='_compute_mailing_filter_count')
     # A/B Testing
     ab_testing_completed = fields.Boolean(related='campaign_id.ab_testing_completed')
@@ -264,13 +263,16 @@ class MailingMailing(models.Model):
 
         return super()._order_field_to_sql(table, field_expr, direction, nulls)
 
-    @api.constrains('mailing_model_id', 'mailing_filter_id')
+    @api.constrains('mailing_model_id', 'mailing_filter_ids')
     def _check_mailing_filter_model(self):
-        """Check that if the favorite filter is set, it must contain the same recipient model as mailing"""
+        """Check that if the dynamic lists are set, they must contain the same recipient model as the mailing"""
         for mailing in self:
-            if mailing.mailing_filter_id and mailing.mailing_model_id != mailing.mailing_filter_id.mailing_model_id:
+            if any(
+                mailing.mailing_model_id != mailing_filter_id.mailing_model_id
+                for mailing_filter_id in mailing.mailing_filter_ids
+            ):
                 raise ValidationError(
-                    _("The saved filter targets different recipients and is incompatible with this mailing.")
+                    _("The saved filters target different recipients and are incompatible with this mailing.")
                 )
 
     @api.depends('campaign_id.ab_testing_winner_mailing_id')
@@ -446,6 +448,12 @@ class MailingMailing(models.Model):
             elif mailing.reply_to_mode == 'update':
                 mailing.reply_to = False
 
+    @api.depends('mailing_domain')
+    def _compute_mailing_filter_domain(self):
+        # The resulting domain is the union of the all the domains of the provided filters
+        for mailing in self:
+            mailing.mailing_filter_domain = repr(Domain.OR(literal_eval(mailing_filter.mailing_domain) for mailing_filter in mailing.mailing_filter_ids))
+
     @api.depends('mailing_model_id', 'mailing_domain')
     def _compute_mailing_filter_count(self):
         filter_data = self.env['mailing.filter']._read_group([
@@ -470,13 +478,13 @@ class MailingMailing(models.Model):
         self.mailing_on_mailing_list = False
         self.filtered(lambda m: m.mailing_model_id == mailing_list_model_id).mailing_on_mailing_list = True
 
-    @api.depends('mailing_model_id', 'contact_list_ids', 'mailing_type', 'mailing_filter_id')
+    @api.depends('mailing_model_id', 'contact_list_ids', 'mailing_type', 'mailing_filter_ids')
     def _compute_mailing_domain(self):
         for mailing in self:
             if not mailing.mailing_model_id:
                 mailing.mailing_domain = ''
-            elif mailing.mailing_filter_id:
-                mailing.mailing_domain = mailing.mailing_filter_id.mailing_domain
+            elif mailing.mailing_filter_ids:
+                mailing.mailing_domain = mailing.mailing_filter_domain
             else:
                 mailing.mailing_domain = repr(mailing._get_default_mailing_domain() or [])
 
@@ -490,9 +498,9 @@ class MailingMailing(models.Model):
         ).use_exclusion_list = True
 
     @api.depends('mailing_model_name')
-    def _compute_mailing_filter_id(self):
+    def _compute_mailing_filter_ids(self):
         for mailing in self:
-            mailing.mailing_filter_id = False
+            mailing.mailing_filter_ids = [fields.Command.clear()]
 
     @api.depends('schedule_type')
     def _compute_schedule_date(self):
@@ -737,19 +745,19 @@ class MailingMailing(models.Model):
         return action
 
     def action_view_clicked(self):
-        return self.env['link.tracker.click']._action_view_mailing_statistics(Domain('mass_mailing_id', '=', self.id))
+        return self.env['link.tracker.click']._action_view_mailing_statistics(Domain('mass_mailing_id', 'in', self.ids), group_by_field='email', graph_mode='pie')
 
     def action_view_opened(self):
-        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('mass_mailing_id', '=', self.id), view_filter='open')
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('mass_mailing_id', 'in', self.ids), view_filter='open')
 
     def action_view_replied(self):
-        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('mass_mailing_id', '=', self.id), view_filter='reply')
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('mass_mailing_id', 'in', self.ids), view_filter='reply')
 
     def action_view_bounced(self):
-        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('mass_mailing_id', '=', self.id), view_filter='bounce')
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('mass_mailing_id', 'in', self.ids), view_filter='bounce')
 
     def action_view_delivered(self):
-        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('mass_mailing_id', '=', self.id), view_filter='delivered')
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('mass_mailing_id', 'in', self.ids), view_filter='delivered')
 
     def action_import_mailing_contacts(self):
         """Display the mailing contact import-by-paste wizard for this mailing's contact lists"""
