@@ -1,5 +1,5 @@
 from odoo import _, models, Command
-from odoo.tools import float_repr, is_html_empty, html2plaintext, cleanup_xml_node
+from odoo.tools import float_compare, float_repr, is_html_empty, html2plaintext, cleanup_xml_node
 from lxml import etree
 
 from datetime import datetime
@@ -124,6 +124,64 @@ class AccountEdiXmlCii(models.AbstractModel):
             'included_note_list': [],
         }
 
+    def _prepare_line_edi_vals_to_export(self, line):
+        ''' The purpose of this helper is the same as '_prepare_line_edi_vals_to_export' but for a single invoice line.
+        This includes the computation of the tax details for each invoice line or the management of the discount.
+        Indeed, in some EDI, we need to provide extra values depending the discount such as:
+        - the discount as an amount instead of a percentage.
+        - the price_unit but after subtraction of the discount.
+
+        :return: A python dict containing default pre-processed values.
+        '''
+        line.ensure_one()
+
+        if float_compare(line.discount, 100.0, precision_digits=2) == 0:
+            gross_price_subtotal = line.currency_id.round(line.price_unit * line.quantity)
+        else:
+            gross_price_subtotal = line.currency_id.round(line.price_subtotal / (1 - line.discount / 100.0))
+
+        res = {
+            'line': line,
+            'price_unit_after_discount': line.currency_id.round(line.price_unit * (1 - (line.discount / 100.0))),
+            'price_subtotal_before_discount': gross_price_subtotal,
+            'price_subtotal_unit': line.currency_id.round(line.price_subtotal / line.quantity) if line.quantity else 0.0,
+            'price_total_unit': line.currency_id.round(line.price_total / line.quantity) if line.quantity else 0.0,
+            'price_discount': gross_price_subtotal - line.price_subtotal,
+            'price_discount_unit': (gross_price_subtotal - line.price_subtotal) / line.quantity if line.quantity else 0.0,
+            'gross_price_total_unit': line.currency_id.round(gross_price_subtotal / line.quantity) if line.quantity else 0.0,
+            'unece_uom_code': line.product_uom_id.unece_code,
+        }
+        return res
+
+    def _prepare_invoice_edi_vals_to_export(self, invoice):
+        ''' The purpose of this helper is to prepare values in order to export an invoice through the EDI system.
+        This includes the computation of the tax details for each invoice line that could be very difficult to
+        handle regarding the computation of the base amount.
+
+        :return: A python dict containing default pre-processed values.
+        '''
+        invoice.ensure_one()
+
+        res = {
+            'record': invoice,
+            'balance_multiplicator': -1 if invoice.is_inbound() else 1,
+            'invoice_line_vals_list': [],
+        }
+
+        # Invoice lines details.
+        for index, line in enumerate(invoice.invoice_line_ids.filtered(lambda line: line.display_type == 'product'), start=1):
+            line_vals = self._prepare_line_edi_vals_to_export(line)
+            line_vals['index'] = index
+            res['invoice_line_vals_list'].append(line_vals)
+
+        # Totals.
+        res.update({
+            'total_price_subtotal_before_discount': sum(x['price_subtotal_before_discount'] for x in res['invoice_line_vals_list']),
+            'total_price_discount': sum(x['price_discount'] for x in res['invoice_line_vals_list']),
+        })
+
+        return res
+
     def _export_invoice_vals(self, invoice):
         customer = invoice.partner_id
         supplier = invoice.company_id.partner_id.commercial_partner_id
@@ -170,7 +228,7 @@ class AccountEdiXmlCii(models.AbstractModel):
             tax_details['base_amount'] += fixed_tax_details['tax_amount']
 
         template_values = {
-            **invoice._prepare_edi_vals_to_export(),
+            **self._prepare_invoice_edi_vals_to_export(invoice),
             'tax_details': tax_details,
             'format_date': format_date,
             'format_monetary': format_monetary,
@@ -194,7 +252,6 @@ class AccountEdiXmlCii(models.AbstractModel):
         # data used for IncludedSupplyChainTradeLineItem / SpecifiedLineTradeSettlement
         for line_vals in template_values['invoice_line_vals_list']:
             line = line_vals['line']
-            line_vals['unece_uom_code'] = self._get_uom_unece_code(line.product_uom_id)
 
             if line._fields.get('deferred_start_date') and (line.deferred_start_date or line.deferred_end_date):
                 line_vals['billing_start'] = line.deferred_start_date
