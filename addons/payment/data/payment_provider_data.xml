@@ -298,12 +298,14 @@
         <!-- https://www.mollie.com/en/payments -->
         <field name="payment_method_ids"
                eval="[Command.set([
+                         ref('payment.payment_method_apple_pay'),
                          ref('payment.payment_method_bancontact'),
                          ref('payment.payment_method_bank_transfer'),
                          ref('payment.payment_method_belfius'),
                          ref('payment.payment_method_blik'),
                          ref('payment.payment_method_card'),
                          ref('payment.payment_method_eps'),
+                         ref('payment.payment_method_google_pay'),
                          ref('payment.payment_method_ideal'),
                          ref('payment.payment_method_in3'),
                          ref('payment.payment_method_kbc_cbc'),
@@ -442,6 +444,7 @@
                          ref('payment.payment_method_affirm'),
                          ref('payment.payment_method_afterpay'),
                          ref('payment.payment_method_alipay'),
+                         ref('payment.payment_method_apple_pay'),
                          ref('payment.payment_method_alma'),
                          ref('payment.payment_method_amazon_pay'),
                          ref('payment.payment_method_bacs_direct_debit'),
@@ -451,6 +454,7 @@
                          ref('payment.payment_method_card'),
                          ref('payment.payment_method_cash_app_pay'),
                          ref('payment.payment_method_clearpay'),
+                         ref('payment.payment_method_google_pay'),
                          ref('payment.payment_method_eps'),
                          ref('payment.payment_method_fpx'),
                          ref('payment.payment_method_grabpay'),
