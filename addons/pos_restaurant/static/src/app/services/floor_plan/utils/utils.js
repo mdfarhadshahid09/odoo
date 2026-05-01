@@ -1,3 +1,5 @@
+import { _t } from "@web/core/l10n/translation";
+
 export const STATIC_IMG_BASE_URL = "/pos_restaurant/static/floor_plan";
 
 export function getEventCoords(e) {
@@ -100,4 +102,25 @@ export function applyDefaults(target, defaults) {
         }
     }
     return target;
+}
+
+export function formatDuration(startTime, endTime) {
+    if (!startTime || !endTime) {
+        return false;
+    }
+
+    const diff = endTime.diff(startTime, ["hours", "minutes"]).toObject();
+    const hours = Math.floor(diff.hours || 0);
+    const minutes = Math.floor(diff.minutes || 0);
+
+    if ((!hours && !minutes) || hours < 0 || minutes < 0) {
+        return false;
+    }
+
+    if (hours && minutes) {
+        return _t("%sh%s'", hours, minutes);
+    } else if (hours) {
+        return _t("%sh", hours);
+    }
+    return _t("%s'", minutes);
 }
