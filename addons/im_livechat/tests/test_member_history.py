@@ -3,7 +3,7 @@
 from odoo import fields
 from odoo.addons.im_livechat.tests import chatbot_common
 from odoo.exceptions import ValidationError
-from odoo.tests.common import new_test_user
+from odoo.tests.common import get_db_name, new_test_user
 from odoo.addons.im_livechat.tests.common import TestGetOperatorCommon
 
 
@@ -117,6 +117,39 @@ class TestLivechatMemberHistory(TestGetOperatorCommon, chatbot_common.ChatbotCas
         self.assertEqual(
             channel.channel_member_ids.livechat_member_history_ids.filtered(
                 lambda m: m.partner_id == visitor_user.partner_id,
+            ).livechat_member_type,
+            "visitor",
+        )
+
+    def test_livechat_membership_added_on_login(self):
+        self.authenticate(None, None)
+        visitor = new_test_user(self.env, login="batman_visitor", groups="base.group_portal")
+        operator = self._create_operator()
+        livechat_channel = self.env["im_livechat.channel"].create({
+            "name": "Livechat Channel",
+            "user_ids": operator.ids,
+        })
+        data = self.make_jsonrpc_request(
+            "/im_livechat/get_session", {"channel_id": livechat_channel.id}
+        )
+        channel = self.env["discuss.channel"].browse(data["channel_id"])
+        guest = channel.channel_member_ids.guest_id
+        self.make_jsonrpc_request(
+            "/web/session/authenticate",
+            {
+                "db": get_db_name(),
+                "login": visitor.login,
+                "password": visitor.login,
+            },
+            cookies={guest._cookie_name: guest._format_auth_cookie()},
+        )
+        visitor_member = channel.channel_member_ids.filtered(lambda c: c.partner_id == visitor.partner_id)
+        self.assertEqual(visitor_member.livechat_member_type, "visitor")
+        self.assertEqual(len(channel.channel_member_ids), 2)
+        self.assertEqual(len(channel.livechat_channel_member_history_ids), 3)
+        self.assertEqual(
+            channel.channel_member_ids.livechat_member_history_ids.filtered(
+                lambda m: m.partner_id == visitor.partner_id,
             ).livechat_member_type,
             "visitor",
         )

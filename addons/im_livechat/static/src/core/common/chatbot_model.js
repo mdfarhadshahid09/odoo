@@ -53,8 +53,11 @@ export class Chatbot extends Record {
         if (this.completed) {
             return;
         }
-        if (this.channel_id.isLastMessageFromCustomer) {
-            await this.processAnswer(this.channel_id.newestPersistentOfAllMessage);
+        const lastCommentMessage = this.channel_id.newestPersistentAllMessages.find(
+            (e) => e.message_type === "comment"
+        );
+        if (lastCommentMessage?.isSelfAuthored) {
+            await this.processAnswer(lastCommentMessage);
         }
         if (!this.currentStep?.expectAnswer || this.currentStep?.completed) {
             this._runUntilUserInputStep();
