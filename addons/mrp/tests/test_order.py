@@ -5137,6 +5137,29 @@ class TestMrpOrder(TestMrpCommon):
         production = production_form.save()
         self.assertEqual(production.workorder_ids[0].duration_expected, 15)
 
+    def test_workorder_duration_with_different_uom(self):
+        """
+        Checks that the workorder duration is correctly computed when the MO UoM
+        differs from the BoM UoM.
+        """
+        # Set up bom_4 with Dozen UoM and a manual 60 min operation
+        bom = self.bom_4
+        bom.product_uom_id = self.uom_dozen
+        bom.operation_ids.time_mode = 'manual'
+        bom.operation_ids.time_cycle_manual = 60
+
+        # Remove the workcenter capacity to use the BoM quantity as capacity.
+        self.workcenter_2.capacity_ids.unlink()
+
+        # Create an MO for 24 Units using the Dozen BoM
+        production_form = Form(self.env['mrp.production'])
+        production_form.bom_id = bom
+        production_form.product_qty = 24
+        production_form.product_uom_id = self.uom_unit
+        production = production_form.save()
+        self.assertEqual(production.workorder_ids[0].duration_expected, 120,
+            "Duration should be 120 instead of of %s." % str(production.workorder_ids[0].duration_expected))
+
     def test_mo_without_resource_calendar(self):
         self.workcenter_1.resource_calendar_id = False
 
