@@ -531,9 +531,16 @@ export class Store extends BaseStore {
             return segments.some((segment) => segment.includes(mention));
         });
         validMentions.partners = mentionedPartners.filter((partner) =>
-            segments.some((segment) =>
-                segment.includes(`@${thread?.getPersonaName(partner) ?? partner.name}`)
-            )
+            segments.some((segment) => {
+                const name = thread?.getPersonaName(partner) ?? partner.displayName;
+                if (name && segment.includes(`@${name}`)) {
+                    return true;
+                }
+                if (partner.email && segment.includes(`@${partner.email}`)) {
+                    return true;
+                }
+                return false;
+            })
         );
         validMentions.roles = mentionedRoles.filter((role) =>
             segments.some((segment) => segment.includes(`@${role.name}`))
