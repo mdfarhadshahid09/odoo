@@ -19,9 +19,9 @@ export function useDeleteCalendarEvent({ model }) {
                 start >= luxon.DateTime.now()
                 && (recurrency || !(partnerIds.length === 1 && partnerIds[0] === user.partnerId))
             ) {
-                const actionUnlink = await orm.call("calendar.event", "action_unlink", [resId, currentAttendeeId, nextAction]);
-                if (actionUnlink && actionUnlink.type) {
-                    return actionService.doAction(actionUnlink);
+                const actionOpenDeleteWizard = await orm.call("calendar.event", "action_open_delete_wizard", [resId, currentAttendeeId, nextAction]);
+                if (actionOpenDeleteWizard && actionOpenDeleteWizard.type) {
+                    return actionService.doAction(actionOpenDeleteWizard);
                 };
             } else {
                 deleteRecordWithConfirmation(deleteConfirmationDialogProps);
@@ -46,17 +46,17 @@ export function useDeleteCalendarEvents({ model }) {
 
     return async ({ records, deleteConfirmationDialogProps }) => {
         const declinedAttendeeIds = [];
-        let isUnlinkActionRequired = false;
-        const unlinkActionEventIds = [];
+        let isDeleteWizardRequired = false;
+        const deleteWizardEventIds = [];
         for (const record of records) {
             if (user.isAdmin || user.userId === record.data.user_id.id) {
-                unlinkActionEventIds.push(record.resId);
+                deleteWizardEventIds.push(record.resId);
                 const partnerIds = record.data.partner_ids.resIds;
                 if (
                     record.data.start >= luxon.DateTime.now()
                     && (record.data.recurrency || !(partnerIds.length === 1 && partnerIds[0] === user.partnerId))
                 ) {
-                    isUnlinkActionRequired = true;
+                    isDeleteWizardRequired = true;
                 }
             } else {
                 record.selected = false;
@@ -68,10 +68,10 @@ export function useDeleteCalendarEvents({ model }) {
         if (declinedAttendeeIds.length > 0) {
             await orm.call("calendar.attendee", "do_decline", [declinedAttendeeIds]);
         }
-        if (isUnlinkActionRequired) {
-            const actionUnlink = await orm.call("calendar.event", "action_unlink", [unlinkActionEventIds]);
-            if (actionUnlink && actionUnlink.type) {
-                actionService.doAction(actionUnlink);
+        if (isDeleteWizardRequired) {
+            const actionOpenDeleteWizard = await orm.call("calendar.event", "action_open_delete_wizard", [deleteWizardEventIds]);
+            if (actionOpenDeleteWizard && actionOpenDeleteWizard.type) {
+                actionService.doAction(actionOpenDeleteWizard);
             }
         } else if (records.length > 0) {
             deleteRecordWithConfirmation(deleteConfirmationDialogProps);
