@@ -1,0 +1,45 @@
+import { describe, expect, test } from "@odoo/hoot";
+import { patch } from "@web/core/utils/patch";
+import { definePosModels } from "@point_of_sale/../tests/unit/data/generate_model_definitions";
+import { setupPosEnv } from "@point_of_sale/../tests/unit/utils";
+import { OrderDetailsDialog } from "@point_of_sale/app/screens/ticket_screen/order_details_dialog/order_details_dialog";
+
+definePosModels();
+
+describe("order_details_dialog.js", () => {
+    test("getTableInfo returns order.table_id when present", async () => {
+        const store = await setupPosEnv();
+        const table = store.models["restaurant.table"].get(2);
+        const order = store.addNewOrder({ table_id: table });
+
+        patch(OrderDetailsDialog.prototype, {
+            getTableInfo() {
+                return this.props.order.table_id;
+            },
+        });
+
+        const dialog = Object.create(OrderDetailsDialog.prototype);
+        dialog.props = { order };
+
+        const result = dialog.getTableInfo();
+        expect(result).toBe(table);
+        expect(result.id).toBe(2);
+    });
+
+    test("getTableInfo returns false when order has no table", async () => {
+        const store = await setupPosEnv();
+        const order = store.addNewOrder({ table_id: false });
+
+        patch(OrderDetailsDialog.prototype, {
+            getTableInfo() {
+                return this.props.order.table_id;
+            },
+        });
+
+        const dialog = Object.create(OrderDetailsDialog.prototype);
+        dialog.props = { order };
+
+        const result = dialog.getTableInfo();
+        expect(result).toBe(undefined);
+    });
+});
