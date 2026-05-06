@@ -610,7 +610,9 @@ export class Composer extends Component {
             default_res_ids: [this.thread.id],
             default_subtype_xmlid: this.props.type === "note" ? "mail.mt_note" : "mail.mt_comment",
             clicked_on_full_composer: true,
-            body_contains_signature_only: !this.props.composer.composerText || this.props.composer.composerText.trim().length === 0,
+            body_contains_signature_only:
+                !this.props.composer.composerText ||
+                this.props.composer.composerText.trim().length === 0,
             // Changed in 18.2+: finally get rid of autofollow, following should be done manually
             is_thread_composer: true,
             ...this.fullComposerAdditionalContext,
@@ -745,6 +747,7 @@ export class Composer extends Component {
             mentionedRoles: composer.mentionedRoles || [],
             cannedResponseIds: composer.cannedResponses.map((c) => c.id),
             parentId: this.props.composer.replyToMessage?.id,
+            message_id: this.props.composer.replyToMessage?.message_id,
         };
     }
 
