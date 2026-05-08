@@ -1,5 +1,6 @@
 import { browser } from '@web/core/browser/browser';
 import { ConfirmationDialog } from '@web/core/confirmation_dialog/confirmation_dialog';
+import { loadJS } from '@web/core/assets';
 import { _t } from '@web/core/l10n/translation';
 import { rpc, RPCError } from '@web/core/network/rpc';
 import { registry } from '@web/core/registry';
@@ -28,7 +29,6 @@ export class PaymentForm extends Interaction {
     }
 
     async willStart() {
-        this._checkAppleGooglePaySupport();
         // Expand the payment form of the selected payment option if there is only one.
         const checkedRadio = document.querySelector('input[name="o_payment_radio"]:checked');
         if (checkedRadio) {
@@ -149,58 +149,121 @@ export class PaymentForm extends Interaction {
 
     // #=== DOM MANIPULATION ===#
     /**
-     * Check if Apple Pay and Google Pay are supported by the browser and device.
-     * Reveals the option if supported, completely hides and disables it if not.
+     * Update the visibility of wallet payment methods (Apple Pay, Google Pay)
+     * based on browser and device support.
      *
+     * Supported wallets are shown; unsupported ones are hidden and disabled.
      * @private
      * @return {void}
      */
-    async _checkAppleGooglePaySupport() {
+    async _updateWalletsVisibility() {
+        const errorMessages = [];
         const applePayInput = this.el.querySelector('input[data-payment-method-code="apple_pay"]');
         if (applePayInput) {
-            const isApplePaySupported = window.ApplePaySession && window.ApplePaySession.canMakePayments();
             const optionContainer = applePayInput.closest('[name="o_payment_option"]');
+            if (optionContainer && this._isApplePaySupported(errorMessages)) {
+                optionContainer.classList.remove('d-none');
+            }
+        }
 
-            if (optionContainer) {
-                if (isApplePaySupported) {
+        const googlePayInput = this.el.querySelector(
+            'input[data-payment-method-code="google_pay"]'
+        );
+        if(googlePayInput){
+            const scriptURL = "https://pay.google.com/gp/p/js/pay.js";
+            await loadJS(scriptURL)
+            if (window.google?.payments) {
+                const optionContainer = googlePayInput.closest('[name="o_payment_option"]');
+                if (optionContainer && (await this._isGooglePaySupported(errorMessages))) {
                     optionContainer.classList.remove('d-none');
                 }
             }
         }
-
-        const googlePayInput = this.el.querySelector('input[data-payment-method-code="google_pay"]');
-        if (googlePayInput) {
-            const optionContainer = googlePayInput.closest('[name="o_payment_option"]');
-
-            if (optionContainer && window.google && window.google.payments) {
-                try {
-                    const paymentsClient = new window.google.payments.api.PaymentsClient(
-                        { environment: 'PRODUCTION' }
-                    );
-
-                    const isReadyToPayRequest = {
-                        apiVersion: 2,
-                        apiVersionMinor: 0,
-                        allowedPaymentMethods: [
-                            {
-                                type: 'CARD',
-                                parameters: {
-                                    allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'],
-                                    allowedCardNetworks: ['MASTERCARD', 'VISA']
-                                }
-                            }
-                        ]
-                    };
-
-                    const response = await paymentsClient.isReadyToPay(isReadyToPayRequest);
-
-                    if (response.result) {
-                        optionContainer.classList.remove('d-none');
+        const paymentForm = document.querySelector('.o_payment_form');
+        const visibleOptions = paymentForm.querySelectorAll(
+            'li[name="o_payment_option"]:not(.d-none)'
+        );
+        if (visibleOptions.length === 0) {
+            if (paymentForm) {
+                paymentForm.classList.add('d-none');
+                const existingWarning = document.getElementById('o_wallet_unavailable_warning');
+                if (!existingWarning) {
+                    const container = paymentForm.parentElement;
+                    const warning = document.createElement('div');
+                    warning.id = 'o_wallet_unavailable_warning';
+                    let formattedErrors = "";
+                    if (errorMessages.length > 0) {
+                        formattedErrors = `<ul class="mt-2 mb-0">
+                            ${errorMessages.map(msg => `<li><small>${msg}</small></li>`).join('')}
+                        </ul>`;
                     }
-                } catch (err) {
-                    console.error("Google Pay Error:", err);
+                    warning.innerHTML = `
+                        <div class="alert alert-warning">
+                            <div>
+                                <strong>No payment methods are available</strong>
+                                ${formattedErrors}
+                            </div>
+                            <div>
+                                <a href="/contactus">Contact</a> the website administrator.
+                            </div>
+                        </div>
+                    `;
+                    container.appendChild(warning);
+                }
+                const submitButton = document.querySelector('button[name="o_payment_submit_button"]');
+                if (submitButton) {
+                    submitButton.classList.add('d-none');
                 }
             }
+        }
+    }
+
+    _isApplePaySupported(errorMessages) {
+        if (!window.isSecureContext) {
+            errorMessages.push("Apple Pay unavailable: Page is not HTTPS.");
+            return false;
+        }
+        if (!window.ApplePaySession) {
+            errorMessages.push("Apple Pay unavailable: Browser does not support ApplePaySession (Not Safari/Apple device).");
+            return false;
+        }
+        if (!window.ApplePaySession.canMakePayments()) {
+            errorMessages.push("Apple Pay unavailable: Device supports it, but user has no active cards or parental controls block it.");
+            return false;
+        }
+        return true;
+    }
+
+    async _isGooglePaySupported(errorMessages){
+        if (!window.isSecureContext) {
+            errorMessages.push("Google Pay unavailable: Page is not HTTPS.");
+            return false;
+        }
+        if (!window.google?.payments?.api) {
+            console.warn("Google Pay SDK not found");
+            return false;
+        }
+        try {
+            const paymentsClient = new window.google.payments.api.PaymentsClient(
+                { environment: 'TEST' }
+            );
+
+            const response = await paymentsClient.isReadyToPay({
+                apiVersion: 2,
+                apiVersionMinor: 0,
+                allowedPaymentMethods: [{
+                    type: 'CARD',
+                    parameters: {
+                        allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'],
+                        allowedCardNetworks: ['MASTERCARD', 'VISA']
+                    }
+                }]
+            });
+
+            return response.result === true;
+        } catch (err) {
+            errorMessages.push(`Google Pay Error: ${err.message || 'Configuration invalid'}`);
+            return false;
         }
     }
 

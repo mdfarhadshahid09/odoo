@@ -13,6 +13,11 @@ patch(PaymentForm.prototype, {
         this.stripeElements = {}; // Store the element of each instantiated payment method.
     },
 
+    async willStart() {
+        this._updateWalletsVisibility();
+        await super.willStart(...arguments);
+    },
+
     // #=== DOM MANIPULATION ===#
 
     /**
