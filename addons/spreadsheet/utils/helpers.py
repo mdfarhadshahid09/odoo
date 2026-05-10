@@ -1,7 +1,36 @@
+from functools import wraps
+
+from odoo.exceptions import UserError
 
 DEFAULT_COLUMN_WIDTH = 150   # pixels, default width of a column
 MIN_COLUMNS = 26             # minimum number of columns (A-Z)
 MIN_ROWS = 100               # minimum number of rows
+
+
+def spreadsheet_safe_batch(func):
+    """
+    Decorator for batch methods that should handle UserError per request.
+
+    - Executes the full batch first (for ORM prefetch efficiency)
+    - If any UserError occurs, retries each request individually
+    so one failure doesn't block the whole batch
+    """
+    @wraps(func)
+    def wrapper(self, requests):
+        try:
+            # Fast path: execute all requests together
+            return func(self, requests)
+        except UserError:
+            # Fallback: isolate failures by processing requests one-by-one
+            results = []
+            for req in requests:
+                try:
+                    results.append(func(self, [req])[0])
+                except UserError as e:
+                    results.append({"__error__": str(e)})
+            return results
+
+    return wrapper
 
 
 def index_to_column_letter(n):
