@@ -8,7 +8,7 @@ from odoo.http import request
 
 
 class ProductProduct(models.Model):
-    _inherit = ["product.product", "website.quick.add.mixin"]
+    _inherit = "product.product"
     _mail_post_access = "read"
 
     variant_ribbon_id = fields.Many2one(string="Variant Ribbon", comodel_name="product.ribbon")
@@ -89,7 +89,18 @@ class ProductProduct(models.Model):
 
     def _website_show_quick_add(self):
         self.ensure_one()
-        self._website_show_quick_add_common()
+        if self._is_sold_out() or not self.filtered_domain(self.env["website"]._product_domain()):
+            return False
+        if not self._get_available_uoms():
+            return False
+        website = self.env["website"].get_current_website()
+        return (
+            not (
+                website.prevent_sale
+                and website._prevent_product_sale(self, not self._get_contextual_price())
+            )
+            and self._is_purchasable()
+        )
 
     def _is_add_to_cart_allowed(self):
         """Context-aware check to determine if the current user is permitted to buy the product.
@@ -98,6 +109,8 @@ class ProductProduct(models.Model):
         :rtype: bool
         """
         self.ensure_one()
+        if not self.product_tmpl_id._is_purchasable():
+            return False
         if self.env.user.has_group("base.group_system"):
             return True
         # is archived or unpublished
@@ -114,6 +127,10 @@ class ProductProduct(models.Model):
             return False
         # has eCommerce rights
         return website.has_ecommerce_access()
+
+    def _is_purchasable(self):
+        """Extension hook for module-specific restrictions."""
+        return True
 
     @api.onchange("public_categ_ids")
     def _onchange_public_categ_ids(self):
