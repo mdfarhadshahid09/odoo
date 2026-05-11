@@ -4,8 +4,8 @@ import { Domain } from "@web/core/domain";
 import { ListDataSource } from "../list_data_source";
 import { OdooCoreViewPlugin } from "@spreadsheet/plugins";
 
-const { astToFormula } = spreadsheet;
-const { isEvaluationError } = spreadsheet.helpers;
+const { astToFormula, invalidateEvaluationCommands } = spreadsheet;
+const { isEvaluationError, PositionMap } = spreadsheet.helpers;
 
 /**
  * @typedef {import("./list_core_plugin").SpreadsheetList} SpreadsheetList
@@ -33,6 +33,8 @@ export class ListCoreViewPlugin extends OdooCoreViewPlugin {
         this.lists = {};
 
         this.custom = config.custom;
+        this.listPositionCache = new PositionMap();
+        this.shouldInvalidateCache = false;
     }
 
     beforeHandle(cmd) {
@@ -54,6 +56,12 @@ export class ListCoreViewPlugin extends OdooCoreViewPlugin {
      * @param {Object} cmd Command
      */
     handle(cmd) {
+        if (invalidateEvaluationCommands.has(cmd.type)) {
+            this.shouldInvalidateCache = true;
+        }
+        if (cmd.type === "UPDATE_CELL" && !this.shouldInvalidateCache) {
+            this.shouldInvalidateCache = true;
+        }
         switch (cmd.type) {
             case "INSERT_ODOO_LIST": {
                 const { id, linesNumber } = cmd;
@@ -120,6 +128,13 @@ export class ListCoreViewPlugin extends OdooCoreViewPlugin {
                 }
                 break;
             }
+        }
+    }
+
+    finalize() {
+        if (this.shouldInvalidateCache) {
+            this.listPositionCache = new PositionMap();
+            this.shouldInvalidateCache = false;
         }
     }
 
@@ -258,13 +273,20 @@ export class ListCoreViewPlugin extends OdooCoreViewPlugin {
      * @returns {string|undefined}
      */
     getListIdFromPosition(position) {
+        if (this.listPositionCache.has(position)) {
+            return this.listPositionCache.get(position);
+        }
         const cell = this.getters.getCorrespondingFormulaCell(position);
         const sheetId = position.sheetId;
         if (cell && cell.isFormula) {
             const listFunction = getFirstListFunction(cell.compiledFormula.tokens);
             if (listFunction) {
                 const content = astToFormula(listFunction.args[0]);
-                return this.getters.evaluateFormula(sheetId, content)?.toString();
+                const listId = this.getters.evaluateFormula(sheetId, content)?.toString();
+                if (listId) {
+                    this.listPositionCache.set(position, listId);
+                }
+                return listId;
             }
         }
         return undefined;
