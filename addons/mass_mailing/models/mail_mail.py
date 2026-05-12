@@ -16,8 +16,11 @@ class MailMail(models.Model):
 
     def _get_tracking_url(self):
         token = self._generate_mail_recipient_token(self.id)
+        # Use the recipient's base URL when available so the tracking URL
+        # stays on the same website as the rendered body (multi-website setups).
+        record = self.env[self.model].browse(self.res_id) if (self.mailing_id and self.model and self.res_id) else self
         return werkzeug.urls.url_join(
-            self.get_base_url(),
+            record.get_base_url(),
             f'mail/track/{self.id}/{token}/blank.gif'
         )
 
@@ -62,7 +65,13 @@ class MailMail(models.Model):
         if not self.res_id or not self.mailing_id:
             return email_list
 
-        base_url = self.mailing_id.get_base_url()
+        # Body rendering rewrites local links using the recipient's base URL, which may
+        # differ from the mailing's in multi-website setups. Match the same base URL here
+        # so the placeholder substitutions below find their target, and rewrite the host
+        # of the per-recipient helper URLs to keep all links on the recipient's website.
+        recipient = self.env[self.model].browse(self.res_id) if self.model else None
+        base_url = (recipient or self.mailing_id).get_base_url()
+        mailing_base_url = self.mailing_id.get_base_url()
         for email_values in email_list:
             if not email_values['email_to']:
                 continue
@@ -74,6 +83,10 @@ class MailMail(models.Model):
             unsubscribe_url = self.mailing_id._get_unsubscribe_url(email_to, self.res_id)
             unsubscribe_oneclick_url = self.mailing_id._get_unsubscribe_oneclick_url(email_to, self.res_id)
             view_url = self.mailing_id._get_view_url(email_to, self.res_id)
+            if base_url != mailing_base_url:
+                unsubscribe_url = unsubscribe_url.replace(mailing_base_url, base_url, 1)
+                unsubscribe_oneclick_url = unsubscribe_oneclick_url.replace(mailing_base_url, base_url, 1)
+                view_url = view_url.replace(mailing_base_url, base_url, 1)
 
             # replace links in body
             if not tools.is_html_empty(email_values['body']):
