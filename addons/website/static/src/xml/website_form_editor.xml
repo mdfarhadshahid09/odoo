@@ -276,6 +276,39 @@
         </div>
     </t>
 
+    <!-- Many2Many Selection (Multi-Select Dropdown) Field -->
+    <t t-name="website.form_field_many2many_selection">
+        <t t-call="website.form_field">
+            <div class="s_website_form_m2m_selection dropdown">
+                <select multiple="multiple" class="s_website_form_input d-none" t-att-name="field.name"
+                    t-att-required="field.required || field.modelRequired || None">
+                    <option t-if="field.allowEmpty" t-out="field.placeholder" class="s_website_form_empty_option" value=""/>
+                    <t t-foreach="field.records" t-as="record" t-key="record_index">
+                        <option t-out="record.display_name" t-att-value="record.id" t-att="{selected: record.selected and 'selected' or None}"/>
+                    </t>
+                </select>
+                <button t-att-id="field.id" type="button" class="s_website_form_m2m_pills_container form-select d-flex flex-wrap gap-1"
+                    aria-haspopup="listbox" data-bs-toggle="dropdown" data-bs-auto-close="outside">
+                    <span t-attf-class="s_website_form_m2m_placeholder#{field.records.some(r => r.selected) ? ' d-none' : ''}" t-out="field.placeholder"/>
+                    <t t-foreach="field.records" t-as="record" t-key="record_index">
+                        <span t-attf-class="s_website_form_m2m_pill badge rounded-pill text-bg-primary#{record.selected ? '' : ' d-none'}" t-att-data-value="record.id">
+                            <span t-out="record.display_name"/>
+                            <i class="fa fa-times ms-1 cursor-pointer"/>
+                        </span>
+                    </t>
+                </button>
+                <div class="dropdown-menu w-100">
+                    <t t-foreach="field.records" t-as="record" t-key="record_index">
+                        <button type="button" class="dropdown-item" t-att-data-value="record.id">
+                            <input tabindex="-1" type="checkbox" class="form-check-input me-2" t-att="{checked: record.selected and 'checked' or None}"/>
+                            <span t-out="record.display_name"/>
+                        </button>
+                    </t>
+                </div>
+            </div>
+        </t>
+    </t>
+
     <!-- Many2One Field -->
     <t t-name="website.form_field_many2one">
         <!-- Binary one2many -->
