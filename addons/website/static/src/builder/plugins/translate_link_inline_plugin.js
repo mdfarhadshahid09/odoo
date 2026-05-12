@@ -1,15 +1,15 @@
 import { Plugin } from "@html_editor/plugin";
 import { registry } from "@web/core/registry";
-import { selectElements } from "@html_editor/utils/dom_traversal";
+import { closestElement, selectElements } from "@html_editor/utils/dom_traversal";
 
 export class TranslateLinkInlinePlugin extends Plugin {
     static id = "translateLinkInline";
     /** @type {import("plugins").WebsiteResources} */
     resources = {
         on_link_created_handlers: (linkEl) => linkEl.classList.add("o_translate_inline"),
-        before_insert_processors: (container) => {
-            this.markTranslateInline(container);
-            return container;
+        node_to_insert_processors: (nodeToInsert) => {
+            this.markTranslateInline(closestElement(nodeToInsert));
+            return nodeToInsert;
         },
         on_media_replaced_handlers: ({ newMediaEl }) => {
             this.markTranslateInline(newMediaEl);
@@ -30,7 +30,7 @@ export class TranslateLinkInlinePlugin extends Plugin {
     };
 
     markTranslateInline(containerEl) {
-        for (const linkEl of containerEl.querySelectorAll("a")) {
+        for (const linkEl of selectElements(containerEl, "a")) {
             linkEl.classList.add("o_translate_inline");
         }
     }

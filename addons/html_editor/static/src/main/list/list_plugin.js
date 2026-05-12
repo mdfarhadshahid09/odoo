@@ -9,6 +9,7 @@ import {
     unwrapContents,
 } from "@html_editor/utils/dom";
 import {
+    allowsParagraphRelatedElements,
     getDeepestEditablePosition,
     getDeepestPosition,
     isElement,
@@ -19,6 +20,7 @@ import {
     isPhrasingContent,
     isProtected,
     isProtecting,
+    isTangible,
     isVisibleTextNode,
     listElementSelector,
 } from "@html_editor/utils/dom_info";
@@ -180,13 +182,14 @@ export class ListPlugin extends Plugin {
         /** Handlers */
         on_deleted_handlers: this.adjustListPaddingOnDelete.bind(this),
         on_will_insert_separator_handlers: this.exitList.bind(this),
+        on_will_insert_node_handlers: this.onWillInsertNode.bind(this),
 
         /** Processors */
         normalize_processors: this.normalize.bind(this),
         node_to_insert_processors: this.processNodeToInsert.bind(this),
         clipboard_content_processors: this.processContentForClipboard.bind(this),
-        before_insert_within_pre_processors: this.insertListWithinPre.bind(this),
-        before_insert_processors: this.handleInsert.bind(this),
+        fragment_to_insert_within_pre_processors: this.insertListWithinPre.bind(this),
+        fragment_to_insert_processors: this.handleInsert.bind(this),
 
         /** Overrides */
         delete_backward_overrides: this.handleDeleteBackward.bind(this),
@@ -840,20 +843,36 @@ export class ListPlugin extends Plugin {
     // Handlers of other plugins commands
     // --------------------------------------------------------------------------
 
-    processNodeToInsert(nodeToInsert, container) {
+    onWillInsertNode(nodeToInsert, reference) {
+        if (
+            isBlock(nodeToInsert) &&
+            !allowsParagraphRelatedElements(reference) &&
+            isListItemElement(reference.parentElement) &&
+            isBlock(nodeToInsert) &&
+            this.dependencies.split.isUnsplittable(nodeToInsert)
+        ) {
+            const br = document.createElement("br");
+            if (isEmptyBlock(reference) || !isTangible(reference)) {
+                reference.before(br);
+            } else {
+                reference.after(br);
+            }
+        }
+    }
+    processNodeToInsert(nodeToInsert, reference) {
+        const container = closestBlock(reference);
         if (isListItemElement(container) && isParagraphRelatedElement(nodeToInsert)) {
             nodeToInsert = this.dependencies.dom.setTagName(nodeToInsert, "LI");
         }
         const listEl = container && closestElement(container, listElementSelector);
-        if (!listEl) {
-            return nodeToInsert;
-        }
-        const mode = container && this.getListMode(listEl);
-        if (isListItemElement(nodeToInsert) && nodeToInsert.querySelector("ol, ul")) {
-            return this.convertList(nodeToInsert, mode);
-        }
-        if (isListElement(nodeToInsert)) {
-            return this.convertList(nodeToInsert, this.getListMode(nodeToInsert));
+        if (listEl) {
+            const mode = container && this.getListMode(listEl);
+            if (isListItemElement(nodeToInsert) && nodeToInsert.querySelector("ol, ul")) {
+                return this.convertList(nodeToInsert, mode);
+            }
+            if (isListElement(nodeToInsert)) {
+                return this.convertList(nodeToInsert, this.getListMode(nodeToInsert));
+            }
         }
         return nodeToInsert;
     }
@@ -1027,8 +1046,8 @@ export class ListPlugin extends Plugin {
         return clonedContents;
     }
 
-    insertListWithinPre(node) {
-        const listItems = node.querySelectorAll("li:not(.oe-nested)");
+    insertListWithinPre(fragment) {
+        const listItems = fragment.querySelectorAll("li:not(.oe-nested)");
         for (const li of listItems) {
             const nestingLvl = ancestors(li).filter(isListElement).length - 1;
             const list = closestElement(li, "ul, ol");
@@ -1047,7 +1066,7 @@ export class ListPlugin extends Plugin {
             const prefix = " ".repeat(nestingLvl * 4) + char;
             li.prepend(this.document.createTextNode(prefix));
         }
-        return node;
+        return fragment;
     }
 
     // --------------------------------------------------------------------------
@@ -1366,12 +1385,42 @@ export class ListPlugin extends Plugin {
             });
     }
 
-    handleInsert(container, block) {
+    handleInsert(fragment) {
         if (!this.config.allowChecklist) {
-            for (const list of container.querySelectorAll(".o_checklist > li")) {
+            for (const list of fragment.querySelectorAll(".o_checklist > li")) {
                 this.liToBlocks(list);
             }
         }
-        return container;
+        // In case the html inserted starts with a list and will be inserted within
+        // a list, unwrap the list elements from the list.
+        const hasSingleChild = nodeSize(fragment) === 1;
+        const selection = this.dependencies.selection.getEditableSelection();
+
+        // 🤖 Return the current list item when the insertion point is already
+        // in a list. The recursion stops at the closest block because only the
+        // block context decides whether list children should be merged or
+        // inserted as an independent nested list.
+        function closestList(node) {
+            if (isBlock(node)) {
+                return node && isListItemElement(node);
+            }
+            return closestList(node.parentElement);
+        }
+
+        // 🤖 Inserting a list at the start/end of an existing list item should
+        // merge its items into the current list instead of producing invalid or
+        // surprising nested list markup.
+        if (closestList(selection.anchorNode) && isListElement(fragment.firstChild)) {
+            unwrapContents(fragment.firstChild);
+        }
+        // Similarly if the html inserted ends with a list.
+        if (
+            closestList(selection.focusNode) &&
+            isListElement(fragment.lastChild) &&
+            !hasSingleChild
+        ) {
+            unwrapContents(fragment.lastChild);
+        }
+        return fragment;
     }
 }
