@@ -58,14 +58,10 @@
             </t>
         </xpath>
 
-        <xpath expr="//div[hasclass('row')][div[hasclass('col-6')][@t-if='o.memo']]" position="after">
-            <t t-if="is_l10n_ph_disbursement_voucher">
-                <div class="row">
-                    <div class="col-6 offset-6" t-if="o.check_number">
-                        Check Number: <span t-field="o.check_number"/>
-                    </div>
-                </div>
-            </t>
+        <xpath expr="//div[span[@t-field='o.memo']]" position="after">
+            <div t-if="is_l10n_ph_disbursement_voucher and o.check_number">
+                Check Number: <span t-field="o.check_number"/>
+            </div>
         </xpath>
 
         <xpath expr="//table[@name='invoices']" position="attributes">
