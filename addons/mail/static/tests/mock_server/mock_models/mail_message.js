@@ -224,7 +224,25 @@ export class MailMessage extends models.ServerModel {
             } else if (message.author_id) {
                 data.author_id = mailDataHelpers.Store.one(
                     ResPartner.browse(message.author_id),
-                    makeKwArgs({ fields: ["avatar_128", "is_company", "name", "user"] })
+                    makeKwArgs({
+                        fields: [
+                            "avatar_128",
+                            "is_company",
+                            "name",
+                            "user",
+                            mailDataHelpers.Store.many(
+                                "user_ids",
+                                makeKwArgs({
+                                    fields: [
+                                        mailDataHelpers.Store.many(
+                                            "role_ids",
+                                            makeKwArgs({ fields: ["color", "sequence"] })
+                                        ),
+                                    ],
+                                })
+                            ),
+                        ],
+                    })
                 );
             }
             store._add_record_fields(MailMessage.browse(message.id), data);

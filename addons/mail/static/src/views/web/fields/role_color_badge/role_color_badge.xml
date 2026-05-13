@@ -1,0 +1,13 @@
+<templates>
+<t t-name="mail.RoleColorBadge">
+    <!-- Here, pe-none + tabindex="-1" is preferred over the disabled attribute
+         to avoid dimming the color of the badge -->
+    <button 
+        t-custom-ref="colorPickerTrigger"
+        t-att-style="this.style"
+        class="btn p-2 border rounded-circle"
+        t-att-class="{ 'pe-none': !this.props.canBeWrittenTo }"
+        t-att-tabindex="this.props.canBeWrittenTo ? '0' : '-1'"
+    />
+</t>
+</templates>
