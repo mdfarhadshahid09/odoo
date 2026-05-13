@@ -14,6 +14,7 @@ from . import (
     test_customize,
     test_delivery_controller,
     test_delivery_ui,
+    test_donation_snippets,
     test_dynamic_snippet_category,
     test_ecommerce_access,
     test_express_checkout_flows,
