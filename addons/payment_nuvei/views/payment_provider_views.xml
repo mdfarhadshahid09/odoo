@@ -22,7 +22,7 @@
                         name="nuvei_secret_key"
                         string="Secret Key"
                         required="code == 'nuvei' and state != 'disabled'"
-                        password="True"
+                        widget="password"
                     />
                 </group>
             </group>

@@ -20,8 +20,8 @@
                     <field
                         name="paypal_client_secret"
                         string="Client Secret"
-                        password="True"
                         required="code == 'paypal' and state != 'disabled'"
+                        widget="password"
                     />
                     <label for="paypal_webhook_id" string="Webhook ID"/>
                     <div class="o_row" col="2">

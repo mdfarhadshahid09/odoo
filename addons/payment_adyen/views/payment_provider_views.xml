@@ -9,9 +9,17 @@
             <group name="provider_credentials" position='inside'>
                 <group invisible="code != 'adyen'">
                     <field name="adyen_merchant_account" required="code == 'adyen' and state != 'disabled'"/>
-                    <field name="adyen_api_key" required="code == 'adyen' and state != 'disabled'" password="True"/>
+                    <field
+                        name="adyen_api_key"
+                        required="code == 'adyen' and state != 'disabled'"
+                        widget="password"
+                    />
                     <field name="adyen_client_key" required="code == 'adyen' and state != 'disabled'"/>
-                    <field name="adyen_hmac_key" required="code == 'adyen' and state != 'disabled'" password="True"/>
+                    <field
+                        name="adyen_hmac_key"
+                        required="code == 'adyen' and state != 'disabled'"
+                        widget="password"
+                    />
                     <field name="adyen_api_url_prefix" required="code == 'adyen' and state == 'enabled'"/>
                 </group>
             </group>

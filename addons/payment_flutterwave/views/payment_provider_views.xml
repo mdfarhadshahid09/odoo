@@ -12,14 +12,18 @@
                     <field name="flutterwave_public_key"
                            string="Public Key"
                            required="code == 'flutterwave' and state != 'disabled'"/>
-                    <field name="flutterwave_secret_key"
-                           string="Secret Key"
-                           required="code == 'flutterwave' and state != 'disabled'"
-                           password="True"/>
-                    <field name="flutterwave_webhook_secret"
-                           string="Webhook Secret"
-                           required="code == 'flutterwave' and state != 'disabled'"
-                           password="True"/>
+                    <field
+                        name="flutterwave_secret_key"
+                        string="Secret Key"
+                        required="code == 'flutterwave' and state != 'disabled'"
+                        widget="password"
+                    />
+                    <field
+                        name="flutterwave_webhook_secret"
+                        string="Webhook Secret"
+                        required="code == 'flutterwave' and state != 'disabled'"
+                        widget="password"
+                    />
                 </group>
             </group>
         </field>

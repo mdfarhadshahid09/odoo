@@ -18,7 +18,7 @@
                         string="Secret Key"
                         name="toss_payments_secret_key"
                         required="code == 'toss_payments' and state != 'disabled'"
-                        password="True"
+                        widget="password"
                     />
                     <field
                         string="Webhook URL"

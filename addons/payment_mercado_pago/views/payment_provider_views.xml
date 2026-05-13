@@ -27,7 +27,7 @@
                             string="Access Token"
                             name="mercado_pago_access_token"
                             readonly="True"
-                            password="True"
+                            widget="password"
                         />
                         <button
                             string="Disconnect Your Mercado Pago Account"

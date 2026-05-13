@@ -48,16 +48,16 @@
                     <field
                         name="razorpay_key_secret"
                         string="Key Secret"
-                        password="True"
                         invisible="razorpay_is_oauth_supported and (not razorpay_key_id or not razorpay_key_secret)"
+                        widget="password"
                     />
                     <label for="razorpay_webhook_secret"/>
                     <div class="o_row">
                         <field
                             name="razorpay_webhook_secret"
                             string="Webhook Secret"
-                            password="True"
                             readonly="razorpay_is_oauth_supported"
+                            widget="password"
                         />
                         <button
                             string="Generate your webhook"
