@@ -1,17 +1,27 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import fields, models
+from odoo.exceptions import UserError
 
 
 class MailingContactToList(models.TransientModel):
     _name = 'mailing.contact.to.list'
-    _description = "Add Contacts to Mailing List"
+    _description = "Add (Mailing) Contacts to Mailing List"
 
-    contact_ids = fields.Many2many('mailing.contact', string='Contacts')
+    contact_ids = fields.Many2many('mailing.contact', string='Mailing Contacts')
+    partner_ids = fields.Many2many('res.partner', string='Contacts')
     mailing_list_id = fields.Many2one('mailing.list', string='Mailing List', required=True)
 
     def action_add_contacts(self):
-        """Simply add contacts to the mailing list and go to the list."""
+        if self.partner_ids:
+            if self.contact_ids:
+                raise UserError(self.env._('This action should be used with a single kind of Contacts as input.'))
+            return self._action_add_res_partners()
+
+        return self._action_add_mailing_contacts()
+
+    def _action_add_mailing_contacts(self):
+        """Add Mailing Contacts to the mailing list and go to the list."""
         self._add_contacts_to_mailing_list()
 
         action = self.env['ir.actions.actions']._for_xml_id('mass_mailing.action_view_mass_mailing_lists')
@@ -22,10 +32,54 @@ class MailingContactToList(models.TransientModel):
         })
         return action
 
+    def _action_add_res_partners(self):
+        """Add Partners to the mailing list and display recap notification."""
+        context = {"default_list_ids": self.mailing_list_id.ids}
+        contacts = self.env['mailing.contact'].with_context(context)._from_partners(self.partner_ids)
+        nb_added, nb_opt_out = self._add_contacts_to_mailing_list()
+        message_parts = []
+        if nb_added:
+            notification_type = 'success'
+            message_parts.append(
+                self.env._("%(count)s added!", count=nb_added)
+                if len(contacts) > 1 else self.env._("Contact added!")
+            )
+        else:
+            notification_type = 'info'
+            message_parts.append(self.env._("None added."))
+        if nb_ignored := (len(contacts) - nb_added):
+            if nb_ignored - nb_opt_out:
+                message_parts.append(
+                    self.env._("%(count)s already subscribed.", count=nb_ignored - nb_opt_out)
+                    if len(contacts) > 1 else self.env._("1 already subscribed.")
+                )
+            if nb_opt_out:
+                message_parts.append(
+                    self.env._("%(count)s opted out.", count=nb_opt_out)
+                    if len(contacts) > 1 else self.env._("1 opted out.")
+                )
+        message_parts.append(' %s.')
+        action = self.env.ref('mass_mailing.action_view_mass_mailing_contacts')
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'className': 'o_line_clamp_3',
+                'links': [{
+                    'label': self.env._('View results'),
+                    'url': f"/web#action={action.id}&domain=[('id', 'in', {contacts.ids})]",
+                }],
+                'message': " ".join(message_parts),
+                'next': {'type': 'ir.actions.act_window_close'},
+                'type': notification_type,
+            },
+        }
+
     def _add_contacts_to_mailing_list(self):
         self.ensure_one()
-
-        contacts_to_add = self.contact_ids.filtered(lambda c: c not in self.mailing_list_id.contact_ids)
+        contacts_with_subscriptions = self.contact_ids.filtered(lambda c: c in self.mailing_list_id.contact_ids)
+        contacts_opted_out = contacts_with_subscriptions.filtered('opt_out')
+        contacts_to_add = self.contact_ids - contacts_with_subscriptions
         self.mailing_list_id.write({
             'subscription_ids': [
                 (0, 0, {
@@ -34,3 +88,4 @@ class MailingContactToList(models.TransientModel):
                 }) for contact in contacts_to_add
             ]
         })
+        return len(contacts_to_add), len(contacts_opted_out)
