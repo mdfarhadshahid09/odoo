@@ -44,9 +44,10 @@ import { renderToElement } from "@web/core/utils/render";
 import { selectElements } from "@html_editor/utils/dom_traversal";
 import { BuilderAction } from "@html_builder/core/builder_action";
 import { isSmallInteger } from "@html_builder/utils/utils";
-import { getParsedDataFor } from "@website/js/utils";
+import { getParsedDataFor, getShareableFormUrl } from "@website/js/utils";
 import { isTargetVisible } from "@html_builder/core/visibility_plugin";
 import { nodeSize } from "@html_editor/utils/position";
+import { browser } from "@web/core/browser/browser";
 
 /**
  * @typedef { Object } FormOptionShared
@@ -147,10 +148,13 @@ export class FormOptionPlugin extends Plugin {
             OnSuccessAction,
             ToggleEndMessageAction,
             FormToggleRecaptchaLegalAction,
+            ToggleShareableAction,
+            CopyShareableLinkAction,
             // Field actions
             CustomFieldAction,
             ExistingFieldAction,
             LinkStateToCountryAction,
+            CopyFieldNameAction,
             SelectTypeAction,
             ExistingFieldSelectTypeAction,
             MultiCheckboxDisplayAction,
@@ -1092,6 +1096,31 @@ export class FormToggleRecaptchaLegalAction extends BuilderAction {
         return !!recaptchaLegalEl;
     }
 }
+export class ToggleShareableAction extends BuilderAction {
+    static id = "toggleShareable";
+    apply({ editingElement: formEl }) {
+        if (!formEl.id) {
+            formEl.id = "form-" + crypto.randomUUID().slice(0, 5);
+        }
+        formEl.dataset.shareable = "true";
+    }
+    clean({ editingElement: formEl }) {
+        // keep the id as is so re-toggling preserves the shared link.
+        delete formEl.dataset.shareable;
+    }
+    isApplied({ editingElement: formEl }) {
+        return formEl.dataset.shareable === "true";
+    }
+}
+export class CopyShareableLinkAction extends BuilderAction {
+    static id = "copyShareableLink";
+    async apply({ editingElement: formEl }) {
+        await browser.navigator.clipboard.writeText(getShareableFormUrl(formEl));
+        this.services.notification.add(_t("Shareable link copied to clipboard"), {
+            type: "success",
+        });
+    }
+}
 // Field actions
 export class CustomFieldAction extends BuilderAction {
     static id = "customField";
@@ -1128,6 +1157,15 @@ export class CustomFieldAction extends BuilderAction {
     isApplied({ editingElement: fieldEl, value }) {
         const currentValue = isFieldCustom(fieldEl) ? getFieldType(fieldEl) : "";
         return currentValue === value;
+    }
+}
+export class CopyFieldNameAction extends BuilderAction {
+    static id = "copyFieldName";
+    async apply({ editingElement: fieldEl }) {
+        await browser.navigator.clipboard.writeText(getFieldName(fieldEl));
+        this.services.notification.add(_t("Field Name copied to clipboard"), {
+            type: "success",
+        });
     }
 }
 export class ExistingFieldAction extends BuilderAction {

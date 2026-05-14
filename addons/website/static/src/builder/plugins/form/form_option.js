@@ -4,6 +4,7 @@ import { getModelName } from "./utils";
 import { FormActionFieldsOption } from "./form_action_fields_option";
 import { session } from "@web/session";
 import { selectElements } from "@html_editor/utils/dom_traversal";
+import { getShareableFormUrl } from "@website/js/utils";
 import { registry } from "@web/core/registry";
 
 export class FormOption extends BaseOptionComponent {
@@ -68,9 +69,13 @@ export class FormOption extends BaseOptionComponent {
                 const formInfo = await prepareFormModel(el, activeForm);
                 await applyFormModel(el, activeForm, activeForm.id, formInfo);
             }
+            const shareable = el.dataset.shareable === "true";
+            const shareableUrl = getShareableFormUrl(el);
             return {
                 models,
                 activeForm,
+                shareable,
+                shareableUrl,
             };
         });
     }

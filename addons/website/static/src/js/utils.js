@@ -5,6 +5,7 @@ import { UrlAutoComplete } from "@website/components/autocomplete_with_pages/url
 import * as urlUtils from "@html_editor/utils/url";
 import { patch } from "@web/core/utils/patch";
 import { rpc } from "@web/core/network/rpc";
+import { browser } from "@web/core/browser/browser";
 
 /**
  * Allows to load anchors from a page.
@@ -326,6 +327,10 @@ export function slugify(value) {
               .replace(/\s+/g, "-") // Replace spaces with -
               .replace(/[^\w-]+/g, "") // Remove all non-word chars
               .replace(/--+/g, "-"); // Replace multiple - with single -
+}
+
+export function getShareableFormUrl(formEl) {
+    return `${browser.location.origin}${browser.location.pathname}#${formEl.id}`;
 }
 
 patch(urlUtils, {
