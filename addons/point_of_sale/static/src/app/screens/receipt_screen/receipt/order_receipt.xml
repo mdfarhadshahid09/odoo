@@ -63,7 +63,13 @@
 
                 <div t-if="order.showChange" class="pos-receipt-amount receipt-change">
                     <span class="label-change">Change</span>
+<<<<<<< e0917a5d3467b722ec28c1d7089e5d80cac83cfc
                     <span t-out="formatCurrency(order.change)" class="pos-receipt-right-align font-monospace"/>
+||||||| 5b94044f1ca65d49629eba5dada889143dc4677f
+                    <span t-out="formatCurrency(-order.orderChange)" class="pos-receipt-right-align font-monospace"/>
+=======
+                    <span t-out="formatCurrency(order.orderChange)" class="pos-receipt-right-align font-monospace"/>
+>>>>>>> 2104a09efa82e561372d454039820e11b8a3bbc8
                 </div>
 
                 <!-- Extra Payment Info -->
