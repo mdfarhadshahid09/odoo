@@ -252,7 +252,7 @@ export class TablePlugin extends Plugin {
         const columnIndex =
             position === "middle" ? row.findLastIndex((c) => c === item) : row.indexOf(item);
         const adjacentColumnIndex = row.indexOf(neighbor);
-        let colgroup = table.querySelector("colgroup");
+        let colgroup = [...table.children].find((child) => child.tagName === "COLGROUP");
         if (!colgroup) {
             colgroup = this.document.createElement("colgroup");
             for (const cell of tableGrid[0]) {
