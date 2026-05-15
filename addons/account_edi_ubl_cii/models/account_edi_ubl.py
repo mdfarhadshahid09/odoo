@@ -105,6 +105,7 @@ class AccountEdiUBL(models.AbstractModel):
                 tax = tax_data['tax']
                 return {
                     'tax_category_code': self._get_tax_category_code(customer.commercial_partner_id, supplier, tax),
+<<<<<<< 66a6c16551041543b5addfe846f15e769b4e9afe
                     **self._get_tax_exemption_reason(customer.commercial_partner_id, supplier, tax),
                     'percent': 0.0,
                     'scheme_id': scheme_id,
@@ -117,6 +118,19 @@ class AccountEdiUBL(models.AbstractModel):
                     'tax_category_code': self._get_tax_category_code(customer.commercial_partner_id, supplier, tax),
                     **self._get_tax_exemption_reason(customer.commercial_partner_id, supplier, tax),
                     'percent': tax.amount,
+||||||| c30fe7e41d993e3a28a61c7ff9b613cc723b3f11
+                    **self._get_tax_exemption_reason(customer.commercial_partner_id, supplier, tax),
+                    # Reverse-charge taxes with +100/-100% repartition lines are used in vendor bills.
+                    # In a self-billed invoice, we report them from the seller's perspective, so
+                    # we change their percentage to 0%.
+                    'percent': tax.amount if not tax.has_negative_factor else 0.0,
+=======
+                    **self.with_context(tax_exemption_reason_invoice=vals.get('invoice'))._get_tax_exemption_reason(customer.commercial_partner_id, supplier, tax),
+                    # Reverse-charge taxes with +100/-100% repartition lines are used in vendor bills.
+                    # In a self-billed invoice, we report them from the seller's perspective, so
+                    # we change their percentage to 0%.
+                    'percent': tax.amount if not tax.has_negative_factor else 0.0,
+>>>>>>> dbc36d93bf9bc335a4e5dc0993dd2a1adf6cf0b7
                     'scheme_id': scheme_id,
                     'is_withholding': tax.amount < 0.0,
                     'currency': currency,
