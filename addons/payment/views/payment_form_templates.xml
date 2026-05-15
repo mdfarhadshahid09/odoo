@@ -96,14 +96,8 @@
                     <!-- === Body === -->
                     <ul class="list-group">
                         <t t-foreach="payment_methods_sudo" t-as="pm_sudo">
-                            <t
-                                t-set="is_wallet_payment"
-                                t-value="pm_sudo.code in ['apple_pay', 'google_pay']"
-                            />
-                            <li
-                                name="o_payment_option"
-                                t-att-class="'list-group-item d-flex flex-column gap-2 py-3 o_outline'
-                                + (' d-none' if is_wallet_payment else '')"
+                            <li name="o_payment_option"
+                                class="list-group-item d-flex flex-column gap-2 py-3 o_outline"
                             >
                                 <t t-call="payment.method_form" is_selected="pm_sudo.id == selected_method_id"/>
                             </li>
@@ -300,8 +294,18 @@
                         <!-- === Payment method logos === -->
                         <t t-set="pm_index" t-value="0"/>
                         <t t-foreach="pms_to_display_sudo" t-as="pm_to_display_sudo">
-                            <t t-if="pm_index &lt; 4" t-call="payment.form_logo" logo_pm_sudo="pm_to_display_sudo"/>
-                            <t t-set="pm_index" t-value="pm_index + 1"/>
+                            <t t-if="
+                                pm_index &lt; 4
+                                and (
+                                    pm_to_display_sudo.code not in ['apple_pay', 'google_pay']
+                                    or provider_sudo.code in ['mollie', 'stripe']
+                                )
+                            " >
+                               <t t-call="payment.form_logo"
+                                  logo_pm_sudo="pm_to_display_sudo"
+                               />
+                                <t t-set="pm_index" t-value="pm_index + 1"/>
+                            </t>
                         </t>
                     </div>
                 </div>
