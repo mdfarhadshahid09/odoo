@@ -241,7 +241,6 @@
                                             options="{'no_quick_create': True, 'on_tag_click': 'open_form', 'color_field': 'color'}"
                                             readonly="state in ('sending', 'done')"/>
                                     </div>
-                                    <field name="mailing_filter_count" invisible="1"/>
                                 </div>
                             </div>
                             <label for="mailing_domain" string="Domain" invisible="not mailing_model_id or mailing_on_mailing_list"/>

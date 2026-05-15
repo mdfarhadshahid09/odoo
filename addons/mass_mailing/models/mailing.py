@@ -183,7 +183,6 @@ class MailingMailing(models.Model):
         'mailing.filter', 'mail_mass_mailing_filter_rel', 'mailing_mailing_id', 'mailing_filter_id', compute='_compute_mailing_filter_ids',
         readonly=False, store=True, string="Dynamic Lists", domain="[('mailing_model_name', '=', mailing_model_name)]")
     mailing_filter_domain = fields.Char('Filter domain', compute='_compute_mailing_filter_domain')
-    mailing_filter_count = fields.Integer('# Favorite Filters', compute='_compute_mailing_filter_count')
     # A/B Testing
     ab_testing_completed = fields.Boolean(related='campaign_id.ab_testing_completed')
     ab_testing_description = fields.Html('A/B Testing Description', compute="_compute_ab_testing_description")
@@ -453,15 +452,6 @@ class MailingMailing(models.Model):
         # The resulting domain is the union of the all the domains of the provided filters
         for mailing in self:
             mailing.mailing_filter_domain = repr(Domain.OR(literal_eval(mailing_filter.mailing_domain) for mailing_filter in mailing.mailing_filter_ids))
-
-    @api.depends('mailing_model_id', 'mailing_domain')
-    def _compute_mailing_filter_count(self):
-        filter_data = self.env['mailing.filter']._read_group([
-            ('mailing_model_id', 'in', self.mailing_model_id.ids)
-        ], ['mailing_model_id'], ['__count'])
-        mapped_data = {mailing_model.id: count for mailing_model, count in filter_data}
-        for mailing in self:
-            mailing.mailing_filter_count = mapped_data.get(mailing.mailing_model_id.id, 0)
 
     @api.depends('mailing_model_id')
     def _compute_mailing_model_real(self):
