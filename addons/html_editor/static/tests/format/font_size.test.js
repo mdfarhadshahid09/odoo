@@ -9,10 +9,10 @@ import {
 } from "../_helpers/user_actions";
 import { Plugin } from "@html_editor/plugin";
 import { MAIN_PLUGINS } from "@html_editor/plugin_sets";
-import { execCommand } from "../_helpers/userCommands";
 import { press } from "@odoo/hoot-dom";
 import { getContent } from "../_helpers/selection";
 import { QWebPlugin } from "@html_editor/others/qweb_plugin";
+import { execCommand } from "../_helpers/userCommands";
 
 test("should change the font size of a few characters", async () => {
     await testEditor({
@@ -204,7 +204,7 @@ test("should apply font size on topmost `u` or `s` tags if multiple applied", as
 test("should add style to br except line-break br", async () => {
     const { editor, el } = await setupEditor("<p>[]abc<br><br></p>");
     await press(["ctrl", "a"]);
-    execCommand(editor, "formatFontSize", { size: "36px" });
+    setFontSize("36px")(editor);
     expect(getContent(el)).toBe(`<p><span style="font-size: 36px;">[abc</span><br>]<br></p>`);
 });
 
@@ -220,7 +220,7 @@ test("should update the font size currectly if already has one", async () => {
 test("should add style to br except line-break br (2)", async () => {
     const { editor, el } = await setupEditor("<p>[]abc<br><br><br></p>");
     await press(["ctrl", "a"]);
-    execCommand(editor, "formatFontSize", { size: "36px" });
+    setFontSize("36px")(editor);
     expect(getContent(el)).toBe(
         `<p><span style="font-size: 36px;">[abc</span><br><span style="font-size: 36px;"><br></span>]<br></p>`
     );
