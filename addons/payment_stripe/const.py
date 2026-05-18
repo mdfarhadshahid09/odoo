@@ -23,6 +23,8 @@ DEFAULT_PAYMENT_METHOD_CODES = {
     "mastercard",
     "amex",
     "discover",
+    "apple_pay",
+    "google_pay",
 }
 
 # Mapping of payment method codes to Stripe codes.
