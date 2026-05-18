@@ -23,6 +23,18 @@ test("add an emoji with powerbox", async () => {
     expect(getContent(el)).toBe("<p>ab😀[]</p>");
 });
 
+test("should not open the powerbox when an emoji shortcut replaces '/'", async () => {
+    const { el, editor } = await setupEditor("<p>[]</p>");
+    await expectElementCount(".o-we-powerbox", 0);
+    expect(getContent(el)).toBe(
+        `<p o-we-hint-text='Type "/" for commands' class="o-we-hint">[]</p>`
+    );
+    await insertText(editor, ":/");
+    await animationFrame();
+    expect(getContent(el)).toBe(`<p>😕[]</p>`);
+    await expectElementCount(".o-we-powerbox", 0);
+});
+
 test("click on emoji command to open emoji picker", async () => {
     const { el, editor } = await setupEditor("<p>ab[]</p>");
     await expectElementCount(".o-EmojiPicker", 0);
