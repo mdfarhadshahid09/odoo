@@ -1,4 +1,5 @@
 from odoo import models, _
+from odoo.exceptions import UserError
 
 TAX_EXEMPTION_MAPPING = {
     'VATEX-EU-79-C': 'Exempt based on article 79, point c of Council Directive 2006/112/EC',
@@ -100,10 +101,22 @@ class AccountEdiCommon(models.AbstractModel):
             return tax.ubl_cii_tax_category_code
         return super()._get_tax_category_code(customer, supplier, tax)
 
+<<<<<<< 27a5adfe4d2544948cbd0951911509c3dcee6137
     def _get_tax_exemption_reason(self, customer, supplier, tax):
         if tax and (code := tax.ubl_cii_tax_exemption_reason_code):
             if (cocontractant_note := self._get_belgian_cocontractant_note(customer, supplier)):
                 tax_exemption_reason = TAX_EXEMPTION_MAPPING.get(code)
+||||||| 36a1c6300f52f408b6af3f769e26686e07810e5a
+            cocontractant_note = self._get_belgian_cocontractant_note(customer, supplier)
+            if cocontractant_note:
+                tax_exemption_reason = TAX_EXEMPTION_MAPPING.get(reason_code)
+=======
+            cocontractant_note = self._get_belgian_cocontractant_note(customer, supplier)
+            if cocontractant_note:
+                if not self._is_valid_cocontracant_tax_extension(tax):
+                    raise UserError(_("Invalid Tax Setup for Co-Contractor fiscal position. Please apply the standard co-contractor tax, or ensure your custom tax uses Reason Code 'AE' and Exemption Reason Code 'VATEX-EU-AE' "))
+                tax_exemption_reason = TAX_EXEMPTION_MAPPING.get(reason_code)
+>>>>>>> 1b1fd64c7e862f185b7086d4540cc37d66e05509
                 tax_exemption_reason = f"{tax_exemption_reason} - {cocontractant_note}" if tax_exemption_reason else cocontractant_note
             else:
                 tax_exemption_reason = TAX_EXEMPTION_MAPPING.get(code, _("Exempt from tax") if tax.ubl_cii_requires_exemption_reason else None)
@@ -111,4 +124,13 @@ class AccountEdiCommon(models.AbstractModel):
                 'tax_exemption_reason_code': code,
                 'tax_exemption_reason': tax_exemption_reason,
             }
+<<<<<<< 27a5adfe4d2544948cbd0951911509c3dcee6137
         return super()._get_tax_exemption_reason(customer, supplier, tax)
+||||||| 36a1c6300f52f408b6af3f769e26686e07810e5a
+        return super()._get_tax_unece_codes(customer, supplier, tax)
+=======
+        return super()._get_tax_unece_codes(customer, supplier, tax)
+
+    def _is_valid_cocontracant_tax_extension(self, tax):
+        return not tax.amount and tax.ubl_cii_tax_category_code == "AE" and tax.ubl_cii_tax_exemption_reason_code == "VATEX_EU_AE"
+>>>>>>> 1b1fd64c7e862f185b7086d4540cc37d66e05509
