@@ -13,6 +13,7 @@ import { registry } from "@web/core/registry";
 import { useChildRef, useService } from "@web/core/utils/hooks";
 import { useEmailHtmlConverter } from "@mail/convert_inline/hooks";
 import { fixInvalidHTML } from "@html_editor/utils/sanitize";
+import { _t } from "@web/core/l10n/translation";
 
 export class MassMailingHtmlField extends HtmlField {
     static template = "mass_mailing.HtmlField";
@@ -172,6 +173,7 @@ export class MassMailingHtmlField extends HtmlField {
             showThemeSelector: this.state.showThemeSelector,
             showCodeView: this.state.showCodeView,
             withBuilder: this.withBuilder,
+            saveRecord: this.saveRecord.bind(this),
         };
         if (this.env.debug) {
             Object.assign(props, {
@@ -179,6 +181,13 @@ export class MassMailingHtmlField extends HtmlField {
             });
         }
         return props;
+    }
+
+    async saveRecord() {
+        if (!this.props.record.data.subject) {
+            this.props.record.update({ subject: _t("My New Mailing") });
+        }
+        await this.props.record.save();
     }
 
     /**
