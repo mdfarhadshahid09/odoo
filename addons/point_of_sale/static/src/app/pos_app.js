@@ -8,7 +8,6 @@ import { CustomerDisplayPosAdapter } from "@point_of_sale/app/customer_display/c
 import { useIdleTimer } from "./utils/use_idle_timer";
 import useTours from "./hooks/use_tours";
 import { init as initDebugFormatters } from "./utils/debug-formatter";
-import { debounce } from "@web/core/utils/timing";
 /**
  * Chrome is the root component of the PoS App.
  */
@@ -48,11 +47,8 @@ export class Chrome extends Component {
 
         onMounted(this.props.disableLoader);
 
-        const debouncedSendOrderToCustomerDisplay = debounce((pos, routerState) => {
-            this.sendOrderToCustomerDisplay(pos, routerState);
-        });
         useEffect(() => {
-            debouncedSendOrderToCustomerDisplay(this.pos, this.router.state);
+            this.sendOrderToCustomerDisplay(this.pos, this.router.state);
         });
     }
 
@@ -68,7 +64,9 @@ export class Chrome extends Component {
     }
 
     getCustomerDisplayExtraData(pos, routerState) {
-        return {};
+        return {
+            displayTheme: pos.colorScheme,
+        };
     }
 
     // GETTERS //
