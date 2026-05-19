@@ -33,7 +33,7 @@ class GoogleAuth(http.Controller):
                 raise Warning('No callback field for service <%s>' % service)
 
             self._post_google_auth_success_hook(access_token)
-            return request.redirect(url_return)
+            return request.redirect("%s%s" % (url_return, "?auth_success=True"))
         elif kw.get('error'):
             return request.redirect("%s%s%s" % (url_return, "?error=", kw['error']))
         else:

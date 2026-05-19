@@ -15,11 +15,6 @@ patch(AttendeeCalendarController.prototype, {
     },
 
     async onGoogleSyncCalendar() {
-        await this.orm.call(
-            "res.users",
-            "restart_google_synchronization",
-            [[user.userId]],
-        );
         const syncResult = await this.model.syncGoogleCalendar();
         if (syncResult.status === "need_auth") {
             window.location.assign(syncResult.url);
@@ -54,6 +49,8 @@ patch(AttendeeCalendarController.prototype, {
             "unpause_google_synchronization",
             [[user.userId]],
         );
+        this.model._loaded = false;
+        await this.model.load();
         render(this, true);
     }
 });
