@@ -26,6 +26,10 @@ class TestStockQuant(TestStockCommon):
             groups='base.group_user',
         )
 
+        cls.product = cls.env['product.product'].create({
+            'name': 'Product Lot',
+            'is_storable': True,
+        })
         cls.product_lot = cls.env['product.product'].create({
             'name': 'Product Lot',
             'is_storable': True,
@@ -1449,6 +1453,125 @@ class TestStockQuant(TestStockCommon):
         self.env['stock.quant']._update_available_quantity(self.productA, self.stock_location, 100)
         delivery.action_assign()
         self.assertEqual(delivery.move_ids.quantity, 24)
+
+    def test_create_quant_non_existent(self):
+        self.env.user.group_ids += self.env.ref('stock.group_stock_user')
+        quant_id = self.env['stock.quant'].with_context(inventory_mode=True).create({
+            'product_id': self.product.id,
+            'inventory_quantity': 50,
+            'location_id': self.stock_location.id,
+        })
+        self.assertEqual(self.product, quant_id.product_id)
+        self.assertEqual(50, quant_id.inventory_quantity)
+
+    def test_create_quant_update_no_lot(self):
+        self.env.user.group_ids += self.env.ref('stock.group_stock_user')
+        values = {
+                "product_id": self.product.id,
+                "inventory_quantity": 50,
+                "location_id": self.stock_location.id,
+        }
+        values_lot = {
+                "product_id": self.product_lot.id,
+                "inventory_quantity": 50,
+                "location_id": self.stock_location.id,
+        }
+        values_serial = {
+                "product_id": self.product_serial.id,
+                "inventory_quantity": 50,
+                "location_id": self.stock_location.id,
+        }
+
+        quant_ids = self.env["stock.quant"].with_context(inventory_mode=True).create([values, values_lot, values_serial])
+        for quant_id in quant_ids:
+            self.assertEqual(50, quant_id.inventory_quantity)
+
+        values['inventory_quantity'] = 150
+        values_lot['inventory_quantity'] = 150
+        values_serial['inventory_quantity'] = 150
+
+        quant_ids = self.env["stock.quant"].with_context(inventory_mode=True).create([values, values_lot, values_serial])
+        for quant_id in quant_ids:
+            self.assertEqual(150, quant_id.inventory_quantity)
+
+    def test_create_quant_implicit_lot_creation(self):
+        self.env.user.group_ids += self.env.ref('stock.group_stock_user')
+        values = {
+            "product_id": self.product.id,
+            "inventory_quantity": 50,
+            "location_id": self.stock_location.id,
+            "lot_name": "NEW-00001",
+        }
+        values_lot = {
+            "product_id": self.product_lot.id,
+            "inventory_quantity": 50,
+            "location_id": self.stock_location.id,
+            "lot_name": "NEW-00001",
+        }
+        values_serial = {
+            "product_id": self.product_serial.id,
+            "inventory_quantity": 50,
+            "location_id": self.stock_location.id,
+            "lot_name": "NEW-00001",
+        }
+
+        with self.assertRaises(UserError):
+            self.env["stock.quant"].with_context(inventory_mode=True).create(values)
+
+        quant_id = self.env["stock.quant"].with_context(inventory_mode=True).create(values_lot)
+        self.assertEqual(self.product_lot, quant_id.product_id)
+        self.assertEqual(50, quant_id.inventory_quantity)
+        lot_id = quant_id.lot_id
+        self.assertTrue(lot_id)
+        self.assertEqual("NEW-00001", lot_id.name)
+        self.assertEqual(self.product_lot, lot_id.product_id)
+
+        quant_id = self.env["stock.quant"].with_context(inventory_mode=True).create(values_serial)
+        self.assertEqual(self.product_serial, quant_id.product_id)
+        self.assertEqual(50, quant_id.inventory_quantity)
+        lot_id = quant_id.lot_id
+        self.assertTrue(lot_id)
+        self.assertEqual("NEW-00001", lot_id.name)
+        self.assertEqual(self.product_serial, lot_id.product_id)
+
+    def test_create_quant_with_lot_name_no_update(self):
+        self.env.user.group_ids += self.env.ref('stock.group_stock_user')
+        values_lot = {
+            "product_id": self.product_lot.id,
+            "inventory_quantity": 50,
+            "location_id": self.stock_location.id,
+        }
+        values_serial = {
+            "product_id": self.product_serial.id,
+            "inventory_quantity": 50,
+            "location_id": self.stock_location.id,
+        }
+        self.env['stock.quant'].with_context(inventory_mode=True).create([values_lot, values_serial])
+        values_lot['lot_name'] = "NEW-00001"
+        values_serial['lot_name'] = "NEW-00001"
+        self.env['stock.quant'].with_context(inventory_mode=True).create([values_lot, values_serial])
+        stock_quants = self.env['stock.quant'].search([("product_id", "=", self.product_lot.id)])
+        self.assertEqual(2, len(stock_quants))
+        stock_quants = self.env['stock.quant'].search([("product_id", "=", self.product_serial.id)])
+        self.assertEqual(2, len(stock_quants))
+
+    def test_quant_import_template_full_line(self):
+        self.env.user.group_ids += self.env.ref('stock.group_stock_user')
+        values = {
+            'inventory_date': str(datetime.now().date() + timedelta(days=5)),
+            'inventory_quantity_auto_apply': 150.0,
+            'location_id': self.stock_location.id,
+            'lot_name': 'AWESOME-01',
+            'product_id': self.product_lot.id,
+            'user_id': self.demo_user.id,
+        }
+        quant_id = self.env['stock.quant'].with_context(inventory_mode=True).create(values)
+        self.env["stock.quant"].browse(quant_id.id)
+        self.assertEqual(quant_id.product_id, self.product_lot)
+        self.assertEqual(quant_id.inventory_quantity_auto_apply, 150)
+        self.assertEqual(quant_id.inventory_date, self.stock_location._get_next_inventory_date())
+        self.assertEqual(quant_id.location_id, self.stock_location)
+        self.assertEqual(quant_id.user_id, self.demo_user)
 
 
 class TestStockQuantRemovalStrategy(TestStockCommon):
