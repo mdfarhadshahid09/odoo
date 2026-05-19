@@ -583,25 +583,25 @@ class TestMailMessageAccess(MessageAccessCommon):
         """ Read access check for public users """
         for msg, msg_vals, should_crash, reason in [
             # document based
-            (self.record_public.message_ids[0], {}, False, 'Access on record'),
-            (self.record_portal.message_ids[0], {}, True, 'No access on record'),
+            (self.record_public.message_ids[0], {}, True, 'Public = never'),
+            (self.record_portal.message_ids[0], {}, True, 'Public = never'),
             # author
             (self.record_internal.message_ids[0], {
                 'author_id': self.user_public.partner_id.id,
-            }, False, 'Author > no access on record'),
+            }, True, 'Public = never'),
             # notified
             (self.record_admin.message_ids[0], {
                 'notification_ids': [(0, 0, {
                     'res_partner_id': self.user_public.partner_id.id,
                 })],
-            }, False, 'Notified > no access on record'),
+            }, True, 'Public = never'),
             # forbidden
             (self.record_public.message_ids[0], {
                 'subtype_id': self.env.ref('mail.mt_note').id,
-            }, True, 'Note cannot be read by public users'),
+            }, True, 'Public = never'),
             (self.record_public.message_ids[0], {
                 'is_internal': True,
-            }, True, 'Internal message cannot be read by public users'),
+            }, True, 'Public = never'),
         ]:
             original_vals = {
                 'author_id': msg.author_id.id,
