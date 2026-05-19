@@ -40,7 +40,7 @@ class GoogleAuth(http.Controller):
             if email := self._get_email_from_google(token=access_token):
                 request.env.user.sudo().google_account_email = email
 
-            return request.redirect(url_return)
+            return request.redirect("%s%s" % (url_return, "?auth_success=True"))
         elif kw.get('error'):
             return request.redirect("%s%s%s" % (url_return, "?error=", kw['error']))
         else:
