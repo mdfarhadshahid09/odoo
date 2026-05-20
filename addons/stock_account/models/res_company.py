@@ -144,7 +144,19 @@ class ResCompany(models.Model):
             company.action_close_stock_valuation(auto_post=True)
 
     def _get_valuation_product_domain(self):
-        return [('is_storable', '=', True)]
+        self.env['account.move.line'].flush_model(['company_id', 'product_id'])
+        self.env['stock.move'].flush_model(['company_id', 'product_id', 'state'])
+        self.env.cr.execute("""
+            SELECT DISTINCT product_id FROM account_move_line
+            WHERE company_id = %s AND product_id IS NOT NULL
+            UNION
+            SELECT DISTINCT product_id FROM stock_move
+            WHERE company_id = %s
+            AND product_id IS NOT NULL
+            AND state = 'done'
+        """, [self.id, self.id])
+        product_ids = [r[0] for r in self.env.cr.fetchall()]
+        return [('is_storable', '=', True), ('id', 'in', product_ids)]
 
     def _get_accounts_by_product(self, products=None):
         if not products:
