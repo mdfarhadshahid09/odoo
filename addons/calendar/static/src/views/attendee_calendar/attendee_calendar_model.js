@@ -119,10 +119,14 @@ export class AttendeeCalendarModel extends CalendarModel {
      * @ override
      */
     computeFiltersDomain(data) {
+        const filteredData = {...data, filterSections: Object.fromEntries(
+            Object.entries(data.filterSections ?? {}).filter(([key]) => key !== "partner_ids" && key !== "calendar_id")
+        )};
+        const domain = super.computeFiltersDomain(filteredData);
         const partner_filters = data.filterSections['partner_ids']?.filters || [];
-        const activePartnerIds = partner_filters.filter(f => f.active).map(f => f.value) ?? [];
+        const activePartnerIds = partner_filters.filter(f => f.active).map(f => f.value);
         const calendar_filters = data.filterSections['calendar_id']?.filters || [];
-        const activeCalendarIds = calendar_filters.filter(f => f.active).map(f => f.value) ?? [];
+        const activeCalendarIds = calendar_filters.filter(f => f.active).map(f => f.value);
         const primaryCalendarFilter = calendar_filters.find(f => f.isPrimary);
         const includesPrimaryCalendar = primaryCalendarFilter?.active ?? false;
         const filterDomains = [[["calendar_id", "in", activeCalendarIds]]];
@@ -143,10 +147,10 @@ export class AttendeeCalendarModel extends CalendarModel {
                 "|",
                     ["partner_ids", "in", [user.partnerId]],
                     ["partner_id", "=", user.partnerId],
-                ["calendar_id", "not in", this.calendarIds],
+                ["calendar_id", "not in", this.calendarIds ?? []],
             ]);
         }
-        return Domain.or(filterDomains).toList();
+        return Domain.and([domain, Domain.or(filterDomains)]).toList();
     }
 
     /**
@@ -194,7 +198,7 @@ export class AttendeeCalendarModel extends CalendarModel {
                     .filter((filter) => filter.type !== "all" && filter.value && filter.active)
                     .map((filter) => filter.value)
             );
-            if (calendarFilters.filters.some((filter) => filter.active)) {
+            if (calendarFilters && calendarFilters.filters.some((filter) => filter.active)) {
                 activeAttendeeIds.add(currentPartnerId);
             }
             // Duplicate records per attendee
@@ -214,7 +218,7 @@ export class AttendeeCalendarModel extends CalendarModel {
                     }
                     // Records will share the same rawRecord.
                     const record = { ...event };
-                    record.isInUserCalendar = this.calendarIds.includes(eventData.calendar_id[0]);
+                    record.isInUserCalendar = this.calendarIds?.includes(eventData.calendar_id[0]);
                     const attendeeInfo = data.attendees.find(
                         (a) => a.id === attendee && a.event_id === event.id
                     );
@@ -242,7 +246,7 @@ export class AttendeeCalendarModel extends CalendarModel {
             for (const event of Object.values(data.records)) {
                 const eventData = event.rawRecord;
                 event.attendeeId = eventData.partner_id && eventData.partner_id[0];
-                event.isInUserCalendar = this.calendarIds.includes(eventData.calendar_id[0]);
+                event.isInUserCalendar = this.calendarIds?.includes(eventData.calendar_id[0]);
                 const attendeeInfo = data.attendees.find(
                     (a) => a.id === currentPartnerId && a.event_id === event.id
                 );

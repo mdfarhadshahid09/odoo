@@ -16,9 +16,7 @@ patch(AttendeeCalendarModel.prototype, {
             (data) => {
                 const startDate = serializeDate(data.range.start);
                 const endDate = serializeDate(data.range.end);
-                const activePartnerIds = data.filterSections.partner_ids?.filters
-                    .filter((partner) => partner.active)
-                    .map((partner) => partner.value)
+                const activePartnerIds = this.getActivePartnerIds(data)
                     .sort()
                     .join(",");
                 return `${startDate},${endDate},${activePartnerIds}`;
@@ -41,13 +39,24 @@ patch(AttendeeCalendarModel.prototype, {
         }
     },
 
+    getActivePartnerIds(data) {
+        const attendeeFilters = (data.filterSections.partner_ids?.filters || [])
+            .filter((partner) => partner.active)
+            .map((partner) => partner.value);
+
+        const primaryCalendarFilter = data.filterSections.calendar_id?.filters?.find(c => c.isPrimary);
+        if (primaryCalendarFilter?.active && !attendeeFilters.includes(user.partnerId)) {
+            return [user.partnerId, ...attendeeFilters];
+        } else {
+            return attendeeFilters;
+        }
+    },
+
     async fetchWorkingHours(data) {
         if (this.meta.scale !== "day" && this.meta.scale !== "week") {
             return [];
         }
-        const activePartnerIds = data.filterSections.partner_ids?.filters
-            .filter((partner) => partner.active)
-            .map((partner) => partner.value);
+        const activePartnerIds = this.getActivePartnerIds(data);
 
         return this.orm.call("res.partner", "get_working_hours_for_all_attendees", [
             activePartnerIds,
@@ -61,9 +70,7 @@ patch(AttendeeCalendarModel.prototype, {
             return [];
         }
         // Update unusualDays to also include the days an employee is not available based on their working schedule.
-        const activePartnerIds = data.filterSections.partner_ids?.filters
-            .filter((partner) => partner.active)
-            .map((partner) => partner.value);
+        const activePartnerIds = this.getActivePartnerIds(data)
 
         return this.orm.call(this.meta.resModel, "get_unusual_days", [
             serializeDate(data.range.start),
@@ -103,7 +110,7 @@ patch(AttendeeCalendarModel.prototype, {
             (location) => location.user_id !== user.userId
         );
         const filters = data.filterSections.calendar_id?.filters;
-        data.userFilterActive = filters?.length > 0 && (filters.filter((filter) => filter.isPrimary)[0].active);
+        data.userFilterActive = filters?.length > 0 && (filters.filter((filter) => filter.isPrimary)[0]?.active);
         const events = {};
         let previousDay;
         const rangeInterval = Interval.fromDateTimes(

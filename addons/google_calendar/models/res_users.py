@@ -108,9 +108,6 @@ class ResUsers(models.Model):
             events, default_reminders, full_sync = results.values()
             events = self._sync_google_calendar_filter_remote_events(events)
 
-            if not events:
-                continue
-
             events.clear_type_ambiguity(self.env)
             recurrences = events.filter(lambda e: e.is_recurrence())
             normal_events = events - recurrences

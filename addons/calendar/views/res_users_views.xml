@@ -1,8 +1,7 @@
 <?xml version="1.0"?>
 <odoo>
     <data>
-        <!-- Update Preferences form FRBIN TODO: rename-->
-        <record id="res_users_form_view_calendar_default_privacy" model="ir.ui.view">
+        <record id="res_users_form_view_calendars" model="ir.ui.view">
             <field name="name">res.users.preferences.form.inherit</field>
             <field name="model">res.users</field>
             <field name="inherit_id" ref="base.view_users_form_simple_modif"/>
