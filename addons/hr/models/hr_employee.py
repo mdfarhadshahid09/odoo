@@ -1588,9 +1588,9 @@ class HrEmployee(models.Model):
     def create(self, vals_list):
         vals_per_company = defaultdict(list)
         for idx, vals in enumerate(vals_list):
-            User = self.env['res.users']
+            user = self.env['res.users']
             if vals.get('user_id'):
-                user = User.browse(vals['user_id'])
+                user = user.browse(vals['user_id'])
                 vals.update(self._sync_user(user, bool(vals.get('image_1920'))))
                 vals['name'] = vals.get('name', user.name)
                 self._remove_work_contact_id(user, vals.get('company_id'))
@@ -1606,31 +1606,33 @@ class HrEmployee(models.Model):
                     resource = self.env['resource.resource'].browse(vals['resource_id'])
                     vals['name'] = vals.get('name', resource.name)
                     vals['work_email'] = vals.get('work_email', resource.email)
-                user_name = vals['name']
-                work_email = vals.get('work_email')
-                email_normalized = tools.mail.email_normalize_all(work_email)
-                work_contact_id = self.env['res.partner'].browse(vals.get('work_contact_id')).exists()
-                user = work_contact_id.user_id
-                if not work_contact_id and not user and email_normalized:
-                    user = User.sudo().search([("login", "=", email_normalized[0])])
-                    if user and user.employee_id:
-                        raise ValidationError(_("A user already exists with this e-mail address: %s", vals.get('work_email')))
-                if not user and not self.env.context.get('no_employee_user'):
-                    if not self.has_access('create'):
-                        raise AccessError(_('You cannot create an employee.'))
-                    email_from_contact = work_contact_id.email if work_contact_id else False
-                    if work_email and not email_from_contact and not email_normalized:
-                        raise ValidationError(_('Invalid e-mail address ({work_email}) for {user_name}'))
-                    user = User.sudo().create({
-                        'name': user_name,
-                        'phone': vals.get('work_phone') or vals.get('mobile_phone') or (work_contact_id.phone if work_contact_id else False),
-                        'login': email_normalized[0] if email_normalized else email_from_contact,
-                        'partner_id': vals.get('work_contact_id'),
-                        'role': 'group_user_lite',
-                        'group_ids': [self.env.ref('base.group_user_lite').id]
-                    })
-                    if work_contact_id:
-                        work_contact_id.user_id = user
+                    user = resource.user_id
+                if not user:
+                    user_name = vals['name']
+                    work_email = vals.get('work_email')
+                    email_normalized = tools.mail.email_normalize_all(work_email)
+                    work_contact_id = self.env['res.partner'].browse(vals.get('work_contact_id')).exists()
+                    user = work_contact_id.user_id
+                    if not work_contact_id and not user and email_normalized:
+                        user = user.sudo().search([("login", "=", email_normalized[0])])
+                        if user and user.employee_id:
+                            raise ValidationError(_("A user already exists with this e-mail address: %s", vals.get('work_email')))
+                    if not user and not self.env.context.get('no_employee_user'):
+                        if not self.has_access('create'):
+                            raise AccessError(_('You cannot create an employee.'))
+                        email_from_contact = work_contact_id.email if work_contact_id else False
+                        if work_email and not email_from_contact and not email_normalized:
+                            raise ValidationError(_('Invalid e-mail address ({work_email}) for {user_name}'))
+                        user = user.sudo().create({
+                            'name': user_name,
+                            'phone': vals.get('work_phone') or vals.get('mobile_phone') or (work_contact_id.phone if work_contact_id else False),
+                            'login': email_normalized[0] if email_normalized else email_from_contact,
+                            'partner_id': vals.get('work_contact_id'),
+                            'role': 'group_user_lite',
+                            'group_ids': [self.env.ref('base.group_user_lite').id]
+                        })
+                        if work_contact_id and not work_contact_id.user_id:
+                            work_contact_id.user_id = user
                 vals['user_id'] = user.id
                 vals['work_contact_id'] = user.partner_id.id
             # Having one create per company is necessary to pass the company in the context to correctly set it in
