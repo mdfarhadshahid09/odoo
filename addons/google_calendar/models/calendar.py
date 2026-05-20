@@ -133,6 +133,7 @@ class CalendarEvent(models.Model):
         upper_bound = fields.Datetime.add(fields.Datetime.now(), days=day_range)
         return Domain([
             ('partner_ids.user_ids', 'in', self.env.user.id),
+            ('calendar_id', 'in', self.env.user.calendar_ids),
             ('stop', '>', lower_bound),
             ('start', '<', upper_bound),
             # Do not sync events that follow the recurrence, they are already synced at recurrence creation

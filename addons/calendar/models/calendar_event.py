@@ -165,7 +165,7 @@ class CalendarEvent(models.Model):
     # description
     name = fields.Char('Meeting Subject', required=True)
     calendar_id = fields.Many2one('calendar.calendar', string='Calendar', index='btree',
-        default=lambda self: self.env.user.get_primary_calendar(),
+        compute='_compute_calendar_id', store=True, readonly=False,
         domain=lambda self: [("user_id", "=", self.env.user.id), ("is_readonly", "=", False)], ondelete='cascade')
     show_calendar_in_quickcreate = fields.Boolean(compute='_compute_show_calendar_in_quickcreate')
     show_calendar_in_form = fields.Boolean(compute='_compute_show_calendar_in_form')
@@ -319,6 +319,11 @@ class CalendarEvent(models.Model):
         for event in self:
             event.show_as = 'free' if event.allday else 'busy'
 
+    @api.depends('user_id')
+    def _compute_calendar_id(self):
+        for event in self:
+            event.calendar_id = event.user_id.get_primary_calendar()
+
     @api.depends("attendee_ids")
     def _compute_should_show_status(self):
         for event in self:
@@ -374,7 +379,7 @@ class CalendarEvent(models.Model):
     @api.depends('user_id')
     def _compute_show_calendar_in_form(self):
         for event in self:
-            event.show_calendar_in_form = event.calendar_id.user_id == event.user_id
+            event.show_calendar_in_form = event.calendar_id.user_id == self.env.user
 
     @api.depends('partner_ids')
     @api.depends_context('uid')
@@ -1232,7 +1237,7 @@ class CalendarEvent(models.Model):
 
     def _get_default_privacy_domain(self):
         # Sub query user settings from calendars that are not private ('public' and 'confidential').
-        public_calendars = self.env['calendar.calendar'].sudo()._search([('calendar_default_privacy', '!=', 'private')]).select('user_id')
+        public_calendars = self.env['calendar.calendar'].sudo().search([('calendar_default_privacy', '!=', 'private')])
         # display public, confidential events and events with default privacy when owner's default privacy is not private
         return ['|', '|',
             ('privacy', 'in', ['public', 'confidential']),
@@ -1241,7 +1246,7 @@ class CalendarEvent(models.Model):
                 ('privacy', '=', False),
                 '|',
                     ('user_id', '=', False),
-                    ('user_id', 'in', public_calendars)]
+                    ('calendar_id', 'in', public_calendars.ids)]
 
     def _is_event_over(self):
         """Check if the event is over. This method is used to check if the event
