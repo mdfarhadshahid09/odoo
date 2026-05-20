@@ -26,6 +26,7 @@ from odoo.addons.website.controllers.main import QueryURL
 from odoo.addons.website.models.ir_http import sitemap_qs2dom
 from odoo.addons.website_sale.const import SHOP_PATH
 from odoo.addons.website_sale.models.website import (
+    PRICELIST_SELECTED_COUNTRY_SESSION_CACHE_KEY,
     PRICELIST_SELECTED_SESSION_CACHE_KEY,
     PRICELIST_SESSION_CACHE_KEY,
 )
@@ -380,18 +381,12 @@ class WebsiteSale(payment_portal.PaymentPortal):
 
         if tax_display == "tax_included" and sale_tax:
             # Convert the boundaried to tax-excluded for internal processing
-            min_price_tax_excluded = (
-                sale_tax.with_context(force_price_include=True).compute_all(
-                    min_price,
-                    website.currency_id,
-                )["total_excluded"]
-            )
-            max_price_tax_excluded = (
-                sale_tax.with_context(force_price_include=True).compute_all(
-                    max_price,
-                    website.currency_id,
-                )["total_excluded"]
-            )
+            min_price_tax_excluded = sale_tax.with_context(force_price_include=True).compute_all(
+                min_price, website.currency_id
+            )["total_excluded"]
+            max_price_tax_excluded = sale_tax.with_context(force_price_include=True).compute_all(
+                max_price, website.currency_id
+            )["total_excluded"]
         else:
             min_price_tax_excluded = min_price
             max_price_tax_excluded = max_price
@@ -435,12 +430,10 @@ class WebsiteSale(payment_portal.PaymentPortal):
 
             if tax_display == "tax_included" and sale_tax:
                 available_min_price = sale_tax.with_context(force_price_include=False).compute_all(
-                    available_min_price,
-                    website.currency_id,
+                    available_min_price, website.currency_id
                 )["total_included"]
                 available_max_price = sale_tax.with_context(force_price_include=False).compute_all(
-                    available_max_price,
-                    website.currency_id,
+                    available_max_price, website.currency_id
                 )["total_included"]
 
             if min_price or max_price:
@@ -1021,12 +1014,13 @@ class WebsiteSale(payment_portal.PaymentPortal):
         website=True,
         sitemap=False,
     )
-    def pricelist_change(self, pricelist, **_post):
+    def pricelist_change(self, pricelist, **post):
         website = request.env["website"].get_current_website()
         redirect_url = request.httprequest.referrer
         prev_pricelist = request.pricelist
+        applied_pricelist = self._apply_selectable_pricelist(pricelist.id)
         if (
-            self._apply_selectable_pricelist(pricelist.id)
+            applied_pricelist
             and redirect_url
             and website.is_view_active("website_sale.filter_products_price")
             and prev_pricelist != pricelist
@@ -1064,6 +1058,9 @@ class WebsiteSale(payment_portal.PaymentPortal):
                 except (ValueError, TypeError):
                     pass
             redirect_url = decoded_url.replace(query=url_encode(args)).to_url()
+
+        if applied_pricelist and (country_id := post.get("country_id")):
+            request.session[PRICELIST_SELECTED_COUNTRY_SESSION_CACHE_KEY] = int(country_id)
 
         return request.redirect(redirect_url or self._get_shop_path())
 
