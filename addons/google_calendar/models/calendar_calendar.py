@@ -84,10 +84,6 @@ class CalendarCalendar(models.Model):
 
         # Create
         self._create_odoo_calendars(new)
-        # Link primary
-        if primary:
-            primary_odoo = self.browse(primary.odoo_id(self.env))
-            primary_odoo.google_id = primary.id
         # Delete
         deleted_odoo = self.browse(deleted.odoo_ids(self.env)).filtered(lambda odoo: not odoo.is_primary)
         if deleted_odoo:
@@ -103,12 +99,8 @@ class CalendarCalendar(models.Model):
                 # The record must have been edited or deleted in the meantime
                 continue
 
-            vals = {'need_sync': False}
-            for odoo_field, google_field in self._get_google_synced_fields_map().items():
-                pending_value = calendar.google_field
-                if pending_value and getattr(odoo_record, odoo_field) != pending_value:
-                    vals[odoo_field] = pending_value
-            odoo_record.write(vals)
+            vals = dict(self._odoo_values(calendar), need_sync=False)
+            odoo_record.with_context(dont_notify=True).write(vals)
 
     def _sync_calendars_odoo2google(self, calendar_service):
         if not self or self.env.user._get_google_sync_status() != "sync_active":

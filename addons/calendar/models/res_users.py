@@ -22,6 +22,9 @@ class ResUsers(models.Model):
     def get_primary_calendar(self):
         return self.calendar_ids.filtered(lambda c: c.is_primary)
 
+    def get_secondary_calendars(self):
+        return self.calendar_ids.filtered(lambda c: not c.is_primary)
+
     def get_selected_calendars_partner_ids(self, include_user=True):
         """
         Retrieves the partner IDs of the attendees selected in the calendar view.

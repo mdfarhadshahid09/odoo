@@ -261,7 +261,7 @@ class CalendarEvent(models.Model):
             if alarm:
                 commands += [(4, alarm.id)]
             else:
-                if minutes % (60*24) == 0:
+                if minutes % (60 * 24) == 0:
                     interval = 'days'
                     duration = minutes / 60 / 24
                     name = _(
