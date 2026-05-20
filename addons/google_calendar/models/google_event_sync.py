@@ -85,7 +85,6 @@ class GoogleEventSync(models.AbstractModel):
         writeable_values = {
             'google_id': request_values['id'],
             'need_sync': False,
-            'last_google_calendar_sync_id': 'primary' if google_values.get('primary', False) else google_values.get('id'),
         }
         return writeable_values
 
@@ -109,8 +108,9 @@ class GoogleEventSync(models.AbstractModel):
             record.with_user(record._get_event_user())._google_insert(google_service, record.calendar_id, record._google_values())
         for record in updated_records:
             # If we moved the event to a different calendar since the last sync, move it in Google
-            if record.last_google_calendar_sync_id and record.last_google_calendar_sync_id != record.calendar_id.google_id:
-                record.with_user(record._get_event_user())._google_move(google_service, record, record.last_google_calendar_sync_id, record.calendar_id)
+            if (record._get_event_owner() == self.env.user and record.last_google_calendar_sync_id
+                    and record.last_google_calendar_sync_id != record.calendar_id.google_id):
+                record.with_user(record._get_event_owner())._google_move(google_service, record, record.last_google_calendar_sync_id, record.calendar_id)
             record.with_user(record._get_event_user())._google_patch(google_service, record.calendar_id, record.google_id, record._google_values())
 
     def _cancel(self):
@@ -118,7 +118,7 @@ class GoogleEventSync(models.AbstractModel):
         self.unlink()
 
     @api.model
-    def _sync_google2odoo(self, google_events: GoogleEvent, write_dates=None, calendar=None, default_reminders=()):
+    def _sync_google2odoo(self, google_events: GoogleEvent, calendar, write_dates=None, default_reminders=()):
         """Synchronize Google recurrences in Odoo. Creates new recurrences, updates
         existing ones.
 
@@ -223,8 +223,7 @@ class GoogleEventSync(models.AbstractModel):
             _logger.warning(error_log)
 
             body = Markup(_("The following event could not be synced with Google Calendar.<br/>"
-                            "It will not be synced as long as it is not updated.<br/>"
-                            "%(reason)s")) % {"reason": reason}
+                            "It will not be synced as long as it is not updated.<br/>")) + reason
 
             if event:
                 event.message_post(
@@ -265,7 +264,7 @@ class GoogleEventSync(models.AbstractModel):
                 return
             try:
                 status, _, _ = google_service.move(event.google_id, source_calendar_id, destination_calendar, self._is_event_over(), token=token, timeout=timeout)
-                event.last_google_calendar_sync_id = destination_calendar.google_id
+                event.last_google_calendar_sync_id = 'primary' if destination_calendar.is_primary else destination_calendar.google_id
                 if status == 404:
                     _logger.info(
                         "Google Calendar: Could not move event %s to calendar %s. "
@@ -308,7 +307,13 @@ class GoogleEventSync(models.AbstractModel):
         :return: events
         """
         domain = self._get_sync_domain()
-        domain &= Domain('calendar_id', '=', calendar.id)
+        if calendar.is_primary:
+            # For the primary calendar, we want to sync all events attended by the user,
+            # which do not already belong to one of their secondary calendars
+            domain &= Domain('calendar_id', 'not in', self.env.user.get_secondary_calendars().ids)
+        else:
+            domain &= Domain('calendar_id', '=', calendar.id)
+
         if not full_sync:
             is_active_clause = Domain(self._active_name, '=', True) if self._active_name else Domain.TRUE
             domain &= (Domain('google_id', '=', False) & is_active_clause) | Domain('need_sync', '=', True)
