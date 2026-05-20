@@ -1,3 +1,4 @@
+import { IMAGE_SHAPES as ICON_STYLE_CLASSES } from "../image_plugin";
 import { _t } from "@web/core/l10n/translation";
 import { useService, useChildRef } from "@web/core/utils/hooks";
 import { Dialog } from "@web/core/dialog/dialog";
@@ -197,6 +198,19 @@ export class MediaDialog extends Component {
             selectedMedia,
             { orm: this.orm }
         );
+        /**
+         * Returns mediaExtraClasses for the given tab, retaining icon style
+         * classes when replacing an icon.
+         *
+         * @param {string} tabId
+         * @returns {string[]}
+         */
+        const getMediaExtraClasses = (tabId) => [
+            ...(tabId === TABS.ICONS.id && this.props.retainIconStyleClasses
+                ? ICON_STYLE_CLASSES
+                : []),
+            ...this.tabs[tabId].Component.mediaExtraClasses,
+        ];
         elements.forEach((element) => {
             if (this.props.media) {
                 element.classList.add(...this.props.media.classList);
@@ -228,8 +242,7 @@ export class MediaDialog extends Component {
                 // Remove classes that do not also exist in the target type.
                 element.classList.remove(
                     ...extraClassesToRemove.filter((candidateName) => {
-                        for (const name of this.tabs[this.state.activeTab].Component
-                            .mediaExtraClasses) {
+                        for (const name of getMediaExtraClasses(this.state.activeTab)) {
                             if (typeof name === "string") {
                                 if (candidateName === name) {
                                     return false;

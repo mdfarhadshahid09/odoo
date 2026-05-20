@@ -1,11 +1,11 @@
 import { expect, queryAll, test } from "@odoo/hoot";
+import { click, queryOne, queryFirst } from "@odoo/hoot-dom";
 import {
     defineWebsiteModels,
     setupWebsiteBuilderWithSnippet,
 } from "@website/../tests/builder/website_helpers";
 import { contains, onRpc } from "@web/../tests/web_test_helpers";
 import { getDragHelper, waitForEndOfOperation } from "@html_builder/../tests/helpers";
-import { click, queryOne } from "@odoo/hoot-dom";
 
 defineWebsiteModels();
 
@@ -196,8 +196,16 @@ test("Edit share icon", async () => {
     // Add a dummy snippet so that the page is dirty
     await dragAndDropSnippet("s_inline_text");
     await dragAndDropSnippet("s_share");
-    await contains(":iframe .s_share a i").dblclick();
+
+    // Style classes are retained when replaced with another icon
+    const iconEl = queryFirst(":iframe .s_share a i");
+    expect(iconEl).toHaveClass("rounded");
+
+    await contains(iconEl).dblclick();
     expect(".modal-content").toBeDisplayed();
+
+    await click(".fa-heart");
+    expect(iconEl).toHaveClass("rounded");
 });
 
 test("social media snippet should not be user-selectable", async () => {
