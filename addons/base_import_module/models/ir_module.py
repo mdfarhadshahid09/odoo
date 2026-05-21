@@ -446,10 +446,11 @@ class IrModuleModule(models.Model):
     def _get_modules_from_apps(self, fields, module_type, module_name, domain=None, limit=None, offset=None):
         if 'name' not in fields:
             fields = fields + ['name']
+        fields_to_ask = list(set(fields) | {dom[0] for dom in (domain or []) if len(dom) == 3})
         payload = {
             'params': {
                 'series': major_version,
-                'module_fields': fields,
+                'module_fields': fields_to_ask,
                 'module_type': module_type,
                 'module_name': module_name,
                 'domain': domain,
@@ -462,22 +463,28 @@ class IrModuleModule(models.Model):
             resp = self._call_apps(json.dumps(payload))
             resp.raise_for_status()
             modules_list = resp.json().get('result', [])
+            existing_modules = self.search([('name', 'in', [mod['name'] for mod in modules_list])])
+            existing_module_names = existing_modules.mapped('name')
+            all_modules = existing_modules
             for mod in modules_list:
                 module_name = mod['name']
-                existing_mod = self.search([('name', '=', module_name), ('state', '=', 'installed')])
-                mod['id'] = existing_mod.id if existing_mod else -1
-                if 'icon' in fields:
-                    mod['icon'] = f"{APPS_URL}{mod['icon']}"
-                if 'state' in fields:
-                    if existing_mod:
-                        mod['state'] = 'installed'
-                    else:
-                        mod['state'] = 'uninstalled'
-                if 'module_type' in fields:
-                    mod['module_type'] = module_type
-                if 'website' in fields:
-                    mod['website'] = f"{APPS_URL}/apps/modules/{major_version}/{module_name}/"
-            return modules_list
+                if module_name in existing_module_names:
+                    continue
+                mod['icon'] = f"{APPS_URL}{mod.get('icon')}"
+                mod['state'] = 'uninstalled'
+                mod['module_type'] = module_type
+                mod['website'] = f"{APPS_URL}/apps/modules/{major_version}/{module_name}/"
+                all_modules += self.env['ir.module.module'].new(mod)
+            for i, cond in enumerate(domain):
+                # removes category from the domain, since it does not work and was already applied on appstore call
+                if len(cond) == 3 and cond[0] == 'category_id':
+                    domain.pop(i)
+                    domain.insert(i, ['module_type', '=', 'industries'])
+            results = all_modules.filtered_domain(domain).read(fields)
+            for r in results:
+                r['id'] = r['id'] if r['id'] in all_modules.ids else -1
+                r['icon_image'] = mod.get('icon_image')
+            return results
         except requests.exceptions.HTTPError:
             raise UserError(_('The list of industry applications cannot be fetched. Please try again later'))
         except requests.exceptions.ConnectionError:
