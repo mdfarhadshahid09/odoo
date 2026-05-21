@@ -111,7 +111,7 @@ class MrpProduction(models.Model):
     )
 
     workcenter_id = fields.Many2one('mrp.workcenter', store=False)  # Only used for search in view_mrp_production_filter
-    product_tracking = fields.Selection(related='product_id.tracking')
+    product_reckoning = fields.Selection(related='product_id.reckoning')
     product_tmpl_id = fields.Many2one('product.template', 'Product Template', related='product_id.product_tmpl_id')
     product_qty = fields.Float(
         'Quantity To Produce', digits='Product Unit',
@@ -562,10 +562,10 @@ class MrpProduction(models.Model):
             comp_locs = location_by_company.get(production.company_id.id)
             production.production_location_id = prod_loc or (comp_locs and comp_locs[0])
 
-    @api.depends('product_id.tracking')
+    @api.depends('product_id.reckoning')
     def _compute_show_lots(self):
         for production in self:
-            production.show_final_lots = production.product_id.tracking in ['lot', 'serial']
+            production.show_final_lots = production.product_id.reckoning in ['lot', 'serial']
 
     def _inverse_lines(self):
         """ Little hack to make sure that when you change something on these objects, it gets saved"""
@@ -748,7 +748,7 @@ class MrpProduction(models.Model):
     @api.depends('state', 'move_raw_ids')
     def _compute_show_lot_ids(self):
         for order in self:
-            order.show_lot_ids = order.state != 'draft' and any(m.product_id.tracking in ['lot', 'serial'] for m in order.move_raw_ids)
+            order.show_lot_ids = order.state != 'draft' and any(m.product_id.reckoning in ['lot', 'serial'] for m in order.move_raw_ids)
 
     @api.depends('state', 'move_finished_ids')
     def _compute_show_allocation(self):
@@ -958,7 +958,7 @@ class MrpProduction(models.Model):
     @api.depends('lot_producing_ids')
     def _compute_serial_numbers_count(self):
         for production in self:
-            if production.product_tracking != 'serial':
+            if production.product_reckoning != 'serial':
                 production.serial_numbers_count = 0
                 continue
             production.serial_numbers_count = len(production.lot_producing_ids)
@@ -988,9 +988,9 @@ class MrpProduction(models.Model):
             return False
         if self.state not in ('progress', 'done'):
             self.state = 'progress'
-        if self.product_tracking == 'serial' and self.lot_producing_ids:
+        if self.product_reckoning == 'serial' and self.lot_producing_ids:
             self.qty_producing = len(self.lot_producing_ids)
-        productions_bypass_qty_producting = self.filtered(lambda p: p.lot_producing_ids and p.product_tracking == 'lot' and p._origin and p._origin.qty_producing == p.qty_producing)
+        productions_bypass_qty_producting = self.filtered(lambda p: p.lot_producing_ids and p.product_reckoning == 'lot' and p._origin and p._origin.qty_producing == p.qty_producing)
         # sudo needed for portal users
         (self - productions_bypass_qty_producting).sudo()._set_qty_producing(False)
         return True
@@ -1014,7 +1014,7 @@ class MrpProduction(models.Model):
     def _can_produce_serial_numbers(self, sns=None):
         self.ensure_one()
         sns = sns or self.lot_producing_ids
-        if self.product_id.tracking == 'serial' and sns:
+        if self.product_id.reckoning == 'serial' and sns:
             messages = []
             for sn in sns:
                 message, _dummy = self.env['stock.quant'].sudo()._check_serial_number(self.product_id, sn, self.company_id)
@@ -1035,7 +1035,7 @@ class MrpProduction(models.Model):
     @api.constrains('lot_producing_ids')
     def _check_lot_producing_ids(self):
         for record in self:
-            if record.product_tracking == 'lot' and len(record.lot_producing_ids) > 1:
+            if record.product_reckoning == 'lot' and len(record.lot_producing_ids) > 1:
                 raise UserError(_("You cannot set more than 1 lot"))
 
     def write(self, vals):
@@ -1449,7 +1449,7 @@ class MrpProduction(models.Model):
         self.move_byproduct_ids.picked = True
 
     def _set_qty_producing(self, mark_moves_picked=True):
-        if self.product_id.tracking == 'serial':
+        if self.product_id.reckoning == 'serial':
             qty_producing_uom = self.uom_id._compute_quantity(self.qty_producing, self.product_id.uom_id, rounding_method='HALF-UP')
             qty_production_uom = self.uom_id._compute_quantity(self.product_qty, self.product_id.uom_id, rounding_method='HALF-UP')
             # allow changing a non-zero value to a 0 to not block mass produce feature
@@ -1460,8 +1460,8 @@ class MrpProduction(models.Model):
         is_waiting = self.warehouse_id.manufacture_steps != 'mrp_one_step' and self.picking_ids.filtered(lambda p: p.picking_type_id == self.warehouse_id.pbm_type_id and p.state not in ('done', 'cancel'))
 
         for move in (
-            self.move_raw_ids.filtered(lambda m: not is_waiting or m.product_id.tracking not in ['lot', 'serial'])
-            | self.move_finished_ids.filtered(lambda m: m.product_id != self.product_id or m.product_id.tracking == 'serial')
+            self.move_raw_ids.filtered(lambda m: not is_waiting or m.product_id.reckoning not in ['lot', 'serial'])
+            | self.move_finished_ids.filtered(lambda m: m.product_id != self.product_id or m.product_id.reckoning == 'serial')
         ):
             is_byproduct = move in self.move_byproduct_ids
             # Never update already picked moves.
@@ -1474,7 +1474,7 @@ class MrpProduction(models.Model):
             if mark_moves_picked \
                     and move.quantity \
                     and not is_byproduct \
-                    and (move.raw_material_production_id or move.product_id.tracking != 'serial'):
+                    and (move.raw_material_production_id or move.product_id.reckoning != 'serial'):
                 move.picked = True
 
     def _should_postpone_date_finished(self, date_finished):
@@ -1660,13 +1660,13 @@ class MrpProduction(models.Model):
 
     def action_generate_serial(self, workorder=False):
         self.ensure_one()
-        if self.product_tracking == 'lot':
+        if self.product_reckoning == 'lot':
             if self.lot_producing_ids:
                 raise UserError(_("You cannot set more than 1 lot per product"))
             self.lot_producing_ids = [Command.create(self._prepare_stock_lot_values())]
             if self.picking_type_id.auto_print_generated_mrp_lot:
                 return self._autoprint_generated_lots(self.lot_producing_ids)
-        elif self.product_tracking == 'serial':
+        elif self.product_reckoning == 'serial':
             if self.product_qty == 1 and not self.lot_producing_ids:
                 self.lot_producing_ids = [Command.create(self._prepare_stock_lot_values())]
                 self.qty_producing = 1
@@ -1690,7 +1690,7 @@ class MrpProduction(models.Model):
         for production in self:
             production_vals = {}
             # In case of Serial number tracking, force the UoM to the UoM of product
-            if production.product_tracking == 'serial' and production.uom_id != production.product_id.uom_id:
+            if production.product_reckoning == 'serial' and production.uom_id != production.product_id.uom_id:
                 production_vals.update({
                     'product_qty': production.uom_id._compute_quantity(production.product_qty, production.product_id.uom_id),
                     'uom_id': production.product_id.uom_id
@@ -1996,7 +1996,7 @@ class MrpProduction(models.Model):
             finish_moves = order.move_finished_ids.filtered(lambda m: m.product_id == order.product_id and m.state not in ('done', 'cancel'))
             # the finish move can already be completed by the workorder.
             for move in finish_moves:
-                if move.product_id.tracking in ['lot', 'serial'] and not move.lot_ids:
+                if move.product_id.reckoning in ['lot', 'serial'] and not move.lot_ids:
                     move.lot_ids = order.lot_producing_ids.ids
                 move.quantity = order.uom_id.round(order.qty_producing - order.qty_produced, rounding_method='HALF-UP')
                 extra_vals = order._prepare_finished_extra_vals()
@@ -2280,12 +2280,12 @@ class MrpProduction(models.Model):
 
     def button_mark_done(self):
         for production in self:
-            if production.product_tracking not in ['lot', 'serial'] or production.lot_producing_ids:
+            if production.product_reckoning not in ['lot', 'serial'] or production.lot_producing_ids:
                 continue
             if not production.qty_producing:
                 production.qty_producing = production.product_qty - production.qty_produced
                 production.set_qty_producing()
-            if production.product_tracking == 'lot':
+            if production.product_reckoning == 'lot':
                 production.lot_producing_ids = [Command.create(production._prepare_stock_lot_values())]
             else:
                 production.lot_producing_ids = [Command.create(production._prepare_stock_lot_values()) for _ in range(int(production.qty_producing))]
@@ -2458,8 +2458,8 @@ class MrpProduction(models.Model):
 
     def _auto_production_checks(self):
         self.ensure_one()
-        return all(p.tracking not in ['lot', 'serial'] for p in self.move_raw_ids.product_id | self.move_finished_ids.product_id)\
-            or self.product_uom_qty == 1 or (self.product_id.tracking != 'serial' and self.reservation_state in ('assigned', 'confirmed', 'waiting'))
+        return all(p.reckoning not in ['lot', 'serial'] for p in self.move_raw_ids.product_id | self.move_finished_ids.product_id)\
+            or self.product_uom_qty == 1 or (self.product_id.reckoning != 'serial' and self.reservation_state in ('assigned', 'confirmed', 'waiting'))
 
     def _should_return_records(self):
         # Meant to be overriden for flows that don't want to be redirected to the backend e.g. barcode
@@ -2865,13 +2865,13 @@ class MrpProduction(models.Model):
     def _check_sn_uniqueness(self):
         """ Alert the user if the serial number as already been consumed/produced """
         self.ensure_one()
-        if self.product_tracking == 'serial' and self.lot_producing_ids:
+        if self.product_reckoning == 'serial' and self.lot_producing_ids:
             lots_to_check = self.lot_producing_ids.filtered(lambda l: l.id not in self.move_raw_ids.lot_ids.ids)
             if lots_to_check and self._are_finished_serials_already_produced(lots_to_check):
                 raise UserError(_('Serial number(s) for product %(product_name)s already produced', product_name=self.product_id.name))
 
         for move in self.move_finished_ids:
-            if move.has_tracking != 'serial' or move.product_id == self.product_id:
+            if move.reckoning != 'serial' or move.product_id == self.product_id:
                 continue
             for move_line in move.move_line_ids:
                 if move_line.uom_id.is_zero(move_line.quantity):
@@ -2883,7 +2883,7 @@ class MrpProduction(models.Model):
         consumed_sn_ids = []
         sn_error_msg = {}
         for move in self.move_raw_ids:
-            if move.has_tracking != 'serial' or not move.picked:
+            if move.reckoning != 'serial' or not move.picked:
                 continue
             for move_line in move.move_line_ids:
                 if not move_line.picked or move_line.uom_id.is_zero(move_line.quantity) or not move_line.lot_id:
@@ -3025,7 +3025,7 @@ class MrpProduction(models.Model):
         for move in self.move_raw_ids:
             if move.state in ('done', 'cancel') or not move.product_uom_qty:
                 continue
-            if move.picked and move.has_tracking in ('serial', 'lot') and \
+            if move.picked and move.reckoning in ('serial', 'lot') and \
                 any(not line.lot_id for line in move.move_line_ids if line.quantity and line.picked):
                 missing_lot_id_products += "\n  - %s" % move.product_id.display_name
         if missing_lot_id_products:
@@ -3159,14 +3159,14 @@ class MrpProduction(models.Model):
         self.qty_producing = 0
         self._set_qty_producing(False)
 
-    def _track_execute(self, track_init_values, trackings, track_records=None):
+    def _track_execute(self, track_init_values, reckonings, track_records=None):
         """
            Extend tracking behavior to manage the `previous_date_start` field
            based on changes to `date_start`.
         """
-        res = super()._track_execute(track_init_values, trackings, track_records=track_records)
+        res = super()._track_execute(track_init_values, reckonings, track_records=track_records)
         for mo in self:
-            changes, _tracking_values = trackings.get(mo.id, ([], None))
+            changes, _reckoning_values = reckonings.get(mo.id, ([], None))
             if 'date_start' in changes:
                 if mo.is_planned and mo.state == 'confirmed':
                     mo.previous_date_start = track_init_values.get(mo.id)['date_start']

@@ -16,7 +16,7 @@
             <field name="lst_price">100.0</field>
             <field name="standard_price">70.0</field>
             <field name="weight">1.0</field>
-            <field name="tracking">lot</field>
+            <field name="reckoning">lot</field>
             <field name="uom_id" ref="uom.product_uom_unit"/>
             <field name="image_1920" type="bytes" file="stock/static/img/cable_management.jpg"/>
         </record>

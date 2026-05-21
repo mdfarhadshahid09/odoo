@@ -29,7 +29,7 @@ class TestStockQuant(TestStockCommon):
         cls.product_lot = cls.env['product.product'].create({
             'name': 'Product Lot',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         cls.product_consu = cls.env['product.product'].create({
             'name': 'Product Consu',
@@ -38,7 +38,7 @@ class TestStockQuant(TestStockCommon):
         cls.product_serial = cls.env['product.product'].create({
             'name': 'Product Serial',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         cls.picking_type_out.reservation_method = 'at_confirm'
 
@@ -903,7 +903,7 @@ class TestStockQuant(TestStockCommon):
         product = self.env['product.product'].create({
             'name': 'Product',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         sn1 = self.env['stock.lot'].create({
             'name': 'SN1',
@@ -1093,13 +1093,13 @@ class TestStockQuant(TestStockCommon):
             'name': 'Product Test EAN13 - Tracked by SN',
             'is_storable': True,
             'barcode': '0200022202028',
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         product_lot_ean13 = self.env['product.product'].create({
             'name': 'Product Test EAN13 - Tracked by Lots',
             'is_storable': True,
             'barcode': '0300033303032',
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
 
         serial_numbers = self.env['stock.lot'].create([{
@@ -1197,13 +1197,13 @@ class TestStockQuant(TestStockCommon):
             'name': "Product Test - Tracked by SN",
             'is_storable': True,
             'barcode': 'PRODUCT-SN',
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         product_lot = self.env['product.product'].create({
             'name': "Product Test - Tracked by Lots",
             'is_storable': True,
             'barcode': 'PRODUCT-LN',
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         # Creates some lot/serial numbers.
         serial_numbers = self.env['stock.lot'].create([{
@@ -1267,7 +1267,7 @@ class TestStockQuant(TestStockCommon):
         product = self.env['product.product'].create({
             'name': 'Product',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         lot_a = self.env['stock.lot'].create({
             'name': 'A',
@@ -1364,7 +1364,7 @@ class TestStockQuant(TestStockCommon):
         product_lot_2 = self.env['product.product'].create({
             'name': 'Product',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         lot_a = self.env['stock.lot'].create({
             'name': 'A',

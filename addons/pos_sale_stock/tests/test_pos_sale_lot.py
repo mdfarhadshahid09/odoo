@@ -11,7 +11,7 @@ class TestPointOfSaleFlow(CommonPosStockTest):
         self.env.user.group_ids += self.env.ref('account.group_account_manager')
         self.stock_location = self.company_data['default_warehouse'].lot_stock_id
         self.twenty_dollars_no_tax.product_variant_id.write({
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'is_storable': True,
             'taxes_id': []
         })
@@ -78,7 +78,7 @@ class TestPointOfSaleFlow(CommonPosStockTest):
 
         product = self.env['product.product'].create({
             'name': 'Product Lot Tracked',
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'is_storable': True,
             'available_in_pos': True,
             'lst_price': 10,

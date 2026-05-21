@@ -37,7 +37,7 @@ class TestMrpByProduct(common.TransactionCase):
         cls.produced_serial = cls.env['product.product'].create({
             'name': 'Produced Serial',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         cls.sn_1 = cls.env['stock.lot'].create({
             'name': 'Serial_01',

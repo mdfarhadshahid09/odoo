@@ -15,7 +15,7 @@ patch(Orderline.prototype, {
             return values;
         }
         values.lotLines =
-            ["lot", "serial"].includes(this.line.product_id.tracking) &&
+            ["lot", "serial"].includes(this.line.product_id.reckoning) &&
             (this.line.packLotLines || []);
         return values;
     },

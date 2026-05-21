@@ -27,7 +27,7 @@ class TestStockPickingTour(HttpCase):
         product_serial = self.env['product.product'].create({
             'name': 'Product Serial',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         url = self._get_picking_url(self.receipt.id)
 
@@ -48,7 +48,7 @@ class TestStockPickingTour(HttpCase):
         product_lot_1 = self.env['product.product'].create({
             'name': 'Product Lot 1',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         url = self._get_picking_url(self.receipt.id)
         self.start_tour(url, 'test_generate_serial_2', login='admin', timeout=60)
@@ -103,7 +103,7 @@ class TestStockPickingTour(HttpCase):
         product_lot = self.env['product.product'].create({
             'name': 'Product Lot',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         lot_1, lot_2, lot_3 = self.env['stock.lot'].create([
             {'name': 'LOT001', 'product_id': product_lot.id, 'company_id': warehouse.company_id.id},

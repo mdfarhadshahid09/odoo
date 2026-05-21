@@ -57,7 +57,7 @@ class MrpUnbuild(models.Model):
     lot_id = fields.Many2one(
         'stock.lot', 'Lot/Serial Number',
         domain="[('product_id', '=', product_id),('id', 'in', lot_producing_ids)]", check_company=True)
-    has_tracking = fields.Selection(related='product_id.tracking', readonly=True)
+    reckoning = fields.Selection(related='product_id.reckoning', readonly=True)
     location_id = fields.Many2one(
         'stock.location', 'Source Location',
         domain="[('usage','=','internal')]",
@@ -123,7 +123,7 @@ class MrpUnbuild(models.Model):
     def _compute_product_qty(self):
         for order in self:
             if order.mo_id:
-                if order.has_tracking == 'serial':
+                if order.reckoning == 'serial':
                     order.product_qty = 1
                 else:
                     order.product_qty = order.mo_id.qty_produced
@@ -167,7 +167,7 @@ class MrpUnbuild(models.Model):
         self._check_company()
         # remove the default_* keys that were only needed in the unbuild wizard
         self = self.with_env(self.env(context=clean_context(self.env.context)))  # noqa: PLW0642
-        if self.product_id.tracking in ['lot', 'serial'] and not self.lot_id.id:
+        if self.product_id.reckoning in ['lot', 'serial'] and not self.lot_id.id:
             raise UserError(_('You should provide a lot number for the final product.'))
 
         if self.mo_id and self.mo_id.state != 'done':
@@ -180,7 +180,7 @@ class MrpUnbuild(models.Model):
         produce_moves.quantity = 0
 
         # Collect component lots already restored by previous unbuilds on the same MO
-        previously_unbuilt_lots = (self.mo_id.unbuild_ids - self).produce_line_ids.filtered(lambda ml: ml.product_id != self.product_id and ml.product_id.tracking == 'serial').lot_ids
+        previously_unbuilt_lots = (self.mo_id.unbuild_ids - self).produce_line_ids.filtered(lambda ml: ml.product_id != self.product_id and ml.product_id.reckoning == 'serial').lot_ids
 
         finished_moves = consume_moves.filtered(lambda m: m.product_id == self.product_id)
         consume_moves -= finished_moves
@@ -189,10 +189,10 @@ class MrpUnbuild(models.Model):
             "It will allow us to retrieve the lots/serial numbers of the correct components and/or byproducts."
         )
 
-        if any(produce_move.product_id.tracking in ['lot', 'serial'] and not self.mo_id for produce_move in produce_moves):
+        if any(produce_move.product_id.reckoning in ['lot', 'serial'] and not self.mo_id for produce_move in produce_moves):
             raise UserError(error_message)
 
-        if any(consume_move.product_id.tracking in ['lot', 'serial'] and not self.mo_id for consume_move in consume_moves):
+        if any(consume_move.product_id.reckoning in ['lot', 'serial'] and not self.mo_id for consume_move in consume_moves):
             raise UserError(error_message)
 
         for finished_move in finished_moves:

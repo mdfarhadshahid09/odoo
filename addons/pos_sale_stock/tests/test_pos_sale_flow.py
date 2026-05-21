@@ -258,7 +258,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
             'available_in_pos': True,
             'is_storable': True,
             'lst_price': 10.0,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'taxes_id': False,
         } for name in ('Groupable Product', 'Non Groupable Product')])
         non_groupable_product.uom_id = non_groupable_uom.id
@@ -513,7 +513,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
         stock_location = warehouse.lot_stock_id
         product = self.env['product.product'].create({
             'name': 'Product A',
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'is_storable': True,
             'lst_price': 10,
         })
@@ -571,7 +571,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
             'lst_price': 10.0,
             'taxes_id': False,
             'categ_id': self.product_category.id,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
 
         self.warehouse = self.env['stock.warehouse'].search([('company_id', '=', self.env.company.id)], limit=1)
@@ -662,7 +662,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
             'lst_price': 1.0,
             'taxes_id': False,
             'categ_id': self.product_category.id,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'uom_id': groupable_uom_unit.id,
         })
 
@@ -859,7 +859,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
             'available_in_pos': True,
             'lst_price': 100.0,
             'taxes_id': False,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         self.env['sale.order'].create({
             'partner_id': partner.id,

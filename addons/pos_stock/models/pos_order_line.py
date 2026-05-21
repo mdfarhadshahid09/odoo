@@ -122,7 +122,7 @@ class PosOrderLine(models.Model):
             pickings_to_confirm = order.picking_ids
             if pickings_to_confirm:
                 # Trigger the Scheduler for Pickings
-                tracked_lines = order.lines.filtered(lambda l: l.product_id.tracking in ['lot', 'serial'])
+                tracked_lines = order.lines.filtered(lambda l: l.product_id.reckoning in ['lot', 'serial'])
                 lines_by_tracked_product = tracked_lines.grouped('product_id')
                 pickings_to_confirm.action_confirm()
                 for product, lines in lines_by_tracked_product.items():

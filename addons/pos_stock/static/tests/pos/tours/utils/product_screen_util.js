@@ -29,7 +29,7 @@ export function selectNthLotNumber(number) {
         Dialog.confirm(),
     ];
 }
-export function enterLotNumber(number, tracking = "serial", click = false) {
+export function enterLotNumber(number, reckoning = "serial", click = false) {
     const steps = [];
     if (click) {
         steps.push({
@@ -55,7 +55,7 @@ export function enterLotNumber(number, tracking = "serial", click = false) {
             run: "press Enter",
         }
     );
-    if (tracking === "serial") {
+    if (reckoning === "serial") {
         steps.push(...serialCheckStep(number));
     }
     steps.push(Dialog.confirm());
@@ -74,7 +74,7 @@ export function serialCheckStep(number) {
     ];
 }
 
-export function enterExistingLotNumber(number, tracking = "serial") {
+export function enterExistingLotNumber(number, reckoning = "serial") {
     const steps = [];
     steps.push(
         {
@@ -87,7 +87,7 @@ export function enterExistingLotNumber(number, tracking = "serial") {
             run: "press Enter",
         }
     );
-    if (tracking === "serial") {
+    if (reckoning === "serial") {
         steps.push(...serialCheckStep(number));
     }
     steps.push(Dialog.confirm());

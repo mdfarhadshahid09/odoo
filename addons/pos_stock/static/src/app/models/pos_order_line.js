@@ -93,7 +93,7 @@ patch(PosOrderline.prototype, {
 
     hasValidProductLot() {
         const valid_product_lot = this.pack_lot_ids;
-        const lotsRequired = this.product_id.tracking == "serial" ? Math.abs(this.qty) : 1;
+        const lotsRequired = this.product_id.reckoning == "serial" ? Math.abs(this.qty) : 1;
         return lotsRequired === valid_product_lot.length;
     },
 
@@ -107,7 +107,7 @@ patch(PosOrderline.prototype, {
 
     isLotTracked() {
         return (
-            this.product_id.tracking === "lot" &&
+            this.product_id.reckoning === "lot" &&
             (this.pickingType.use_create_lots || this.pickingType.use_existing_lots)
         );
     },
@@ -125,7 +125,7 @@ patch(PosOrderline.prototype, {
     },
 
     get packLotLines() {
-        const trackingStr = this.product_id.tracking === "lot" ? _t("Lot") : _t("SN");
+        const trackingStr = this.product_id.reckoning === "lot" ? _t("Lot") : _t("SN");
         return this.pack_lot_ids?.map((l) => `${trackingStr} ${l.lot_name}`);
     },
 });

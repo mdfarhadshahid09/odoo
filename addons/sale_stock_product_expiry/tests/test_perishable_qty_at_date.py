@@ -12,7 +12,7 @@ class TestPerishableQtyAtDate(TestStockCommon, HttpCase):
         product_exp = self.env['product.product'].create([{
             'name': f'Perishable Product {i}',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'use_expiration_date': True,
             'expiration_time': 7,
             'removal_time': 1,

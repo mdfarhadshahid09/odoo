@@ -8,7 +8,7 @@ class ProductTemplate(models.Model):
     @api.model
     def _load_pos_data_fields(self, config_id):
         pos_data_fields = super()._load_pos_data_fields(config_id)
-        pos_data_fields.append('tracking')
+        pos_data_fields.append('reckoning')
         return pos_data_fields
 
     def get_product_info_pos(self, price, quantity, pos_config_id, product_variant_id=False):

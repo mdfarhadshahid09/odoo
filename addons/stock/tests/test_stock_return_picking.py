@@ -55,7 +55,7 @@ class TestReturnPicking(TestStockCommon):
         product_serial = self.env['product.product'].create({
             'name': 'Tracked by SN',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         serial1 = self.env['stock.lot'].create({
             'name': 'serial1',
@@ -157,7 +157,7 @@ class TestReturnPicking(TestStockCommon):
         product_serial = self.env['product.product'].create({
             'name': 'Tracked by SN',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         # Create a stock picking with moves
         original_picking = self.PickingObj.create({

@@ -1491,7 +1491,7 @@ class TestAngloSaxonValuation(TestStockValuationCommon, TestSaleStockCommon):
         self.product_avco_auto.product_tmpl_id.categ_id.property_cost_method = 'average'
         self.product_avco_auto.write({
             'lot_valuated': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         self.lot1, self.lot2 = self.env['stock.lot'].create([
             {'name': 'lot1', 'product_id': self.product_avco_auto.id},

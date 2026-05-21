@@ -36,7 +36,7 @@ patch(PosStore.prototype, {
 
     processOrderlineConfiguration(order, values, extraConfig) {
         const selectedOrderline = order.getSelectedOrderline();
-        if (values.product_id.tracking === "lot") {
+        if (values.product_id.reckoning === "lot") {
             const productTemplate = values.product_id.product_tmpl_id;
             const related_lines = [];
             const price = productTemplate.getPrice(
@@ -51,7 +51,7 @@ patch(PosStore.prototype, {
             related_lines
                 .filter((line) => line.price_type !== "manual")
                 .forEach((line) => line.setUnitPrice(price));
-        } else if (values.product_id.tracking === "serial") {
+        } else if (values.product_id.reckoning === "serial") {
             selectedOrderline.setPackLotLines({
                 modifiedPackLotLines: extraConfig.modifiedPackLotLines ?? [],
                 newPackLotLines: extraConfig.newPackLotLines ?? [],
@@ -114,7 +114,7 @@ patch(PosStore.prototype, {
         if (
             currentOrder.lines.some(
                 (line) =>
-                    ["lot", "serial"].includes(line.getProduct().tracking) &&
+                    ["lot", "serial"].includes(line.getProduct().reckoning) &&
                     !line.hasValidProductLot()
             ) &&
             (this.pickingType.use_create_lots || this.pickingType.use_existing_lots)
@@ -156,7 +156,7 @@ patch(PosStore.prototype, {
             array: packLotLinesToEdit,
             options: options,
             customInput: false,
-            uniqueValues: product.tracking === "serial",
+            uniqueValues: product.reckoning === "serial",
             isLotNameUsed: () => false,
         });
         if (payload) {
@@ -270,7 +270,7 @@ patch(PosStore.prototype, {
             array: packLotLinesToEdit,
             options: existingLots,
             customInput: canCreateLots,
-            uniqueValues: product.tracking === "serial",
+            uniqueValues: product.reckoning === "serial",
             isLotNameUsed: isLotNameUsed,
         });
         if (payload) {

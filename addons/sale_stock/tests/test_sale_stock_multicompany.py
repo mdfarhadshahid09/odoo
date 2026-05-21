@@ -153,10 +153,10 @@ class TestSaleStockMultiCompany(TestSaleCommon, ValuationReconciliationTestCommo
         company2 = self.company_data_2['company']
         self.product_a.write({
             'is_storable': 'True',
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'invoice_policy': 'delivery',
         })
-        self.product_a.tracking = 'serial'
+        self.product_a.reckoning = 'serial'
         sn = self.env['stock.lot'].create({'name': 'SN0012', 'product_id': self.product_a.id})
         self.env['stock.quant']._update_available_quantity(self.product_a, self.warehouse_A.lot_stock_id, 1.0, lot_id=sn)
         so = self.env['sale.order'].create({

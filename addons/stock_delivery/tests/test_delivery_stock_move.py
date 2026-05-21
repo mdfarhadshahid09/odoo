@@ -102,7 +102,7 @@ class TestStockMoveInvoice(TestSaleCommon):
     def test_02_delivery_stock_move(self):
         # Test if SN product shipment line has the correct amount
         self.product_cable_management_box.write({
-            'tracking': 'serial'
+            'reckoning': 'serial'
         })
 
         serial_numbers = self.env['stock.lot'].create([{

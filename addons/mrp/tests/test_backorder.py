@@ -178,7 +178,7 @@ class TestMrpProductionBackorder(TestMrpCommon):
         Produce one by one with one bakorder for each until end.
         """
         nb_product_todo = 4
-        production, _, p_final, p1, p2 = self.generate_mo(qty_final=nb_product_todo, tracking_final='lot', tracking_base_1='lot', tracking_base_2='lot')
+        production, _, p_final, p1, p2 = self.generate_mo(qty_final=nb_product_todo, reckoning_final='lot', reckoning_base_1='lot', reckoning_base_2='lot')
         lot_final = self.env['stock.lot'].create({
             'name': 'lot_final',
             'product_id': p_final.id,
@@ -233,7 +233,7 @@ class TestMrpProductionBackorder(TestMrpCommon):
         The components' reservation of the backorder should consider which lots
         have been consumed in the initial MO
         """
-        production, _, _, p1, p2 = self.generate_mo(tracking_base_2='lot')
+        production, _, _, p1, p2 = self.generate_mo(reckoning_base_2='lot')
         lot1, lot2 = self.env['stock.lot'].create([{
             'name': f'lot_consumed_{i}',
             'product_id': p2.id,
@@ -359,7 +359,7 @@ class TestMrpProductionBackorder(TestMrpCommon):
         Produce one by one with one bakorder for each until end.
         """
         nb_product_todo = 4
-        production, _, p_final, p1, p2 = self.generate_mo(qty_final=nb_product_todo, tracking_final='serial', tracking_base_1='serial', tracking_base_2='serial', qty_base_1=1)
+        production, _, p_final, p1, p2 = self.generate_mo(qty_final=nb_product_todo, reckoning_final='serial', reckoning_base_1='serial', reckoning_base_2='serial', qty_base_1=1)
         serials_final, serials_p1, serials_p2 = [], [], []
         for i in range(nb_product_todo):
             serials_final.append(self.env['stock.lot'].create({
@@ -411,7 +411,7 @@ class TestMrpProductionBackorder(TestMrpCommon):
         Build both the starting MO and its backorder as immediate productions
         (i.e. Mark As Done without setting SN/filling any quantities)
         """
-        mo, _, p_final, p1, p2 = self.generate_mo(qty_final=2, tracking_final='serial', qty_base_1=2, qty_base_2=2)
+        mo, _, p_final, p1, p2 = self.generate_mo(qty_final=2, reckoning_final='serial', qty_base_1=2, qty_base_2=2)
         self.env['stock.quant']._update_available_quantity(p1, self.stock_location_components, 2.0)
         self.env['stock.quant']._update_available_quantity(p2, self.stock_location_components, 2.0)
         mo.action_assign()
