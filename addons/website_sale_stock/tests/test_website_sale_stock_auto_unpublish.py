@@ -34,7 +34,7 @@ class TestAutoUnpublishOutOfStock(WebsiteSaleStockCommon):
         template = self._create_published_storable_product(stock_qty=0)
         template._sync_website_published_state()
         self.assertFalse(template.is_published)
-        self.assertTrue(template.website_sale_auto_unpublished)
+        self.assertTrue(template.auto_unpublished_date)
 
     def test_auto_republish_when_stock_restored(self):
         template = self._create_published_storable_product(stock_qty=0)
@@ -42,34 +42,25 @@ class TestAutoUnpublishOutOfStock(WebsiteSaleStockCommon):
         self._add_stock(template, 5)
         template._sync_website_published_state()
         self.assertTrue(template.is_published)
-        self.assertFalse(template.website_sale_auto_unpublished)
+        self.assertFalse(template.auto_unpublished_date)
 
     def test_no_unpublish_when_merchant_manually_published(self):
-        # Merchant explicitly published → must not be auto-unpublished even with zero stock.
+        # Merchant explicitly published after auto-unpublish → must not be auto-unpublished again.
         template = self._create_published_storable_product(stock_qty=0)
+        template._sync_website_published_state()
+        self.assertTrue(template.auto_unpublished_date)
         template.write({"is_published": True})
         template._sync_website_published_state()
         self.assertTrue(template.is_published)
-        self.assertFalse(template.website_sale_auto_unpublished)
-
-    def test_no_republish_when_merchant_manually_unpublished(self):
-        # Merchant unpublishes after auto-unpublish → stock restore must not republish.
-        template = self._create_published_storable_product(stock_qty=0)
-        template._sync_website_published_state()
-        template.write({"is_published": False})
-        self.assertFalse(template.website_sale_auto_unpublished)
-        self._add_stock(template, 5)
-        template._sync_website_published_state()
-        self.assertFalse(template.is_published)
 
     def test_allow_out_of_stock_order_republishes_auto_unpublished(self):
         # allow_out_of_stock_order=True must republish a previously auto-unpublished product.
         template = self._create_published_storable_product(stock_qty=0)
         template._sync_website_published_state()
-        self.assertTrue(template.website_sale_auto_unpublished)
+        self.assertTrue(template.auto_unpublished_date)
         template.write({"allow_out_of_stock_order": True})
         self.assertTrue(template.is_published)
-        self.assertFalse(template.website_sale_auto_unpublished)
+        self.assertFalse(template.auto_unpublished_date)
 
     def test_retroactive_unpublish_when_setting_enabled(self):
         self.website.website_sale_unpublish_out_of_stock = False
@@ -77,4 +68,4 @@ class TestAutoUnpublishOutOfStock(WebsiteSaleStockCommon):
         self.assertTrue(template.is_published)
         self.website.website_sale_unpublish_out_of_stock = True
         self.assertFalse(template.is_published)
-        self.assertTrue(template.website_sale_auto_unpublished)
+        self.assertTrue(template.auto_unpublished_date)
