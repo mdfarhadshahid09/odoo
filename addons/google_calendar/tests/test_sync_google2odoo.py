@@ -120,11 +120,12 @@ class TestSyncGoogle2Odoo(TestSyncGoogle):
     def now(self):
         return datetime.now().replace(tzinfo=UTC).isoformat()
 
-    def sync(self, events):
+    def sync(self, events, user=None):
+        calendar = user.get_primary_calendar() if user else self.organizer_user.get_primary_calendar()
         events.clear_type_ambiguity(self.env)
         google_recurrence = events.filter(GoogleEvent.is_recurrence)
-        self.env['calendar.recurrence']._sync_google2odoo(google_recurrence, self.organizer_user.get_primary_calendar())
-        self.env['calendar.event']._sync_google2odoo(events - google_recurrence, self.organizer_user.get_primary_calendar())
+        self.env['calendar.recurrence']._sync_google2odoo(google_recurrence, calendar)
+        self.env['calendar.event']._sync_google2odoo(events - google_recurrence, calendar)
 
     @patch_api
     def test_new_google_event(self):
@@ -611,7 +612,7 @@ class TestSyncGoogle2Odoo(TestSyncGoogle):
             'updated': self.now,
             'guestsCanModify': True,
         }])
-        self.sync(events)
+        self.sync(events, self.env.user)
         recurrence = self.env['calendar.recurrence'].search([('google_id', '=', recurrence_id)])
         events = recurrence.calendar_event_ids.sorted('start')
         self.assertEqual(len(events), 3, "it should have created a recurrence with 3 events")
@@ -679,7 +680,7 @@ class TestSyncGoogle2Odoo(TestSyncGoogle):
             'updated': self.now,
             'guestsCanModify': True,
         }])
-        self.sync(events)
+        self.sync(events, self.env.user)
         recurrence = self.env['calendar.recurrence'].search([('google_id', '=', recurrence_id)])
         self.assertTrue(recurrence, "it should have created a recurrence")
         events = recurrence.calendar_event_ids.sorted('start')
@@ -1069,7 +1070,7 @@ class TestSyncGoogle2Odoo(TestSyncGoogle):
                 'date': None,
             },
         }
-        self.env['calendar.event']._sync_google2odoo(GoogleEvent([values]), self.organizer_user.get_primary_calendar())
+        self.env['calendar.event'].with_user(self.organizer_user)._sync_google2odoo(GoogleEvent([values]), self.organizer_user.get_primary_calendar())
         # The event is transformed into a recurrency on google
         values = {
             'id': google_id,
@@ -1082,7 +1083,7 @@ class TestSyncGoogle2Odoo(TestSyncGoogle):
             'start': {'dateTime': '2020-01-06T18:00:00+01:00', 'timeZone': 'Europe/Brussels', 'date': None},
             'end': {'dateTime': '2020-01-06T19:00:00+01:00', 'timeZone': 'Europe/Brussels', 'date': None},
         }
-        recurrence = self.env['calendar.recurrence']._sync_google2odoo(GoogleEvent([values]), self.organizer_user.get_primary_calendar())
+        recurrence = self.env['calendar.recurrence'].with_user(self.organizer_user)._sync_google2odoo(GoogleEvent([values]), self.organizer_user.get_primary_calendar())
         events = recurrence.calendar_event_ids.sorted('start')
         self.assertEqual(len(events), 3, "it should have created a recurrence with 3 events")
         event = self.env['calendar.event'].search([('google_id', '=', values.get('id'))])
@@ -1373,7 +1374,7 @@ class TestSyncGoogle2Odoo(TestSyncGoogle):
                 'date': None,
             },
         }
-        self.env['calendar.event']._sync_google2odoo(GoogleEvent([values]), self.organizer_user.get_primary_calendar())
+        self.env['calendar.event']._sync_google2odoo(GoogleEvent([values]), self.env.user.get_primary_calendar())
         triggers_after = self.env['ir.cron.trigger'].search([('cron_id', '=', cron_id)])
         new_triggers = triggers_after - triggers_before
         self.assertFalse(new_triggers, "The event should not be created with triggers.")
@@ -1755,13 +1756,13 @@ class TestSyncGoogle2Odoo(TestSyncGoogle):
         }
         # make sure local video call is not discarded
         gevent = GoogleEvent([values])
-        self.env['calendar.event']._sync_google2odoo(gevent, self.organizer_user.get_primary_calendar())
+        self.env['calendar.event']._sync_google2odoo(gevent, self.env.user.get_primary_calendar())
         self.assertEqual(event.videocall_location, 'https://meet.google.com/odoo_local_videocall')
 
         # now google has meet URL and make sure local video call is updated accordingly
         values['conferenceData']['entryPoints'][0]['uri'] = 'https://meet.google.com/odoo-random-test'
         gevent = GoogleEvent([values])
-        self.env['calendar.event']._sync_google2odoo(gevent, self.organizer_user.get_primary_calendar())
+        self.env['calendar.event']._sync_google2odoo(gevent, self.env.user.get_primary_calendar())
         self.assertEqual(event.videocall_location, 'https://meet.google.com/odoo-random-test')
         self.assertGoogleAPINotCalled()
 

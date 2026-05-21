@@ -24,6 +24,12 @@ class CalendarEvent(models.Model):
         'Guests Event Modification Permission', default=False)
     videocall_source = fields.Selection(selection_add=[('google_meet', 'Google Meet')], ondelete={'google_meet': 'set discuss'})
 
+    def _compute_calendar_id(self):
+        google_service = GoogleCalendarService(self.env['google.service'])
+        for record in self:
+            record._handle_calendar_move(google_service, record.calendar_id.id)
+        super()._compute_calendar_id()
+
     @api.depends('recurrence_id.google_id')
     def _compute_google_id(self):
         # google ids of recurring events are built from the recurrence id and the
@@ -397,7 +403,6 @@ class CalendarEvent(models.Model):
             return self.user_id
         return self.env.user
 
-    def _is_google_insertion_blocked(self, sender_user):
+    def _get_event_owner(self):
         self.ensure_one()
-        has_different_owner = self.user_id and self.user_id != sender_user
-        return has_different_owner
+        return self.user_id
