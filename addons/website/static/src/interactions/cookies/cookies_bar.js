@@ -22,6 +22,7 @@ export class CookiesBar extends Popup {
             "t-on-cookiesBar.toggle": this.onToggleCookiesBar,
         },
         "#cookies-consent-essential, #cookies-consent-all": { "t-on-click": this.onAcceptClick },
+        ".o_cookies_bar_close": { "t-on-click": this.onCloseClick },
         // Override to avoid side effects on hide.
         ".js_close_popup": { "t-on-click": () => {} },
         ".btn-primary": { "t-on-click": () => {} },
@@ -70,6 +71,11 @@ export class CookiesBar extends Popup {
         } else {
             document.dispatchEvent(new Event("optionalCookiesDenied"));
         }
+        this.bsModal.hide();
+    }
+
+    onCloseClick() {
+        document.dispatchEvent(new Event("optionalCookiesDenied"));
         this.bsModal.hide();
     }
 

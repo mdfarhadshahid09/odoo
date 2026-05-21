@@ -2514,6 +2514,10 @@ $ribbon-padding: 100px;
 #website_cookies_bar {
     min-height: 0px;
     height: 0px;
+
+    .o_cookies_bar_discrete_layout {
+        padding-inline-end: calc(#{$btn-close-width} + #{map-get($spacers, 4)});
+    }
 }
 
 .modal[id^='o_search_modal'] {

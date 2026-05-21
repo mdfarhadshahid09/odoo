@@ -17,6 +17,7 @@ export class CookiesBarOptionPlugin extends Plugin {
             SelectLayoutAction,
         },
         immutable_link_selectors: [".o_cookies_bar_text_policy", ".o_cookies_bar_toggle"],
+        is_unremovable_selectors: ["#cookies-consent-essential", "#cookies-consent-all"],
     };
 
     setup() {
