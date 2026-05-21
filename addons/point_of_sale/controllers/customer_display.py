@@ -20,5 +20,7 @@ class PosCustomerDisplay(http.Controller):
                     **pos_config_sudo._get_customer_display_data(),
                     'device_uuid': device_uuid,
                 },
+                "pos_config_id": pos_config_sudo.id,
+                "pos_session_id": pos_config_sudo.current_session_id.id if pos_config_sudo.has_active_session else False,
             },
         )
