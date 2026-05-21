@@ -68,6 +68,8 @@ access_product_base_unit_sale_manager,product.base.unit sale manager,product.mod
 access_product_feed_base_group_system,access_product_feed base_group_system,model_product_feed,base.group_system,1,1,1,1
 access_product_feed_website_group_website_designer,access_product_feed website_group_website_designer,model_product_feed,website.group_website_designer,1,1,1,1
 
+access_product_stock_notification_user,product.stock.notification,model_product_stock_notification,base.group_user,1,1,1,1
+
 access_product_wishlist_default,access_product_wishlist_default,model_product_wishlist,,0,0,0,0
 access_product_wishlist_public,access_product_wishlist_public,model_product_wishlist,base.group_public,0,0,0,0
 access_product_wishlist_portal,access_product_wishlist_portal,model_product_wishlist,base.group_portal,1,1,1,1
