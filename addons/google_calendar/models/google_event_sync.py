@@ -31,13 +31,10 @@ class GoogleEventSync(models.AbstractModel):
         if 'need_sync' not in vals and vals.keys() & synced_fields and not self.env.user.google_synchronization_stopped:
             vals['need_sync'] = True
 
-        if 'calendar_id' in vals:
+        calendar_id = vals.get('calendar_id', False)
+        if calendar_id:
             for record in self:
-                # Do not update the last synced calendar if already set - It should only be cleared once we move it in google
-                if not record.last_google_calendar_sync_id:
-                    if record.calendar_id.is_primary:
-                        record.last_google_calendar_sync_id = 'primary'
-                    record.last_google_calendar_sync_id = record.calendar_id.google_id
+                record._handle_calendar_move(google_service, calendar_id)
 
         result = super().write(vals)
         if self.env.user._get_google_sync_status() != "sync_paused":
@@ -48,6 +45,26 @@ class GoogleEventSync(models.AbstractModel):
                         record.with_user(record._get_event_user())._google_move(google_service, record, record.last_google_calendar_sync_id, record.calendar_id)
 
         return result
+
+    def _handle_calendar_move(self, google_service, new_calendar_id):
+        self.ensure_one()
+        if not self.calendar_id or not self.google_id:
+            return
+        if new_calendar_id in self._get_event_owner().calendar_ids.ids:
+            # Event was moved to another calendar of the same user - we need to keep a record of the previous
+            # calendar id to be able to move it in Google later.
+            # Do not update the last synced calendar if already set - It should only be cleared once we move it in Google
+            if not self.last_google_calendar_sync_id:
+                if self.calendar_id.is_primary:
+                    self.last_google_calendar_sync_id = 'primary'
+                else:
+                    self.last_google_calendar_sync_id = self.calendar_id.google_id
+        else:
+            # If the event is moved to another user's calendar, we should delete the event from the original owner's Google
+            # calendar and let the new owner synchronize it to ensure the owner is correct on Google. This also prevents
+            # potential access right issues if we tried to simply move the event to someone else's calendar.
+            self.with_user(self._get_event_user())._google_delete(google_service, self.calendar_id, self.google_id)
+            self.write({'google_id': False, 'last_google_calendar_sync_id': False, 'need_sync': True})
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -89,7 +106,7 @@ class GoogleEventSync(models.AbstractModel):
         return writeable_values
 
     def _sync_odoo2google(self, google_service: GoogleCalendarService):
-        if not self or self.env.user._get_google_sync_status() != "sync_active":
+        if not self:
             return
         if self._active_name:
             records_to_sync = self.filtered(self._active_name)
@@ -103,9 +120,7 @@ class GoogleEventSync(models.AbstractModel):
             if record.google_id and record.need_sync:
                 record.with_user(record._get_event_user())._google_delete(google_service, record.calendar_id, record.google_id)
         for record in new_records:
-            if record._is_google_insertion_blocked(sender_user=self.env.user):
-                continue
-            record.with_user(record._get_event_user())._google_insert(google_service, record.calendar_id, record._google_values())
+            record.with_user(record._get_event_owner())._google_insert(google_service, record.calendar_id, record._google_values())
         for record in updated_records:
             # If we moved the event to a different calendar since the last sync, move it in Google
             if (record._get_event_owner() == self.env.user and record.last_google_calendar_sync_id
@@ -234,6 +249,8 @@ class GoogleEventSync(models.AbstractModel):
 
     @after_commit
     def _google_delete(self, google_service: GoogleCalendarService, calendar, google_id, timeout=TIMEOUT):
+        if self.env.user._get_google_sync_status() != "sync_active":
+            return
         with google_calendar_token(self.env.user.sudo()) as token:
             if token:
                 is_recurrence = self.env.context.get('is_recurrence', False)
@@ -245,6 +262,8 @@ class GoogleEventSync(models.AbstractModel):
 
     @after_commit
     def _google_patch(self, google_service: GoogleCalendarService, calendar, google_id, values, timeout=TIMEOUT):
+        if self.env.user._get_google_sync_status() != "sync_active":
+            return
         with google_calendar_token(self.env.user.sudo()) as token:
             if token:
                 try:
@@ -259,6 +278,8 @@ class GoogleEventSync(models.AbstractModel):
 
     @after_commit
     def _google_move(self, google_service: GoogleCalendarService, event, source_calendar_id, destination_calendar, timeout=TIMEOUT):
+        if self.env.user._get_google_sync_status() != "sync_active":
+            return
         with google_calendar_token(self.env.user.sudo()) as token:
             if not token:
                 return
@@ -285,7 +306,7 @@ class GoogleEventSync(models.AbstractModel):
 
     @after_commit
     def _google_insert(self, google_service: GoogleCalendarService, calendar, values, timeout=TIMEOUT):
-        if not values:
+        if not values or self.env.user._get_google_sync_status() != "sync_active":
             return
         with google_calendar_token(self.env.user.sudo()) as token:
             if token:
@@ -361,11 +382,7 @@ class GoogleEventSync(models.AbstractModel):
         """
         raise NotImplementedError()
 
-    def _is_google_insertion_blocked(self, sender_user):
-        """
-        Returns True if the record insertion to Google should be blocked.
-        This is a necessary step for ensuring data match between Odoo and Google,
-        as it avoids that events have permanently the wrong organizer in Google
-        by not synchronizing records through owner and not through the attendees.
-        """
+    def _get_event_owner(self):
+        """ _get_event_user fallbacks to env.user if the event owner's sync is not active,
+        this method returns the owner regardless of the sync status."""
         raise NotImplementedError()
