@@ -18,8 +18,8 @@ class TestMrpSerialMassProducePerformance(common.TransactionCase):
         quantity = 1
 
         raw_materials_count = 10
-        trackings = [
-            'none',
+        reckonings = [
+            False,
             # 'lot',
             # 'serial'
         ]
@@ -31,12 +31,12 @@ class TestMrpSerialMassProducePerformance(common.TransactionCase):
             raw_materials.append(self.env['product.product'].create({
                 'name': '@raw_material#' + str(i + 1),
                 'is_storable': True,
-                'tracking': trackings[i % len(trackings)]
+                'reckoning': reckonings[i % len(reckonings)]
             }))
         finished = self.env['product.product'].create({
             'name': '@finished',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         bom = self.env['mrp.bom'].create({
             'product_id': finished.id,
@@ -57,13 +57,13 @@ class TestMrpSerialMassProducePerformance(common.TransactionCase):
         mo.action_confirm()
 
         for i in range(raw_materials_count):
-            if raw_materials[i].tracking == 'none':
+            if not raw_materials[i].reckoning:
                 self.env['stock.quant'].with_context(inventory_mode=True).create({
                     'product_id': raw_materials[i].id,
                     'inventory_quantity': total_quantity,
                     'location_id': mo.location_src_id.id,
                 })._apply_inventory()
-            elif raw_materials[i].tracking == 'lot':
+            elif raw_materials[i].reckoning == 'lot':
                 qty = total_quantity
                 while qty > 0:
                     lot = self.env['stock.lot'].create({
@@ -76,7 +76,7 @@ class TestMrpSerialMassProducePerformance(common.TransactionCase):
                         'lot_id': lot.id,
                     })._apply_inventory()
                     qty -= 10
-            elif raw_materials[i].tracking == 'serial':
+            elif raw_materials[i].reckoning == 'serial':
                 for _ in range(total_quantity):
                     lot = self.env['stock.lot'].create({
                         'product_id': raw_materials[i].id,

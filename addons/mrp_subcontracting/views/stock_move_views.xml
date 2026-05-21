@@ -9,7 +9,7 @@
             <list editable="bottom">
                 <field name="company_id" column_invisible="True"/>
                 <field name="owner_id" column_invisible="True"/>
-                <field name="tracking" column_invisible="True"/>
+                <field name="reckoning" column_invisible="True"/>
                 <field name="package_id" column_invisible="True"/>
                 <field name="result_package_id" column_invisible="True"/>
                 <field name="location_id" column_invisible="True"/>
@@ -19,8 +19,8 @@
                 <field name="id" column_invisible="True"/>
                 <field name="product_id" required="1" domain="[('id', 'in', context.get('bom_product_ids'))] if context.get('is_subcontracting_portal') else []"/>
                 <field name="lot_id" groups="stock.group_production_lot"
-                    invisible="tracking not in ('serial', 'lot')"
-                    required="tracking in ('serial', 'lot')"
+                    invisible="reckoning not in ('serial', 'lot')"
+                    required="reckoning in ('serial', 'lot')"
                     context="{'default_product_id': product_id}"/>
                 <field name="quantity"/>
                 <field name="uom_id" groups="uom.group_uom" widget="many2one_uom"/>
@@ -83,7 +83,7 @@
                     <field name="location_id" invisible="1"/>
                     <field name="picking_id" invisible="1" readonly="state == 'done'"/>
                     <field name="location_dest_id" invisible="1"/>
-                    <field name="has_tracking" invisible="1"/>
+                    <field name="reckoning" invisible="1"/>
                     <field name="uom_id" invisible="1"/>
                     <field name="product_uom_qty" invisible="1" readonly="state == 'done'"/>
                     <group>
@@ -96,7 +96,7 @@
                         <list editable="bottom" decoration-muted="state in ('done', 'cancel')">
                             <field name="company_id" column_invisible="True"/>
                             <field name="state" column_invisible="True"/>
-                            <field name="tracking" column_invisible="True"/>
+                            <field name="reckoning" column_invisible="True"/>
                             <field name="uom_id" column_invisible="True"/>
                             <field name="picking_id" column_invisible="True"/>
                             <field name="move_id" column_invisible="True"/>
@@ -104,7 +104,7 @@
                             <field name="location_dest_id" column_invisible="True"/>
                             <field name="product_id" readonly="1" force_save="1"/>
                             <field name="quantity"/>
-                            <field name="lot_id" column_invisible="parent.has_tracking not in ('serial', 'lot')" required="tracking in ('serial', 'lot')" context="{'default_product_id': product_id}" groups="stock.group_production_lot"/>
+                            <field name="lot_id" column_invisible="parent.reckoning not in ('serial', 'lot')" required="reckoning in ('serial', 'lot')" context="{'default_product_id': product_id}" groups="stock.group_production_lot"/>
                         </list>
                     </field>
                 </sheet>
@@ -137,7 +137,7 @@
                 <field name="unit_factor" column_invisible="True"/>
                 <field name="date" column_invisible="True"/>
                 <field name="picking_type_id" column_invisible="True"/>
-                <field name="has_tracking" column_invisible="True"/>
+                <field name="reckoning" column_invisible="True"/>
                 <field name="operation_id" column_invisible="True"/>
                 <field name="bom_line_id" column_invisible="True"/>
                 <field name="location_id" column_invisible="True"/>

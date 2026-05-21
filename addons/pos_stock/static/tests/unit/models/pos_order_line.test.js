@@ -10,7 +10,7 @@ test("[canBeMergedWith]: Base test", async () => {
     const lotOrder = await getFilledOrder(store);
     const [lotLine1, lotLine2] = lotOrder.lines;
     lotLine2.product_id = lotLine1.product_id; // same product
-    lotLine2.product_id.tracking = "lot";
+    lotLine2.product_id.reckoning = "lot";
     lotLine2.setFullProductName("TEST"); // same name
     const lot1 = store.models["pos.pack.operation.lot"].create({
         lot_name: "LOT001",
@@ -36,7 +36,7 @@ test("Test serial number requirements", async () => {
     const store = await setupPosEnv();
     const order = await getFilledOrder(store);
     const serial_line = order.lines[0];
-    serial_line.product_id.tracking = "serial";
+    serial_line.product_id.reckoning = "serial";
     expect(serial_line.hasValidProductLot()).toBe(false); // No SN set
     serial_line.setPackLotLines({
         modifiedPackLotLines: {},
@@ -60,7 +60,7 @@ test("Test serial number requirements", async () => {
     expect(serial_line.hasValidProductLot()).toBe(true);
 
     const lot_line = order.lines[1];
-    lot_line.product_id.tracking = "lot";
+    lot_line.product_id.reckoning = "lot";
     expect(lot_line.hasValidProductLot()).toBe(false);
     lot_line.setPackLotLines({
         modifiedPackLotLines: {},

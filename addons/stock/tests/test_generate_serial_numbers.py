@@ -16,7 +16,7 @@ class StockGenerateCommon(TransactionCase):
         cls.product_serial = Product.create({
             'name': 'Tracked by SN',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         cls.uom_unit = cls.env.ref('uom.product_uom_unit')
 
@@ -314,7 +314,7 @@ class StockGenerateCommon(TransactionCase):
         product_lot = self.env['product.product'].create({
             'name': 'Tracked by Lots',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         abc_lot_id = self.env['stock.lot'].create({
             'product_id': product_lot.id,
@@ -342,7 +342,7 @@ class StockGenerateCommon(TransactionCase):
             'default_location_id': receipt_picking.location_id.id,
             'default_location_dest_id': receipt_picking.location_dest_id.id,
             'default_product_id': product_lot.id,
-            'default_tracking': 'lot',
+            'default_reckoning': 'lot',
         }
         move_line_vals = self.env['stock.move'].action_generate_lot_line_vals(
             action_context, 'import', None, 0, 'abc;4\ndef'
@@ -362,7 +362,7 @@ class StockGenerateCommon(TransactionCase):
         product_lot = self.env['product.product'].create({
             'name': 'Tracked by Lots',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         sn_t1_01 = self.env['stock.lot'].create({'product_id': product_lot.id, 'name': 'sn-t1-01'})
         sn_t1_02 = self.env['stock.lot'].create({'product_id': product_lot.id, 'name': 'sn-t1-02'})
@@ -391,7 +391,7 @@ class StockGenerateCommon(TransactionCase):
             'default_location_id': receipt_picking.location_id.id,
             'default_location_dest_id': receipt_picking.location_dest_id.id,
             'default_product_id': product_lot.id,
-            'default_tracking': 'serial',
+            'default_reckoning': 'serial',
         }
         move_line_vals = self.env['stock.move'].action_generate_lot_line_vals(
             action_context, 'generate', 'sn-t1-01', 5, False
@@ -440,7 +440,7 @@ class StockGenerateCommon(TransactionCase):
             'default_location_id': receipt_picking.location_id.id,
             'default_location_dest_id': receipt_picking.location_dest_id.id,
             'default_product_id': self.product_serial.id,
-            'default_tracking': 'serial',
+            'default_reckoning': 'serial',
         }
 
         inventory_user = new_test_user(
@@ -483,9 +483,9 @@ class StockGenerateCommon(TransactionCase):
             lot01, lot02, lot03, lot04, using `generate_lot_names()`.
         """
         product = self.product_serial
-        product.write({'tracking': 'lot', 'lot_sequence_id': False})
+        product.write({'reckoning': 'lot', 'lot_sequence_id': False})
         move_line_vals = self.env['stock.move'].action_generate_lot_line_vals({
-                'default_tracking': 'lot',
+                'default_reckoning': 'lot',
                 'default_product_id': product.id,
                 'default_location_dest_id': self.location_dest.id,
                 'default_quantity': 4,
@@ -499,9 +499,9 @@ class StockGenerateCommon(TransactionCase):
 
     def test_lots_generation_on_product_with_zero_quantity_received(self):
         product = self.product_serial
-        product.tracking = 'lot'
+        product.reckoning = 'lot'
         move_line_vals = self.env['stock.move'].action_generate_lot_line_vals({
-                'default_tracking': 'lot',
+                'default_reckoning': 'lot',
                 'default_product_id': product.id,
                 'default_location_dest_id': self.location_dest.id,
                 'default_quantity': 0,
@@ -555,7 +555,7 @@ class StockGenerateCommon(TransactionCase):
             {
                 'default_company_id': self.env.company.id,
                 'default_date': '2020-11-12 12:00:00',
-                'default_tracking': 'serial',
+                'default_reckoning': 'serial',
                 'default_product_id': product.id,
                 'default_picking_id': receipt.id,
                 'default_picking_type_id': warehouse.in_type_id.id,
@@ -573,7 +573,7 @@ class StockGenerateCommon(TransactionCase):
             {
                 'default_company_id': self.env.company.id,
                 'default_date': '2020-11-12 12:00:00',
-                'default_tracking': 'serial',
+                'default_reckoning': 'serial',
                 'default_product_id': product.id,
                 'default_picking_id': receipt.id,
                 'default_picking_type_id': warehouse.in_type_id.id,
@@ -590,7 +590,7 @@ class StockGenerateCommon(TransactionCase):
             {
                 'default_company_id': self.env.company.id,
                 'default_date': '2020-11-12 12:00:00',
-                'default_tracking': 'serial',
+                'default_reckoning': 'serial',
                 'default_product_id': product.id,
                 'default_picking_id': receipt.id,
                 'default_picking_type_id': warehouse.in_type_id.id,

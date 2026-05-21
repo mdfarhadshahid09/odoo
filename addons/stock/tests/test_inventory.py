@@ -23,7 +23,7 @@ class TestInventory(TransactionCase):
         cls.product2 = cls.env['product.product'].create({
             'name': 'Product A',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
 
     def test_inventory_1(self):

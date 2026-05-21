@@ -13,8 +13,8 @@ class TestConsumeComponentCommon(common.TransactionCase):
         They're also used as a verification in the executeConsumptionTriggers() to see if enough MO were passed to it
         in order to test all the triggers.
 
-        SERIAL : MO's product_tracking is 'serial'
-        DEFAULT : MO's product_tracking is 'none' or 'lot'
+        SERIAL : MO's product_reckoning is 'serial'
+        DEFAULT : MO's product_reckoning is False or 'lot'
         AVAILABLE : MO'S raw components are fully available
         """
         super().setUpClass()
@@ -34,36 +34,36 @@ class TestConsumeComponentCommon(common.TransactionCase):
         cls.produced_lot = cls.env['product.product'].create({
             'name': 'Produced Lot',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'route_ids': [(4, cls.manufacture_route.id, 0)],
         })
         cls.produced_serial = cls.env['product.product'].create({
             'name': 'Produced Serial',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'route_ids': [(4, cls.manufacture_route.id, 0)],
         })
         cls.produced_none = cls.env['product.product'].create({
             'name': 'Produced None',
             'is_storable': True,
-            'tracking': 'none',
+            'reckoning': False,
             'route_ids': [(4, cls.manufacture_route.id, 0)],
         })
 
         cls.raw_lot = cls.env['product.product'].create({
             'name': 'Raw Lot',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         cls.raw_serial = cls.env['product.product'].create({
             'name': 'Raw Serial',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         cls.raw_none = cls.env['product.product'].create({
             'name': 'Raw None',
             'is_storable': True,
-            'tracking': 'none',
+            'reckoning': False,
         })
 
         cls.raws = [cls.raw_none, cls.raw_lot, cls.raw_serial]
@@ -123,7 +123,7 @@ class TestConsumeComponentCommon(common.TransactionCase):
     @classmethod
     def create_quant(cls, product, qty, offset=0, name="L"):
         i = 1
-        if product.tracking == 'serial':
+        if product.reckoning == 'serial':
             i, qty = qty, 1
             if name == "L":
                 name = "S"
@@ -136,7 +136,7 @@ class TestConsumeComponentCommon(common.TransactionCase):
                 'inventory_quantity': qty,
             }
 
-            if product.tracking in ['lot', 'serial']:
+            if product.reckoning in ['lot', 'serial']:
                 qDict['lot_id'] = cls.env['stock.lot'].create({
                     'name': name + str(offset + x),
                     'product_id': product.id,
@@ -173,18 +173,18 @@ class TestConsumeComponentCommon(common.TransactionCase):
     def executeConsumptionTriggers(self, mrp_productions):
         """There's 3 different triggers to test : _onchange_producing(), action_generate_serial(), button_mark_done().
 
-        Depending on the tracking of the final product and the availability of the components,
+        Depending on the reckoning of the final product and the availability of the components,
         only a part of these 3 triggers is available or intended to work.
 
         This function automatically call and process the appropriate triggers.
         """
-        tracking = mrp_productions[0].product_tracking
+        reckoning = mrp_productions[0].product_reckoning
         sameTracking = True
         for mo in mrp_productions:
-            sameTracking = sameTracking and mo.product_tracking == tracking
-        self.assertTrue(sameTracking, "MOs passed to the executeConsumptionTriggers method shall have the same product_tracking")
+            sameTracking = sameTracking and mo.product_reckoning == reckoning
+        self.assertTrue(sameTracking, "MOs passed to the executeConsumptionTriggers method shall have the same product_reckoning")
 
-        isSerial = tracking == 'serial'
+        isSerial = reckoning == 'serial'
         isAvailable = all(move.state == 'assigned' for move in mrp_productions.move_raw_ids)
 
         countOk = True
@@ -315,7 +315,7 @@ class TestConsumeComponent(TestConsumeComponentCommon):
             #  are partially reserved (stock.move state is partially_available)
             mo.action_assign()
             for mov in mo.move_raw_ids:
-                if mov.has_tracking not in ['lot', 'serial']:
+                if mov.reckoning not in ['lot', 'serial']:
                     self.assertEqual(raw_none_qty, mov.quantity, "Reserved quantity shall be equal to " + str(raw_none_qty) + ".")
                 else:
                     self.assertEqual(raw_tracked_qty, mov.quantity, "Reserved quantity shall be equal to " + str(raw_tracked_qty) + ".")
@@ -329,7 +329,7 @@ class TestConsumeComponent(TestConsumeComponentCommon):
                 mo.action_generate_serial()
 
             for mov in mo.move_raw_ids:
-                if mov.has_tracking not in ['lot', 'serial']:
+                if mov.reckoning not in ['lot', 'serial']:
                     if serialTrigger in (None, 2):
                         self.assertFalse(mov.picked, "components should not be auto-picked via qty_producing or action_generate_serial")
                     else:

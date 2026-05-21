@@ -43,7 +43,7 @@ class TestUi(TestPosStockHttpCommon):
         self.main_pos_config.with_user(self.pos_user).open_ui()
 
         self.monitor_stand.write({
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'is_storable': True,
             'pos_categ_ids': [Command.set(self.pos_desk_misc_test.ids)],
         })
@@ -80,7 +80,7 @@ class TestUi(TestPosStockHttpCommon):
         self.product1 = self.env['product.product'].create({
             'name': 'Product A',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'available_in_pos': True,
         })
 
@@ -91,7 +91,7 @@ class TestUi(TestPosStockHttpCommon):
         self.product_a = self.env['product.product'].create({
             'name': 'Product A',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'available_in_pos': True,
         })
         self.main_pos_config.with_user(self.pos_user).open_ui()
@@ -131,7 +131,7 @@ class TestUi(TestPosStockHttpCommon):
             'taxes_id': False,
             'available_in_pos': True,
             'pos_categ_ids': [(4, limited_category.id)],
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'attribute_line_ids': [(0, 0, {
                 'attribute_id': color_attribute.id,
                 'value_ids': [(6, 0, color_attribute.value_ids.ids)]
@@ -186,13 +186,13 @@ class TestUi(TestPosStockHttpCommon):
         self.product1 = self.env['product.product'].create({
             'name': 'Product A',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'available_in_pos': True,
         })
         product2 = self.env['product.product'].create({
             'name': 'Product B',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'available_in_pos': True,
         })
         self.env['stock.quant'].with_context(inventory_mode=True).create({
@@ -223,7 +223,7 @@ class TestUi(TestPosStockHttpCommon):
         product = self.env['product.product'].create({
             'name': 'Product with existing lots',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'available_in_pos': True,
         })
         self.env['stock.quant'].with_context(inventory_mode=True).create([{
@@ -250,7 +250,7 @@ class TestUi(TestPosStockHttpCommon):
         product = self.env['product.product'].create({
             'name': 'Serial Product',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'available_in_pos': True,
         })
         for sn in ["SN1", "SN2"]:
@@ -282,7 +282,7 @@ class TestUi(TestPosStockHttpCommon):
         self.product_a = self.env['product.product'].create({
             'name': 'Product A',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'available_in_pos': True,
         })
         self.main_pos_config.with_user(self.pos_user).open_ui()
@@ -334,7 +334,7 @@ class TestUi(TestPosStockHttpCommon):
         product = self.env['product.product'].create({
             'name': 'Serial Product',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'available_in_pos': True,
         })
         for sn in ["SN1", "SN2"]:
@@ -362,7 +362,7 @@ class TestUi(TestPosStockHttpCommon):
             "use_existing_lots": False,
         })
         self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.monitor_stand.tracking = 'lot'
+        self.monitor_stand.reckoning = 'lot'
         self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_lot_tracking_without_lot_creation', login="pos_user")
 
     def test_combo_price_unchanged_with_lot_tracked_product(self):
@@ -370,7 +370,7 @@ class TestUi(TestPosStockHttpCommon):
         lot_product = self.env['product.product'].create({
             'name': 'Product A',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'available_in_pos': True,
         })
         combo = self.env["product.combo"].create({
@@ -437,7 +437,7 @@ class TestUi(TestPosStockHttpCommon):
         product_tmpl = self.env['product.template'].create({
             'name': 'GS1 Variant Product',
             'available_in_pos': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'is_storable': True,
             'attribute_line_ids': [Command.create({
                 'attribute_id': size_attribute.id,

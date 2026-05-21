@@ -39,7 +39,7 @@ class MrpWorkorder(models.Model):
     working_state = fields.Selection(
         string='Workcenter Status', related='workcenter_id.working_state') # technical: used in views only
     product_id = fields.Many2one(related='production_id.product_id')
-    product_tracking = fields.Selection(related="product_id.tracking")
+    product_reckoning = fields.Selection(related="product_id.reckoning")
     uom_id = fields.Many2one(related='production_id.uom_id')
     product_variant_attributes = fields.Many2many('product.template.attribute.value', related='product_id.product_template_attribute_value_ids')
     production_id = fields.Many2one('mrp.production', 'Manufacturing Order', required=True, check_company=True, readonly=True, index='btree')

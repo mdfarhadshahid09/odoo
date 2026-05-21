@@ -43,7 +43,7 @@ class SaleOrderLine(models.Model):
 
     def _get_read_converted_extra_items(self, sale_line):
         extra_items = super()._get_read_converted_extra_items(sale_line)
-        if sale_line.product_id.tracking in ['lot', 'serial']:
+        if sale_line.product_id.reckoning in ['lot', 'serial']:
             candidates = self.env['stock.move.line'].search([
                 ('picking_id', 'in', sale_line.order_id.picking_ids.ids),
                 ('product_id', '=', sale_line.product_id.id),

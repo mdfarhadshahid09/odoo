@@ -93,11 +93,11 @@ class TestPosStockFlow(CommonPosStockTest):
             'location_id': wh_location.id,
         })
         self.ten_dollars_with_10_incl.product_variant_id.write({
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'is_storable': True,
         })
         self.twenty_dollars_with_15_incl.product_variant_id.write({
-            'tracking': 'none',
+            'reckoning': False,
             'is_storable': True,
         })
         lot = self.env['stock.lot'].create({
@@ -195,11 +195,11 @@ class TestPosStockFlow(CommonPosStockTest):
             This config implies multiple picking types and multiple move_lines.
         """
         self.ten_dollars_with_10_incl.product_variant_id.write({
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'is_storable': True,
         })
         self.twenty_dollars_with_10_incl.product_variant_id.write({
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'is_storable': True,
         })
         twenty_dollars_lot = self.env['stock.lot'].create({
@@ -279,7 +279,7 @@ class TestPosStockFlow(CommonPosStockTest):
     def test_tracked_product_with_owner(self):
         self.stock_location = self.company_data['default_warehouse'].lot_stock_id
         self.ten_dollars_with_10_incl.product_variant_id.write({
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'is_storable': True,
         })
         lot1 = self.env['stock.lot'].create({
@@ -363,7 +363,7 @@ class TestPosStockFlow(CommonPosStockTest):
         self.pos_config_usd.open_ui()
         self.stock_location = self.company_data['default_warehouse'].lot_stock_id
         self.ten_dollars_with_10_incl.product_variant_id.write({
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'is_storable': True,
         })
 
@@ -420,7 +420,7 @@ class TestPosStockFlow(CommonPosStockTest):
 
     def test_order_unexisting_lots(self):
         self.ten_dollars_with_10_incl.product_variant_id.write({
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'is_storable': True,
         })
 
@@ -655,7 +655,7 @@ class TestPosStockFlow(CommonPosStockTest):
 
         self.product = self.env['product.product'].create({
             'name': 'Test Product',
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'is_storable': True,
         })
 
@@ -721,7 +721,7 @@ class TestPosStockFlow(CommonPosStockTest):
         product2 = self.env['product.product'].create({
             'name': 'Product B',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'available_in_pos': True,
             'lot_valuated': True,
             'lst_price': 500.0

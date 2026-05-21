@@ -98,7 +98,7 @@ class RepairOrder(models.Model):
         compute="_compute_lot_id", store=True,
         domain="[('id', 'in', allowed_lot_ids)]", check_company=True,
         help="Products repaired are all belonging to this lot")
-    tracking = fields.Selection(string='Product Tracking', related="product_id.tracking", readonly=False)
+    reckoning = fields.Selection(related="product_id.reckoning")
 
     # Picking & Locations
     picking_type_id = fields.Many2one(
@@ -213,7 +213,7 @@ class RepairOrder(models.Model):
     def _compute_product_qty(self):
         for repair in self:
             if repair.picking_id:
-                if repair.tracking in ['serial', 'lot'] and repair.lot_id:
+                if repair.reckoning in ['serial', 'lot'] and repair.lot_id:
                     lot_move_lines = repair.picking_id.move_line_ids.filtered(lambda m: m.product_id == repair.product_id and m.lot_id == repair.lot_id)
                     repair.product_qty = sum(lot_move_lines.mapped('quantity'))
                 else:
@@ -422,7 +422,7 @@ class RepairOrder(models.Model):
                     repair.name = picking_type.sequence_id.next_by_id()
                     moves_to_reassign |= repair.move_ids
         res = super().write(vals)
-        if 'product_id' in vals and self.tracking == 'serial':
+        if 'product_id' in vals and self.reckoning == 'serial':
             self.write({'product_qty': 1.0})
 
         for repair in self:
@@ -540,7 +540,7 @@ class RepairOrder(models.Model):
             if not repair.product_id:
                 continue
 
-            if repair.product_id.tracking in ['lot', 'serial'] and not repair.lot_id:
+            if repair.product_id.reckoning in ['lot', 'serial'] and not repair.lot_id:
                 raise ValidationError(_(
                     "Serial number is required for product to repair : %s",
                     repair.product_id.display_name

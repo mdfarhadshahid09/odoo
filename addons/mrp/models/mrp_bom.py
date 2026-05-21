@@ -696,7 +696,7 @@ class MrpBomLine(models.Model):
     child_line_ids = fields.One2many(
         'mrp.bom.line', string="BOM lines of the referred bom",
         compute='_compute_child_line_ids')
-    tracking = fields.Selection(related='product_id.tracking')
+    reckoning = fields.Selection(related='product_id.reckoning')
     bom_code = fields.Char(related='bom_id.code')
     bom_type = fields.Selection(related='bom_id.type')
     bom_product_tmpl_id = fields.Many2one(related='bom_id.product_tmpl_id')

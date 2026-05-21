@@ -91,7 +91,7 @@ class StockQuant(models.Model):
         help="On hand quantity which hasn't been reserved on a transfer, in the default unit of measure of the product",
         compute='_compute_available_quantity', digits='Product Unit')
     in_date = fields.Datetime('Incoming Date', readonly=True, required=True, default=fields.Datetime.now)
-    tracking = fields.Selection(related='product_id.tracking', readonly=True)
+    reckoning = fields.Selection(related='product_id.reckoning', readonly=True)
     on_hand = fields.Boolean('On Hand', store=False, search='_search_on_hand')
     product_categ_id = fields.Many2one(related='product_tmpl_id.categ_id')
 
@@ -249,7 +249,7 @@ class StockQuant(models.Model):
     @api.depends('lot_id')
     def _compute_sn_duplicated(self):
         self.sn_duplicated = False
-        domain = [('tracking', '=', 'serial'), ('lot_id', 'in', self.lot_id.ids), ('quantity', '>', 0), ('location_id.usage', 'in', ['internal', 'transit'])]
+        domain = [('reckoning', '=', 'serial'), ('lot_id', 'in', self.lot_id.ids), ('quantity', '>', 0), ('location_id.usage', 'in', ['internal', 'transit'])]
         results = self._read_group(domain, ['lot_id'], having=[('__count', '>', 1)])
         duplicated_sn_ids = [lot.id for [lot] in results]
         quants_with_duplicated_sn = self.env['stock.quant'].search([('lot_id', 'in', duplicated_sn_ids)])
@@ -618,7 +618,7 @@ class StockQuant(models.Model):
             raise ValidationError(_('Quants cannot be created for consumables or services.'))
 
     def check_quantity(self):
-        sn_quants = self.filtered(lambda q: q.product_id.tracking == 'serial' and q.location_id.usage != 'inventory' and q.lot_id)
+        sn_quants = self.filtered(lambda q: q.product_id.reckoning == 'serial' and q.location_id.usage != 'inventory' and q.lot_id)
         if not sn_quants:
             return
         domain = [
@@ -844,7 +844,7 @@ class StockQuant(models.Model):
         """
         self = self.sudo()
         quants = self._gather(product_id, location_id, lot_id=lot_id, package_id=package_id, owner_id=owner_id, strict=strict)
-        if product_id.tracking == 'none':
+        if product_id.is_storable and not product_id.reckoning:
             available_quantity = sum(quants.mapped('quantity')) - sum(quants.mapped('reserved_quantity'))
             if allow_negative:
                 return available_quantity
@@ -899,7 +899,7 @@ class StockQuant(models.Model):
             quantity_move_uom = product_id.uom_id._compute_quantity(quantity, uom_id, rounding_method='DOWN')
             quantity = uom_id._compute_quantity(quantity_move_uom, product_id.uom_id, rounding_method='HALF-UP')
 
-        if product_id.tracking == 'serial':
+        if product_id.reckoning == 'serial':
             if product_id.uom_id.compare(quantity, int(quantity)) != 0:
                 quantity = 0
 
@@ -972,7 +972,7 @@ class StockQuant(models.Model):
         if self.product_id and self.location_id:
             # Sanity check if a lot has been set.
             if self.lot_id:
-                if self.tracking == 'none' or self.product_id != self.lot_id.product_id:
+                if not self.reckoning or self.product_id != self.lot_id.product_id:
                     vals['lot_id'] = None
 
             quant = self._gather(
@@ -982,7 +982,7 @@ class StockQuant(models.Model):
 
             # Special case: directly set the quantity to one for serial numbers,
             # it'll trigger `inventory_quantity` compute.
-            if self.lot_id and self.tracking == 'serial':
+            if self.lot_id and self.reckoning == 'serial':
                 vals['inventory_quantity'] = 1
                 vals['inventory_quantity_auto_apply'] = 1
 
@@ -1003,7 +1003,7 @@ class StockQuant(models.Model):
 
     @api.onchange('lot_id')
     def _onchange_serial_number(self):
-        if self.lot_id and self.product_id.tracking == 'serial':
+        if self.lot_id and self.product_id.reckoning == 'serial':
             message, dummy = self.env['stock.quant'].sudo()._check_serial_number(self.product_id,
                                                                                  self.lot_id,
                                                                                  self.company_id)
@@ -1014,7 +1014,7 @@ class StockQuant(models.Model):
     def _onchange_product_id(self):
         if self.location_id:
             return
-        if self.product_id.tracking in ['lot', 'serial']:
+        if self.product_id.reckoning in ['lot', 'serial']:
             previous_quants = self.env['stock.quant'].search([
                 ('product_id', '=', self.product_id.id),
                 ('location_id.usage', 'in', ['internal', 'transit'])], limit=1, order='create_date desc')
@@ -1394,11 +1394,11 @@ class StockQuant(models.Model):
         if self.product_id.valid_ean:
             barcode = self.product_id.barcode
             barcode = '01' + '0' * (14 - len(barcode)) + barcode
-        elif self.tracking == 'none' or not self.lot_id:
+        elif not self.reckoning or not self.lot_id:
             return ''  # Doesn't make sense to generate a GS1 barcode for qty with no other data.
 
         # Quantity part.
-        if self.tracking != 'serial' or self.quantity > 1:
+        if self.reckoning != 'serial' or self.quantity > 1:
             quantity_ai = gs1_quantity_rules_ai_by_uom.get(self.uom_id.id)
             if quantity_ai:
                 digits = self.env['decimal.precision'].precision_get('Product Unit')
@@ -1418,7 +1418,7 @@ class StockQuant(models.Model):
                 # Cannot generate a valid GS1 barcode since the lot/serial number max length is
                 # exceeded and this information is required if the LN/SN is present.
                 return ''
-            tracking_ai = '21' if self.tracking == 'serial' else '10'
+            tracking_ai = '21' if self.reckoning == 'serial' else '10'
             barcode += tracking_ai + self.lot_id.name
         return barcode
 
@@ -1471,7 +1471,7 @@ class StockQuant(models.Model):
             quant_gs1_barcode = quant._get_gs1_barcode(gs1_quantity_rules_ai_by_uom)
             if quant_gs1_barcode:
                 barcode += (barcode_separator if barcode else '') + quant_gs1_barcode
-            elif quant.tracking == 'serial':
+            elif quant.reckoning == 'serial':
                 barcode += (barcode_separator if barcode else '') + quant.lot_id.name
             # If aggregate barcode will be too long, adds it to the result list and resets it.
             if aggregate_barcode and len(aggregate_barcode + barcode) > agg_barcode_max_length:
@@ -1510,7 +1510,7 @@ class StockQuant(models.Model):
         """
         message = None
         recommended_location = None
-        if product_id.tracking == 'serial':
+        if product_id.reckoning == 'serial':
             internal_domain = Domain('location_id.usage', 'in', ('internal', 'transit'))
             if lot_id.company_id:
                 internal_domain &= Domain('company_id', '=', company_id.id)

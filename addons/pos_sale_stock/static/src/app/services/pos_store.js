@@ -7,7 +7,7 @@ patch(PosStore.prototype, {
     async updateSOLines(line, convertedLine, newLine, newLineValues, state) {
         await super.updateSOLines(...arguments);
         if (
-            ["lot", "serial"].includes(newLine.getProduct().tracking) &&
+            ["lot", "serial"].includes(newLine.getProduct().reckoning) &&
             (this.pickingType.use_create_lots || this.pickingType.use_existing_lots) &&
             convertedLine.lot_names.length > 0
         ) {
@@ -43,14 +43,14 @@ patch(PosStore.prototype, {
                 splitted_line.setUnitPrice(priceUnit);
                 splitted_line.setDiscount(line.discount);
                 remaining_quantity -= splitted_line.qty;
-                if (splitted_line.product_id.tracking == "lot") {
+                if (splitted_line.product_id.reckoning == "lot") {
                     lot_splitted_lines.push(splitted_line);
                 }
             }
         }
         // Order line can only hold one lot, so we need to split the line if there are multiple lots
         if (
-            line.product_id.tracking == "lot" &&
+            line.product_id.reckoning == "lot" &&
             convertedLine.lot_names.length > 0 &&
             state.useLoadedLots
         ) {

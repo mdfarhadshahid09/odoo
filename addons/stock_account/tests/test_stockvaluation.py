@@ -2305,7 +2305,7 @@ class TestStockValuation(TestStockValuationCommon):
         self._use_multi_warehouses()
         product = self.product_avco_auto
         product.write({
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'lot_valuated': True,
         })
         warehouse_1, warehouse_2 = self.warehouse, self.other_warehouse
@@ -2354,7 +2354,7 @@ class TestStockValuation(TestStockValuationCommon):
         self._use_multi_warehouses()
         product = self.product_fifo_auto
         product.write({
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'lot_valuated': True,
         })
         warehouse_1, warehouse_2 = self.warehouse, self.other_warehouse
@@ -3170,7 +3170,7 @@ class TestStockValuation(TestStockValuationCommon):
             {
                 'name': 'Product LOT',
                 'is_storable': True,
-                'tracking': 'lot',
+                'reckoning': 'lot',
                 'categ_id': self.category_fifo.id,
                 'lot_valuated': True,
                 'standard_price': 10,

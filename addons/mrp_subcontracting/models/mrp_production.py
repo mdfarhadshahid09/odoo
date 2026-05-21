@@ -79,7 +79,7 @@ class MrpProduction(models.Model):
                 sbc_move = mo._get_subcontract_move()
                 if not sbc_move:
                     continue
-                if mo.product_tracking in ('lot', 'serial'):
+                if mo.product_reckoning in ('lot', 'serial'):
                     sbc_move_lines = sbc_move.move_line_ids.filtered(lambda m: m.lot_id == old_lot)
                     sbc_move_line = sbc_move_lines[0]
                     sbc_move_line.quantity = mo.product_qty

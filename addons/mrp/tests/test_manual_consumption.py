@@ -16,11 +16,13 @@ class TestTourManualConsumption(HttpCase):
         product_finish = Product.create({
             'name': 'finish',
             'is_storable': True,
-            'tracking': 'none',})
+            'reckoning': False,
+        })
         product_nt = Product.create({
             'name': 'No tracking',
             'is_storable': True,
-            'tracking': 'none',})
+            'reckoning': False,
+        })
         bom = self.env['mrp.bom'].create({
             'product_id': product_finish.id,
             'product_tmpl_id': product_finish.product_tmpl_id.id,
@@ -99,15 +101,18 @@ class TestManualConsumption(TestMrpCommon):
         product_finish = Product.create({
             'name': 'finish',
             'is_storable': True,
-            'tracking': 'none'})
+            'reckoning': False,
+        })
         product_auto_consumption = Product.create({
             'name': 'Automatic',
             'is_storable': True,
-            'tracking': 'none'})
+            'reckoning': False,
+        })
         product_manual_consumption = Product.create({
             'name': 'Manual',
             'is_storable': True,
-            'tracking': 'none'})
+            'reckoning': False,
+        })
         bom = self.env['mrp.bom'].create({
             'product_id': product_finish.id,
             'product_tmpl_id': product_finish.product_tmpl_id.id,
@@ -252,7 +257,7 @@ class TestManualConsumption(TestMrpCommon):
         component = bom.bom_line_ids.product_id
         component.write({
             "is_storable": True,
-            "tracking": "lot",
+            "reckoning": "lot",
         })
 
         # Create two lots with quants.
@@ -307,7 +312,7 @@ class TestManualConsumption(TestMrpCommon):
         component = bom.bom_line_ids.product_id
         component.write({
             "is_storable": True,
-            "tracking": "lot",
+            "reckoning": "lot",
         })
 
         lot = self.env["stock.lot"].create({"name": "lot_1", "product_id": component.id})
@@ -338,7 +343,7 @@ class TestManualConsumption(TestMrpCommon):
         product_lot = self.env['product.product'].create({
             'name': 'Product Lot',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         lot_1, lot_2 = self.env['stock.lot'].create([{
             'name': 'lot_1', 'product_id': product_lot.id,

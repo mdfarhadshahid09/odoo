@@ -140,7 +140,7 @@
                     <field name="display_assign_serial" invisible="1"/>
                     <field name="display_import_lot" invisible="1"/>
                     <field name="picking_code" invisible="1"/>
-                    <field name="has_tracking" invisible="1"/>
+                    <field name="reckoning" invisible="1"/>
                     <field name="show_quant" invisible="1"/>
                     <field name="show_lots_text" invisible="1"/>
                     <field name="show_lots_m2o" invisible="1"/>
@@ -183,7 +183,7 @@
                     <field name="location_dest_id" column_invisible="True"/>
                     <field name="package_id" column_invisible="True" context="{'show_src_package': 1}"/>
                     <field name="result_package_id" column_invisible="True" context="{'show_dest_package': 1}"/>
-                    <field name="tracking" column_invisible="True"/>
+                    <field name="reckoning" column_invisible="True"/>
                     <field name="picking_type_id" column_invisible="True"/>
                     <field name="quant_id"
                         domain="[('product_id', '=', product_id), ('location_id', 'child_of', parent.location_id)]"
@@ -192,7 +192,7 @@
                         column_invisible="not parent.show_quant"
                         options="{'no_create': True, 'no_open': True}"/>
                     <field name="lot_id" groups="stock.group_production_lot"
-                        column_invisible="parent.show_quant or parent.has_tracking not in ['lot', 'serial'] or not parent.show_lots_m2o"
+                        column_invisible="parent.show_quant or parent.reckoning not in ['lot', 'serial'] or not parent.show_lots_m2o"
                         domain="[('product_id', '=', parent.product_id), '|', ('company_id', '=', company_id), ('company_id', '=', False)]"
                         context="{
                             'active_picking_id': picking_id,
@@ -200,7 +200,7 @@
                         }"/>
                     <field name="lot_name" string="Lot/Serial Number" groups="stock.group_production_lot"
                         placeholder="e.g. SN000001"
-                        column_invisible="parent.has_tracking not in ['lot', 'serial'] or not parent.show_lots_text"/>
+                        column_invisible="parent.reckoning not in ['lot', 'serial'] or not parent.show_lots_text"/>
                     <field name="location_dest_id" string="Store To"
                         column_invisible="parent.show_quant and parent.picking_code != 'internal'"
                         domain="[('id', 'child_of', parent.location_dest_id), '|', ('company_id', '=', False), ('company_id', '=', company_id), ('usage', '!=', 'view')]"
@@ -293,7 +293,7 @@
                                 <field name="date_deadline" force_save="1"/>
                                 <field name="is_scrap" readonly="1"/>
                                 <field name="scrap_reason_tag_ids" widget="many2many_tags" options="{'color_field': 'color'}" invisible="not is_scrap"/>
-                                <field name="lot_ids" string="Scrapped Lots" widget="many2many_tags" invisible="not is_scrap or has_tracking == 'none'"/>
+                                <field name="lot_ids" string="Scrapped Lots" widget="many2many_tags" invisible="not is_scrap or not reckoning"/>
                             </group>
                         </group>
                         <group name="origin_grp" string="Origin" groups="base.group_no_one" >
@@ -345,7 +345,7 @@
                                     <field name="quantity" string="Quantity" readonly="state in ('done', 'cancel')"/>
                                     <field name="uom_id" widget="many2one_uom" options="{'no_open': True, 'no_create': True}" groups="uom.group_uom" readonly="state in ('done', 'cancel')"/>
                                 </div>
-                                <field name="lot_ids" widget="many2many_tags" string="Lot/Serial Numbers" invisible="not product_id or has_tracking not in ['lot', 'serial']" readonly="state in ('done', 'cancel')" domain="[('product_id', '=', product_id), ('id', 'in', context.get('lot_ids'))] if context.get('lot_ids') else [('product_id', '=', product_id)]"/>
+                                <field name="lot_ids" widget="many2many_tags" string="Lot/Serial Numbers" invisible="not product_id or reckoning not in ['lot', 'serial']" readonly="state in ('done', 'cancel')" domain="[('product_id', '=', product_id), ('id', 'in', context.get('lot_ids'))] if context.get('lot_ids') else [('product_id', '=', product_id)]"/>
                                 <field name="scrap_reason_tag_ids" widget="many2many_tags" options="{'color_field': 'color'}" readonly="state == 'cancel'"/>
                             </group>
                             <group>

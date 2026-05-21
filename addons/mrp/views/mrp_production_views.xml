@@ -334,7 +334,7 @@
                             <field name="id" invisible="1"/>
                             <field name="use_create_components_lots" invisible="1"/>
                             <field name="show_lot_ids" invisible="1"/>
-                            <field name="product_tracking" invisible="1"/>
+                            <field name="product_reckoning" invisible="1"/>
                             <field name="allow_workorder_dependencies" invisible="1"/>
                             <field name="product_id" context="{'default_is_storable': True}" readonly="state != 'draft'" default_focus="1" placeholder="Product to build..."/>
                             <field name="product_tmpl_id" invisible="1"/>
@@ -345,7 +345,7 @@
                             <div class="o_row g-0 d-flex" name="qty">
                                 <div invisible="state == 'draft'" class="o_row flex-grow-1">
                                     <label for="qty_producing" string="Quantity" class="d-none d-touch-block"/>
-                                    <field name="qty_producing" class="text-start text-truncate" readonly="state == 'cancel' or (state == 'done' and is_locked) or product_tracking=='serial'" force_save="1"/>
+                                    <field name="qty_producing" class="text-start text-truncate" readonly="state == 'cancel' or (state == 'done' and is_locked) or product_reckoning=='serial'" force_save="1"/>
                                     /
                                 </div>
                                 <field name="product_qty" class="oe_inline text-start text-truncate" invisible="state not in ('draft', 'done')" readonly="state != 'draft'" style="width:auto!important"/>
@@ -375,15 +375,15 @@
                                     title="Note that another version of this BOM is available." class="text-danger"
                                     invisible="not is_outdated_bom or state not in ['draft', 'confirmed']"/>
                             </div>
-                            <label for="lot_producing_ids" invisible="state in ('draft', 'cancel') or product_tracking in ('none', False) or (state == 'done' and product_tracking == 'serial' and product_qty > 1)"/>
-                            <div class="o_row" invisible="state in ('draft', 'cancel') or product_tracking in ('none', False) or (state == 'done' and product_tracking == 'serial' and product_qty > 1)">
+                            <label for="lot_producing_ids" invisible="state in ('draft', 'cancel') or not product_reckoning or (state == 'done' and product_reckoning == 'serial' and product_qty > 1)"/>
+                            <div class="o_row" invisible="state in ('draft', 'cancel') or not product_reckoning or (state == 'done' and product_reckoning == 'serial' and product_qty > 1)">
                                 <field name="lot_producing_ids" widget="many2many_tags" options="{'on_tag_click': 'open_form'}"
-                                    invisible="product_tracking in ('none', False) or (product_tracking == 'serial' and (product_qty > 1 or serial_numbers_count > 1))"
+                                    invisible="not product_reckoning or (product_reckoning == 'serial' and (product_qty > 1 or serial_numbers_count > 1))"
                                     readonly="lot_producing_ids" force_save="1" context="{'default_product_id': product_id}"/>
-                                <button name="action_generate_serial" type="object" class="btn btn-primary o_right_alignment" string="Generate Serial" aria-label="Creates a new serial number" title="Creates a new serial number" role="img" invisible="product_tracking in ('none', 'lot', False) or lot_producing_ids"/>
-                                <button name="action_generate_serial" type="object" class="btn btn-secondary o_right_alignment" string="Generate Serial" aria-label="Creates a new serial number" title="Creates a new serial number" role="img" invisible="product_tracking in ('none', 'lot', False) or not lot_producing_ids or product_qty == 1"/>
-                                <button name="action_generate_serial" type="object" class="btn btn-primary o_right_alignment" string="Generate Lot" aria-label="Creates a new lot number" title="Creates a new lot number" role="img" invisible="product_tracking in ('none', 'serial', False) or lot_producing_ids"/>
-                                <button name="action_clear_lot_producing_ids" type="object" class="btn btn-secondary o_right_alignment" string="Clear" aria-label="Clears the selected lot/serial number" title="Clears the selected lot/serial number" role="img" invisible="state == 'done' or  (product_tracking == 'serial' and product_qty > 1) or not lot_producing_ids"/>
+                                <button name="action_generate_serial" type="object" class="btn btn-primary o_right_alignment" string="Generate Serial" aria-label="Creates a new serial number" title="Creates a new serial number" role="img" invisible="product_reckoning != 'serial' or lot_producing_ids"/>
+                                <button name="action_generate_serial" type="object" class="btn btn-secondary o_right_alignment" string="Generate Serial" aria-label="Creates a new serial number" title="Creates a new serial number" role="img" invisible="product_reckoning != 'serial' or not lot_producing_ids or product_qty == 1"/>
+                                <button name="action_generate_serial" type="object" class="btn btn-primary o_right_alignment" string="Generate Lot" aria-label="Creates a new lot number" title="Creates a new lot number" role="img" invisible="product_reckoning != 'serial' or lot_producing_ids"/>
+                                <button name="action_clear_lot_producing_ids" type="object" class="btn btn-secondary o_right_alignment" string="Clear" aria-label="Clears the selected lot/serial number" title="Clears the selected lot/serial number" role="img" invisible="state == 'done' or  (product_reckoning == 'serial' and product_qty > 1) or not lot_producing_ids"/>
                             </div>
                         </group>
                         <group name="group_extra_info">
@@ -480,7 +480,7 @@
                                     <field name="additional" column_invisible="True"/>
                                     <field name="picking_type_id" column_invisible="True"/>
                                     <field name="is_storable" column_invisible="True"/>
-                                    <field name="has_tracking" column_invisible="True"/>
+                                    <field name="reckoning" column_invisible="True"/>
                                     <field name="operation_id" column_invisible="True"/>
                                     <field name="bom_line_id" column_invisible="True"/>
                                     <field name="sequence" column_invisible="True"/>
@@ -514,8 +514,8 @@
                                         create="parent.use_create_components_lots"
                                         context="{'default_product_id': product_id}"
                                         domain="[('product_id','=',product_id)]"/>
-                                    <button name="action_show_details" type="object" title="Show Details" string="Details" context="{'default_product_uom_qty': 0}" invisible="not show_details_visible or has_tracking not in ['lot', 'serial']"/>
-                                    <button class="o_optional_button btn" name="action_show_details" type="object" title="Show Details" string="Details" context="{'default_product_uom_qty': 0}" invisible="(has_tracking in ['lot', 'serial']) or not show_details_visible"/>
+                                    <button name="action_show_details" type="object" title="Show Details" string="Details" context="{'default_product_uom_qty': 0}" invisible="not show_details_visible or reckoning not in ['lot', 'serial']"/>
+                                    <button class="o_optional_button btn" name="action_show_details" type="object" title="Show Details" string="Details" context="{'default_product_uom_qty': 0}" invisible="(reckoning in ['lot', 'serial']) or not show_details_visible"/>
                                 </list>
                             </field>
                         </page>
@@ -544,7 +544,7 @@
                                     <field name="date_deadline" column_invisible="True" force_save="1"/>
                                     <field name="additional" column_invisible="True"/>
                                     <field name="picking_type_id" column_invisible="True"/>
-                                    <field name="has_tracking" column_invisible="True"/>
+                                    <field name="reckoning" column_invisible="True"/>
                                     <field name="operation_id" column_invisible="True"/>
                                     <field name="bom_line_id" column_invisible="True"/>
                                     <field name="byproduct_id" column_invisible="True"/>
@@ -555,7 +555,7 @@
                                     <field name="move_lines_count" column_invisible="True"/>
                                     <field name="state" column_invisible="True" force_save="1"/>
                                     <field name="product_uom_qty" string="To Produce" force_save="1" readonly="parent.state != 'draft' and ((parent.state not in ('confirmed', 'progress', 'to_close') and not parent.is_planned) or parent.is_locked)"/>
-                                    <field name="quantity" column_invisible="parent.state == 'draft'" readonly="has_tracking in ['lot', 'serial']"/>
+                                    <field name="quantity" column_invisible="parent.state == 'draft'" readonly="reckoning in ['lot', 'serial']"/>
                                     <field name="picked" string="Produced" column_invisible="parent.state == 'draft'" optional="show"/>
                                     <field name="uom_id" groups="uom.group_uom" widget="many2one_uom"/>
                                     <field name="cost_share" optional="hide"/>
@@ -571,8 +571,8 @@
                                         create="parent.use_create_components_lots"
                                         context="{'default_product_id': product_id}"
                                         domain="[('product_id','=',product_id)]"/>
-                                    <button name="action_show_details" type="object" title="Show Details" icon="fa-list" invisible="has_tracking not in ['lot', 'serial'] or not show_details_visible"/>
-                                    <button class="o_optional_button btn btn-light" name="action_show_details" type="object" title="Show Details" icon="fa-list" invisible="has_tracking in ['lot', 'serial'] or not show_details_visible"/>
+                                    <button name="action_show_details" type="object" title="Show Details" icon="fa-list" invisible="reckoning not in ['lot', 'serial'] or not show_details_visible"/>
+                                    <button class="o_optional_button btn btn-light" name="action_show_details" type="object" title="Show Details" icon="fa-list" invisible="reckoning in ['lot', 'serial'] or not show_details_visible"/>
                                 </list>
                             </field>
                         </page>

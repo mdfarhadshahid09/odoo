@@ -9,10 +9,10 @@ from odoo.addons.stock.tests.common import TestStockCommon
 class TestMrpCommon(TestStockCommon):
 
     @classmethod
-    def generate_mo(cls, tracking_final='none', tracking_base_1='none', tracking_base_2='none', qty_final=5, qty_base_1=4, qty_base_2=1, picking_type_id=False):
+    def generate_mo(cls, reckoning_final=False, reckoning_base_1=False, reckoning_base_2=False, qty_final=5, qty_base_1=4, qty_base_2=1, picking_type_id=False):
         """ This function generate a manufacturing order with one final
         product and two consumed product. Arguments allows to choose
-        the tracking/qty for each different products. It returns the
+        the reckoning/qty for each different products. It returns the
         MO, used bom and the tree products.
         """
         product_to_build, product_to_use_1, product_to_use_2 = cls.env['product.product'].create([
@@ -20,17 +20,17 @@ class TestMrpCommon(TestStockCommon):
                 'name': 'Young Tom',
                 'type': 'consu',
                 'is_storable': True,
-                'tracking': tracking_final,
+                'reckoning': reckoning_final,
             }, {
                 'name': 'Botox',
                 'type': 'consu',
                 'is_storable': True,
-                'tracking': tracking_base_1,
+                'reckoning': reckoning_base_1,
             }, {
                 'name': 'Old Tom',
                 'type': 'consu',
                 'is_storable': True,
-                'tracking': tracking_base_2,
+                'reckoning': reckoning_base_2,
             }
         ])
         bom_1 = cls.env['mrp.bom'].create({

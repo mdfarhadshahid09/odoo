@@ -30,7 +30,7 @@ class TestMultiCompanyLotValuation(TransactionCase):
             'name': 'Product FIFO Lot Valuated',
             'is_storable': True,
             'categ_id': cls.stock_account_product_categ.id,
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'company_id': False,
             'lot_valuated': True,
         })

@@ -427,7 +427,7 @@ class TestSubcontractingDropshippingFlows(TestMrpSubcontractingCommon, TestStock
             'group_ids': [Command.set([self.env.ref('base.group_portal').id, self.env.ref('stock.group_production_lot').id])]
         })
 
-        self.finished.tracking = 'serial'
+        self.finished.reckoning = 'serial'
         self.bom.bom_line_ids[1].unlink()
         dropship_routes = self.env.ref('stock_dropshipping.route_drop_shipping')
         self.comp1.route_ids = [Command.link(dropship_routes.id)]

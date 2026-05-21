@@ -46,7 +46,7 @@
             <field name="inherit_id" ref="stock.product_template_form_view_stock"/>
             <field name="arch" type="xml">
                 <xpath expr="//label[@for='serial_prefix_format']" position="before">
-                    <field name="lot_valuated" widget="confirm_boolean" invisible="tracking not in ['lot', 'serial']"/>
+                    <field name="lot_valuated" widget="confirm_boolean" invisible="reckoning not in ['lot', 'serial']"/>
                 </xpath>
             </field>
         </record>
@@ -81,7 +81,7 @@
                             'search_default_incoming': 1,
                             'search_default_remaining': 1,
                             'cost_method': cost_method,
-                            'tracking': tracking,
+                            'reckoning': reckoning,
                         }"
                         sum="Total Value"/>
                 </field>

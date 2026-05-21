@@ -34,7 +34,7 @@ class TestDropship(common.TransactionCase):
 
         cls.lot_dropship_product = cls.env['product.product'].create({
             'name': "Serial product",
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'seller_ids': [(0, 0, {
                 'partner_id': cls.supplier.id,
             })],
@@ -510,7 +510,7 @@ class TestDropshipPostInstall(common.TransactionCase):
         ])
         cls.dropship_product = cls.env['product.product'].create({
             'name': 'Dropshipped Product',
-            'tracking': 'none',
+            'reckoning': False,
             'standard_price': 20,
             'invoice_policy': 'delivery',
             'seller_ids': [Command.create({

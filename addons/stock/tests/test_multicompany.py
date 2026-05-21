@@ -183,7 +183,7 @@ class TestMultiCompany(TransactionCase):
         """
         product = self.env['product.product'].create({
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'name': 'product',
             'company_id': self.company_a.id,
         })
@@ -224,7 +224,7 @@ class TestMultiCompany(TransactionCase):
         product = self.env['product.product'].create({
             'type': 'consu',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'name': 'Cross-Company Product',
         })
         lot = self.env['stock.lot'].create({
@@ -444,7 +444,7 @@ class TestMultiCompany(TransactionCase):
         self.user_a.company_ids = [(6, 0, [self.company_a.id])]
         product_lot = self.env['product.product'].create({
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'name': 'product lot',
         })
 
@@ -546,7 +546,7 @@ class TestMultiCompany(TransactionCase):
 
         product_lot = self.env['product.product'].create({
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'name': 'product lot',
             'route_ids': [(4, resupply_route.id), (4, self.env.ref('stock.route_warehouse0_mto').id)],
         })

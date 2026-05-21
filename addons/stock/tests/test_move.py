@@ -24,12 +24,12 @@ class TestStockMove(TestStockCommon):
         cls.product_serial = cls.env['product.product'].create({
             'name': 'Product A',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         cls.product_lot = cls.env['product.product'].create({
             'name': 'Product A',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         cls.product_consu = cls.env['product.product'].create({
             'name': 'Product A',
@@ -4345,7 +4345,7 @@ class TestStockMove(TestStockCommon):
         """
         product_id = self.product_serial
         self.assertTrue(self.picking_type_in.use_create_lots or self.picking_type_in.use_existing_lots)
-        self.assertEqual(product_id.tracking, 'serial')
+        self.assertEqual(product_id.reckoning, 'serial')
 
         picking = self._create_picking_test_immediate_validate_5(self.picking_type_in, product_id)
         # should raise because no serial numbers were specified
@@ -5342,7 +5342,7 @@ class TestStockMove(TestStockCommon):
         self.env['stock.quant']._update_available_quantity(self.productA, self.stock_location, 10)
         # cache corruption
         self.productA.qty_available = 10
-        self.assertEqual(self.productA.tracking, 'none')
+        self.assertFalse(self.productA.reckoning)
 
         move_out = self.env['stock.move'].create({
             'location_id': self.stock_location.id,
@@ -5355,7 +5355,7 @@ class TestStockMove(TestStockCommon):
         move_out._action_confirm()
         move_out._action_assign()
 
-        self.productA.tracking = 'lot'
+        self.productA.reckoning = 'lot'
 
         lot_1 = self.env['stock.lot'].create({
             'product_id': self.productA.id,
@@ -5367,7 +5367,7 @@ class TestStockMove(TestStockCommon):
         move_out.picked = True
         move_out._action_done()
 
-        self.productA.tracking = 'serial'
+        self.productA.reckoning = 'serial'
         sn_01, sn_02, sn_03, sn_04, sn_05 = self.env['stock.lot'].create([{
             'product_id': self.productA.id,
             'name': name,

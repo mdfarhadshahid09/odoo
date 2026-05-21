@@ -16,7 +16,7 @@ class TestStockLot(TestStockCommon):
         cls.product_apple = cls.ProductObj.create({
             'name': 'Apple',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'use_expiration_date': True,
             'expiration_time': 10,
             'use_time': 5,

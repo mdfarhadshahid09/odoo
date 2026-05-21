@@ -37,7 +37,7 @@ class TestBatchPicking(TransactionCase):
         cls.productA = cls.env['product.product'].create({
             'name': 'Product A',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         cls.lots_p_a = cls.env['stock.lot'].create([{
             'name': 'lot_product_a_' + str(i + 1),
@@ -46,7 +46,7 @@ class TestBatchPicking(TransactionCase):
         cls.productB = cls.env['product.product'].create({
             'name': 'Product B',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         cls.lots_p_b = cls.env['stock.lot'].create([{
             'name': 'lot_product_a_' + str(i + 1),
@@ -490,14 +490,14 @@ class TestBatchPicking(TransactionCase):
         ])
         self.assertEqual(wave.picking_type_id, move_line.picking_type_id)
 
-    def test_validatation_of_partially_empty_picking(self):
+    def test_validation_of_partially_empty_picking(self):
         """
             Check that you can validate a wave transfer containing an empty picking,
             that the picking stays unchanged (except for the 'picked' state of the move)
             and is removed from the transfer
         """
-        self.productA.tracking = 'none'
-        self.productB.tracking = 'none'
+        self.productA.reckoning = False
+        self.productB.reckoning = False
         (picking_1, picking_2) = self.env['stock.picking'].create([
             {
             'picking_type_id': self.picking_type_in,
@@ -592,7 +592,7 @@ class TestBatchPicking(TransactionCase):
             Check that we can validate a wave transfer containing a picking without quantity.
             In that case, the picking remains unchanged and is removed from the wave
         """
-        (self.productA | self.productB).tracking = 'none'
+        (self.productA | self.productB).reckoning = False
         self.env['stock.quant']._update_available_quantity(self.productA, self.stock_location, 10.0)
         self.env['stock.quant']._update_available_quantity(self.productB, self.stock_location, 10.0)
         picking_1, picking_2 = self.env['stock.picking'].create([

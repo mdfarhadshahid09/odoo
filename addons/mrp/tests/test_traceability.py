@@ -13,25 +13,25 @@ _logger = logging.getLogger(__name__)
 
 
 class TestTraceability(TestMrpCommon):
-    TRACKING_TYPES = ['none', 'serial', 'lot']
+    RECKONING_TYPES = [False, 'serial', 'lot']
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
         cls.env.ref('base.group_user').write({'implied_ids': [(4, cls.env.ref('stock.group_production_lot').id)]})
 
-    def _create_product(self, tracking):
+    def _create_product(self, reckoning):
         return self.env['product.product'].create({
-            'name': 'Product %s' % tracking,
+            'name': 'Product %s' % reckoning,
             'is_storable': True,
-            'tracking': tracking,
+            'reckoning': reckoning,
         })
 
-    def test_tracking_types_on_mo(self):
-        finished_no_track = self._create_product('none')
+    def test_reckoning_types_on_mo(self):
+        finished_no_track = self._create_product(False)
         finished_lot = self._create_product('lot')
         finished_serial = self._create_product('serial')
-        consumed_no_track = self._create_product('none')
+        consumed_no_track = self._create_product(False)
         consumed_lot = self._create_product('lot')
         consumed_serial = self._create_product('serial')
         Lot = self.env['stock.lot']
@@ -92,7 +92,7 @@ class TestTraceability(TestMrpCommon):
 
             # Start MO production
             mo_form = Form(mo)
-            if finished_product.tracking in ['lot', 'serial']:
+            if finished_product.reckoning in ['lot', 'serial']:
                 mo_form.lot_producing_ids.set(self.env['stock.lot'].create({'name': 'Serial or Lot finished', 'product_id': finished_product.id}))
             mo = mo_form.save()
 
@@ -128,42 +128,42 @@ class TestTraceability(TestMrpCommon):
             self.assertEqual(len(lines), 3, "There should be 3 lines. 1 for untracked, 1 for lot, and 1 for serial")
 
             for line in lines:
-                tracking = line['columns'][1].split(' ')[1]
+                reckoning = line['columns'][1].split(' ')[1]
                 self.assertEqual(
-                    line['columns'][-1], "1.00 Units", 'Part with tracking type "%s", should have quantity = 1' % (tracking)
+                    line['columns'][-1], "1.00 Units", 'Part with reckoning type "%s", should have quantity = 1' % (reckoning)
                 )
-                unfoldable = tracking in ['lot', 'serial']
+                unfoldable = reckoning in ['lot', 'serial']
                 self.assertEqual(
                     line['unfoldable'],
                     unfoldable,
-                    'Parts with tracking type "%s", should have be unfoldable : %s' % (tracking, unfoldable)
+                    'Parts with reckoning type "%s", should have be unfoldable : %s' % (reckoning, unfoldable)
                 )
 
     def test_tracking_on_byproducts(self):
         product_final = self.env['product.product'].create({
             'name': 'Finished Product',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         product_1 = self.env['product.product'].create({
             'name': 'Raw 1',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         product_2 = self.env['product.product'].create({
             'name': 'Raw 2',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         byproduct_1 = self.env['product.product'].create({
             'name': 'Byproduct 1',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         byproduct_2 = self.env['product.product'].create({
             'name': 'Byproduct 2',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         bom_1 = self.env['mrp.bom'].create({
             'product_id': product_final.id,
@@ -315,7 +315,7 @@ class TestTraceability(TestMrpCommon):
         Unbuilt it
         Produce a new SN product with same lot
         """
-        mo, bom, p_final, p1, p2 = self.generate_mo(qty_base_1=1, qty_base_2=1, qty_final=1, tracking_final='serial')
+        mo, bom, p_final, p1, p2 = self.generate_mo(qty_base_1=1, qty_base_2=1, qty_final=1, reckoning_final='serial')
         self.env['stock.quant']._update_available_quantity(p1, self.stock_location, 1)
         self.env['stock.quant']._update_available_quantity(p2, self.stock_location, 1)
         mo.action_assign()
@@ -365,7 +365,7 @@ class TestTraceability(TestMrpCommon):
         }, {
             'name': 'Product B',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         }, {
             'name': 'Product C',
             'type': 'consu',
@@ -507,7 +507,7 @@ class TestTraceability(TestMrpCommon):
         component = self.bom_4.bom_line_ids.product_id
         component.write({
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         serial_number = self.env['stock.lot'].create({
             'product_id': component.id,
@@ -587,7 +587,7 @@ class TestTraceability(TestMrpCommon):
         """Test if lot in form "00000dd" is manually created, the generate serial
         button can skip it and create the next one.
         """
-        mo, _bom, p_final, _p1, _p2 = self.generate_mo(qty_base_1=1, qty_base_2=1, qty_final=1, tracking_final='lot')
+        mo, _bom, p_final, _p1, _p2 = self.generate_mo(qty_base_1=1, qty_base_2=1, qty_final=1, reckoning_final='lot')
 
         # generate lot lot_0 on MO
         mo.action_generate_serial()
@@ -608,7 +608,7 @@ class TestTraceability(TestMrpCommon):
         """Test if serial in form "00000dd" is manually created, the generate serial
         correctly create new serial from sequence.
         """
-        mo, _bom, p_final, _p1, _p2 = self.generate_mo(qty_base_1=1, qty_base_2=1, qty_final=1, tracking_final='serial')
+        mo, _bom, p_final, _p1, _p2 = self.generate_mo(qty_base_1=1, qty_base_2=1, qty_final=1, reckoning_final='serial')
         p_final.serial_prefix_format = 'TEST/'
 
         # manually create lot_1
@@ -634,7 +634,7 @@ class TestTraceability(TestMrpCommon):
         serial numbering remains consistent across multiple manufacturing orders.
         """
         mo, bom, final_product, _comp_1, _comp_2 = self.generate_mo(
-            tracking_final='serial',
+            reckoning_final='serial',
             qty_base_1=1,
             qty_base_2=1,
             qty_final=2,
@@ -697,7 +697,7 @@ class TestTraceability(TestMrpCommon):
 
     def test_split_and_assign_serials(self):
         """ Confirm a MO for 3 serial numbers. generate 3 serial number and split the mo"""
-        mo, _, _, _, _ = self.generate_mo(tracking_final='serial', qty_final=3)
+        mo, _, _, _, _ = self.generate_mo(reckoning_final='serial', qty_final=3)
         mo.action_confirm()
 
         wizard = self.env['mrp.production.serials'].with_context(active_id=mo.id).create({
@@ -721,7 +721,7 @@ class TestTraceability(TestMrpCommon):
         generating multiple serial numbers in one MO
         """
         mo, _bom, final_product, _comp_1, _comp_2 = self.generate_mo(
-            tracking_final='serial',
+            reckoning_final='serial',
             qty_base_1=1,
             qty_base_2=1,
             qty_final=2,
@@ -770,7 +770,7 @@ class TestTraceability(TestMrpCommon):
         component = self.bom_4.bom_line_ids.product_id
         component.write({
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
 
         sn_lot01, sn_lot02 = self.env['stock.lot'].create([{
@@ -828,7 +828,7 @@ class TestTraceability(TestMrpCommon):
         component = self.bom_4.bom_line_ids.product_id
         component.write({
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
 
         sn = self.env['stock.lot'].create({
@@ -890,7 +890,7 @@ class TestTraceability(TestMrpCommon):
         component = self.bom_4.bom_line_ids.product_id
         component.write({
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
 
         sn = self.env['stock.lot'].create({

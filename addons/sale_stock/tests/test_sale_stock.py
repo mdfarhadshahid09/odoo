@@ -1627,7 +1627,7 @@ class TestSaleStock(TestSaleStockCommon, ValuationReconciliationTestCommon):
         Creates a sale order with a tracked product, validates it and its delivery, then creates a
         return validates it and finally creates a second return.
         """
-        self.product_a.tracking = 'serial'
+        self.product_a.reckoning = 'serial'
         self.product_a.is_storable = True
         sn1 = self.env['stock.lot'].create({
             'name': 'SN0001',
@@ -2608,7 +2608,7 @@ class TestSaleStock(TestSaleStockCommon, ValuationReconciliationTestCommon):
         """
         user = new_test_user(self.env, login='fgh',
                              groups='base.group_user,stock.group_stock_user, sales_team.group_sale_salesman')
-        self.new_product.tracking = 'lot'
+        self.new_product.reckoning = 'lot'
         lot = self.env['stock.lot'].create({
             'name': 'SN001',
             'product_id': self.new_product.id,

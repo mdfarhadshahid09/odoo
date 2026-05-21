@@ -15,14 +15,14 @@ class TestWarehouseMrp(common.TestMrpCommon):
             'uom_id': cls.uom_unit.id,
             'type': 'consu',
             'is_storable': True,
-            'tracking': 'none',
+            'reckoning': False,
         })
         cls.laptop = cls.env['product.product'].create({
             'name': 'Acoustic Bloc Screens',
             'uom_id': cls.uom_unit.id,
             'type': 'consu',
             'is_storable': True,
-            'tracking': 'none',
+            'reckoning': False,
         })
         cls.depot_location = cls.env['stock.location'].create({
             'name': 'Depot',
@@ -189,7 +189,7 @@ class TestWarehouseMrp(common.TestMrpCommon):
 
         # Update demo products
         (self.product_4 | self.product_2).write({
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
 
         # Update Bill Of Material to remove product with phantom bom.
@@ -256,7 +256,7 @@ class TestWarehouseMrp(common.TestMrpCommon):
         defined in putaway strategy when the production is recorded with
         product.produce wizard.
         """
-        self.laptop.tracking = 'serial'
+        self.laptop.reckoning = 'serial'
         mo_laptop = self.new_mo_laptop()
         serial = self.env['stock.lot'].create({'product_id': self.laptop.id})
 
@@ -275,7 +275,7 @@ class TestWarehouseMrp(common.TestMrpCommon):
         """ Test that movement of pack in backorder is correctly handled. """
         self.warehouse_1.manufacture_steps = 'pbm'
 
-        self.product_1.tracking = 'none'
+        self.product_1.reckoning = False
         self.env['stock.quant']._update_available_quantity(self.product_1, self.stock_location, 100)
 
         mo_form = Form(self.env['mrp.production'])
@@ -362,7 +362,7 @@ class TestKitPicking(common.TestMrpCommon):
         def create_product(name):
             return cls.env['product.product'].create({
                 'name': name,
-                'tracking': 'none',
+                'reckoning': False,
             })
 
         # Create a kit 'kit_parent' :

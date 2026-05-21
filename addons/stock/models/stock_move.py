@@ -165,7 +165,7 @@ class StockMove(models.Model):
     route_ids = fields.Many2many(
         'stock.route', 'stock_route_move', 'move_id', 'route_id', 'Destination route', help="Preferred route")
     warehouse_id = fields.Many2one('stock.warehouse', 'Warehouse', help="the warehouse to consider for the route selection on the next procurement (if any).")
-    has_tracking = fields.Selection(related='product_id.tracking', string='Product with Tracking')
+    reckoning = fields.Selection(related='product_id.reckoning', string="Product with Tracking")
     has_lines_without_result_package = fields.Boolean(compute="_compute_has_lines_without_result_package")
     quantity = fields.Float(
         'Quantity', compute='_compute_quantity', digits='Product Unit', inverse='_set_quantity', store=True)
@@ -264,11 +264,11 @@ class StockMove(models.Model):
             loc_dest = ml.move_id.location_dest_id._get_putaway_strategy(ml.product_id, ml.quantity_product_uom)
             ml.location_dest_id = loc_dest
 
-    @api.depends('has_tracking', 'picking_type_id.use_create_lots', 'picking_type_id.use_existing_lots', 'product_id')
+    @api.depends('reckoning', 'picking_type_id.use_create_lots', 'picking_type_id.use_existing_lots', 'product_id')
     def _compute_display_assign_serial(self):
         for move in self:
             move.display_import_lot = (
-                move.product_id.tracking in ['lot', 'serial'] and
+                move.product_id.reckoning in ['lot', 'serial'] and
                 move.product_id and
                 move.picking_type_id.use_create_lots and
                 not move.origin_returned_move_id.id and
@@ -329,7 +329,7 @@ class StockMove(models.Model):
             else:
                 move.is_date_editable = True
 
-    @api.depends('product_id', 'has_tracking', 'move_line_ids')
+    @api.depends('product_id', 'reckoning', 'move_line_ids')
     def _compute_show_details_visible(self):
         """ According to this field, the button that calls `action_show_details` will be displayed
         to work on a move from its picking form view, or not.
@@ -355,7 +355,7 @@ class StockMove(models.Model):
             elif len(move.move_line_ids) > 1:
                 move.show_details_visible = True
             else:
-                move.show_details_visible = show_details_visible or (move.product_id.tracking in ['lot', 'serial'])
+                move.show_details_visible = show_details_visible or (move.product_id.reckoning in ['lot', 'serial'])
 
     @api.depends('state', 'picking_id.is_locked')
     def _compute_is_initial_demand_editable(self):
@@ -640,8 +640,8 @@ Please change the quantity done or the rounding precision in your settings.""",
                         move_line = mls_without_lots[:1]
                         move_lines_commands.append(Command.update(move_line.id, {
                             'lot_id': lot.id,
-                            'uom_id': move.product_id.uom_id.id if move.product_id.tracking == 'serial' else move.uom_id.id,
-                            'quantity': 1 if move.product_id.tracking == 'serial' else move.quantity,
+                            'uom_id': move.product_id.uom_id.id if move.product_id.reckoning == 'serial' else move.uom_id.id,
+                            'quantity': 1 if move.product_id.reckoning == 'serial' else move.quantity,
                         }))
                         mls_without_lots -= move_line
                     else:  # No line without serial number, creates a new one.
@@ -682,7 +682,7 @@ Please change the quantity done or the rounding precision in your settings.""",
                 move.packaging_uom_qty = move.uom_id._compute_quantity(move.product_uom_qty, move.packaging_uom_id)
 
     @api.depends(
-        'has_tracking',
+        'reckoning',
         'picking_type_id.use_create_lots',
         'picking_type_id.use_existing_lots',
         'state',
@@ -694,14 +694,14 @@ Please change the quantity done or the rounding precision in your settings.""",
         for move in self:
             move.show_quant = move.picking_code != 'incoming'\
                            and move.product_id.is_storable
-            move.show_lots_text = move.product_id.tracking in ['lot', 'serial']\
+            move.show_lots_text = move.product_id.reckoning in ['lot', 'serial']\
                 and move.picking_type_id.use_create_lots\
                 and not move.picking_type_id.use_existing_lots\
                 and move.state != 'done' \
                 and not move.origin_returned_move_id.id
             move.show_lots_m2o = not move.show_quant\
                 and not move.show_lots_text\
-                and move.product_id.tracking in ['lot', 'serial']\
+                and move.product_id.reckoning in ['lot', 'serial']\
                 and (move.picking_type_id.use_existing_lots or move.state == 'done' or move.origin_returned_move_id.id)
 
     @api.model
@@ -1082,7 +1082,7 @@ Please change the quantity done or the rounding precision in your settings.""",
             if key.startswith('default_'):
                 default_vals[remove_prefix(key, 'default_')] = context_data[key]
 
-        if default_vals['tracking'] == 'lot' and mode == 'generate':
+        if default_vals['reckoning'] == 'lot' and mode == 'generate':
             lot_qties = generate_lot_qty(default_vals['quantity'], count)
         else:
             lot_qties = [1] * count
@@ -1813,7 +1813,7 @@ Please change the quantity done or the rounding precision in your settings.""",
         # Find a candidate move line to update or create a new one.
         candidate_lines = {}
         for line in self.move_line_ids:
-            if line.result_package_id or line.product_id.tracking == 'serial':
+            if line.result_package_id or line.product_id.reckoning == 'serial':
                 continue
             candidate_lines[line.location_id, line.lot_id, line.package_id, line.owner_id] = line
         move_line_vals = []
@@ -1834,7 +1834,7 @@ Please change the quantity done or the rounding precision in your settings.""",
             if to_update and float_compare(quantity, uom_quantity_back_to_product_uom, precision_digits=rounding) == 0:
                 to_update.with_context(reserved_quant=reserved_quant).quantity += uom_quantity
             else:
-                if self.product_id.tracking == 'serial' and (self.picking_type_id.use_create_lots or self.picking_type_id.use_existing_lots):
+                if self.product_id.reckoning == 'serial' and (self.picking_type_id.use_create_lots or self.picking_type_id.use_existing_lots):
                     vals_list = self._add_serial_move_line_to_vals_list(reserved_quant, quantity)
                     if vals_list:
                         move_line_vals += vals_list
@@ -1978,7 +1978,7 @@ Please change the quantity done or the rounding precision in your settings.""",
                         if move.product_id.uom_id.is_zero(missing_reserved_quantity):
                             break
 
-                if missing_reserved_quantity and move.product_id.tracking == 'serial' and (move.picking_type_id.use_create_lots or move.picking_type_id.use_existing_lots):
+                if missing_reserved_quantity and move.product_id.reckoning == 'serial' and (move.picking_type_id.use_create_lots or move.picking_type_id.use_existing_lots):
                     for _i in range(int(missing_reserved_quantity)):
                         move_line_vals_list.append(move._prepare_move_line_vals(quantity=1))
                 elif missing_reserved_quantity:
@@ -2056,7 +2056,7 @@ Please change the quantity done or the rounding precision in your settings.""",
                             assigned_moves_ids.add(move.id)
                             break
                         partially_available_moves_ids.add(move.id)
-            if move.product_id.tracking == 'serial':
+            if move.product_id.reckoning == 'serial':
                 move.next_serial_count = move.product_uom_qty
 
         self.env['stock.move.line'].create(move_line_vals_list)
@@ -2426,7 +2426,7 @@ Please change the quantity done or the rounding precision in your settings.""",
 
         # If quant is not enough, create a(some) move lines from the move itself
         if self.uom_id.compare(_move_qty(qty), 0.0) > 0:
-            if self.product_id.tracking != 'serial':
+            if self.product_id.reckoning != 'serial':
                 vals = self._prepare_move_line_vals(quantity=qty)
                 res.append((0, 0, vals))
             else:
@@ -2750,7 +2750,7 @@ Please change the quantity done or the rounding precision in your settings.""",
         self.ensure_one()
         if self.uom_id.is_zero(self.quantity):
             raise UserError(_("You can only enter positive quantities."))
-        if self.product_id.tracking in ['lot', 'serial'] and not self.lot_ids:
+        if self.product_id.reckoning in ['lot', 'serial'] and not self.lot_ids:
             raise UserError(_("You must select a lot/serial number."))
         if self.check_available_qty():
             return self._action_scrap()

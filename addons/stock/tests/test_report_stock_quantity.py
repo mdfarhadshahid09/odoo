@@ -21,7 +21,7 @@ class TestReportStockQuantity(tests.TransactionCase):
             'name': 'Mellohi',
             'default_code': 'C418',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'barcode': 'scan_me'
         })
         cls.wh = cls.env['stock.warehouse'].create({

@@ -33,22 +33,22 @@ class TestRepairCommon(common.TransactionCase):
         cls.product_storable_no = cls.env['product.product'].create({
             'name': 'Product Storable No Tracking #1',
             'is_storable': True,
-            'tracking': 'none',
+            'reckoning': False,
         })
         cls.product_storable_no2 = cls.env['product.product'].create({
             'name': 'Product Storable No Tracking #2',
             'is_storable': True,
-            'tracking': 'none',
+            'reckoning': False,
         })
         cls.product_storable_serial = cls.env['product.product'].create({
             'name': 'Product Storable Serial',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         cls.product_storable_lot = cls.env['product.product'].create({
             'name': 'Product Storable Lot',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
 
         # Repair product
@@ -141,7 +141,7 @@ class TestRepairCommon(common.TransactionCase):
     @classmethod
     def create_quant(cls, product, qty, offset=0, name="L"):
         i = 1
-        if product.tracking == 'serial':
+        if product.reckoning == 'serial':
             i, qty = qty, 1
             if name == "L":
                 name = "S"
@@ -154,7 +154,7 @@ class TestRepairCommon(common.TransactionCase):
                 'inventory_quantity': qty,
             }
 
-            if product.tracking in ['lot', 'serial']:
+            if product.reckoning in ['lot', 'serial']:
                 qDict['lot_id'] = cls.env['stock.lot'].create({
                     'name': name + str(offset + x),
                     'product_id': product.id,
@@ -542,7 +542,7 @@ class TestRepair(TestRepairCommon):
         """
         Test That a repair order can be validated when the repaired product is tracked and in a package
         """
-        self.product_product_3.tracking = 'serial'
+        self.product_product_3.reckoning = 'serial'
         self.product_product_3.is_storable = True
         # Create two serial numbers
         sn_1 = self.env['stock.lot'].create({'name': 'sn_1', 'product_id': self.product_product_3.id})
@@ -844,7 +844,7 @@ class TestRepair(TestRepairCommon):
         tracked_product_repair_line = self.env['product.product'].create({
             'name': 'Test Product',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         tracked_product_sn = self.env['stock.lot'].create({'name': 'tracked_product_sn1', 'product_id': tracked_product_repair_line.id})
         repair_order = self.env['repair.order'].with_context(context).create({

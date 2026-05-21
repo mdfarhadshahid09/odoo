@@ -111,14 +111,14 @@
                             <field name="repair_request" invisible="not sale_order_line_id"/>
                             <field name="partner_id" widget="res_partner_many2one" context="{'res_partner_search_mode': 'customer', 'show_vat': True}" readonly="sale_order_id"/>
                             <field name="product_id" readonly="state in ['cancel', 'done']"/>
-                            <label for="lot_id" invisible="tracking not in ['serial', 'lot']"/>
-                            <div class="o_row" invisible="tracking not in ['serial', 'lot']">
-                                <field name="lot_id" context="{'default_product_id': product_id}" groups="stock.group_production_lot" invisible="tracking not in ['serial', 'lot']" readonly="state == 'done'" required="state=='done' and tracking in ['serial', 'lot']"/>
+                            <label for="lot_id" invisible="reckoning not in ['serial', 'lot']"/>
+                            <div class="o_row" invisible="reckoning not in ['serial', 'lot']">
+                                <field name="lot_id" context="{'default_product_id': product_id}" groups="stock.group_production_lot" invisible="reckoning not in ['serial', 'lot']" readonly="state == 'done'" required="state=='done' and reckoning in ['serial', 'lot']"/>
                                 <button name="action_generate_serial" type="object" class="btn btn-primary fa fa-plus-square-o" aria-label="Creates a new serial/lot number" title="Creates a new serial/lot number" role="img" invisible="lot_id"/>
                             </div>
                             <label for="product_qty" invisible="not product_id" groups="base.group_no_one"/>
                             <div class="o_row" invisible="not product_id" groups="base.group_no_one">
-                                <field name="product_qty" readonly="tracking == 'serial' or state in ('done', 'cancel')"/>
+                                <field name="product_qty" readonly="reckoning == 'serial' or state in ('done', 'cancel')"/>
                                 <field name="uom_id" groups="uom.group_uom" widget="many2one_uom" readonly="state != 'draft'"/>
                             </div>
                             <field name="picking_id" invisible="not picking_id" options="{'no_create': True}"/>
@@ -161,7 +161,7 @@
                                 <field name="move_lines_count" column_invisible="True"/>
                                 <field name="is_locked" column_invisible="True"/>
                                 <field name="is_storable" column_invisible="True"/>
-                                <field name="has_tracking" column_invisible="True"/>
+                                <field name="reckoning" column_invisible="True"/>
                                 <field name="display_assign_serial" column_invisible="True"/>
                                 <field name="product_id" context="{'default_is_storable': True}" required="1" readonly="(state != 'draft' and not additional) or move_lines_count &gt; 0"/>
                                 <field name="forecast_availability" string="" column_invisible="parent.state == 'done'" widget="forecast_widget"/>
@@ -176,7 +176,7 @@
                                 <field name="uom_id" readonly="state != 'draft' and not additional" options="{'no_open': True, 'no_create': True}" widget="many2one_uom"/>
                                 <field name="lot_ids" widget="many2many_tags"
                                     groups="stock.group_production_lot"
-                                    invisible="not show_details_visible or has_tracking != 'serial'"
+                                    invisible="not show_details_visible or reckoning != 'serial'"
                                     optional="hide"
                                     context="{'default_product_id': product_id}"
                                     domain="[('product_id','=',product_id)]"

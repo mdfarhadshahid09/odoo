@@ -80,7 +80,7 @@ class TestUnbuild(TestMrpCommon):
         by lot. It checks the stock state after each order
         and ensure it is correct.
         """
-        mo, bom, p_final, p1, p2 = self.generate_mo(tracking_final='lot')
+        mo, bom, p_final, p1, p2 = self.generate_mo(reckoning_final='lot')
         self.assertEqual(len(mo), 1, 'MO should have been created')
 
         lot = self.env['stock.lot'].create({
@@ -156,7 +156,7 @@ class TestUnbuild(TestMrpCommon):
         product is tracked by lot. It checks the stock state after each
         order and ensure it is correct.
         """
-        mo, bom, p_final, p1, p2 = self.generate_mo(tracking_base_1='lot')
+        mo, bom, p_final, p1, p2 = self.generate_mo(reckoning_base_1='lot')
         self.assertEqual(len(mo), 1, 'MO should have been created')
 
         lot = self.env['stock.lot'].create({
@@ -168,7 +168,7 @@ class TestUnbuild(TestMrpCommon):
         self.env['stock.quant']._update_available_quantity(p2, self.stock_location, 5)
         mo.action_assign()
         for ml in mo.move_raw_ids.mapped('move_line_ids'):
-            if ml.product_id.tracking in ['lot', 'serial']:
+            if ml.product_id.reckoning in ['lot', 'serial']:
                 self.assertEqual(ml.lot_id, lot, 'Wrong reserved lot.')
 
         # FIXME sle: behavior change
@@ -240,7 +240,7 @@ class TestUnbuild(TestMrpCommon):
         test are tracked. It checks the stock state after each order
         and ensure it is correct.
         """
-        mo, bom, p_final, p1, p2 = self.generate_mo(tracking_final='lot', tracking_base_2='lot', tracking_base_1='lot')
+        mo, bom, p_final, p1, p2 = self.generate_mo(reckoning_final='lot', reckoning_base_2='lot', reckoning_base_1='lot')
         self.assertEqual(len(mo), 1, 'MO should have been created')
 
         lot_final = self.env['stock.lot'].create({
@@ -343,7 +343,7 @@ class TestUnbuild(TestMrpCommon):
         """ This test creates a MO from 3 different lot on a consumed product (p2).
         The unbuild order should revert the correct quantity for each specific lot.
         """
-        mo, bom, p_final, p1, p2 = self.generate_mo(tracking_final='none', tracking_base_2='lot', tracking_base_1='none')
+        mo, bom, p_final, p1, p2 = self.generate_mo(reckoning_final=False, reckoning_base_2='lot', reckoning_base_1=False)
         self.assertEqual(len(mo), 1, 'MO should have been created')
 
         lot_1 = self.env['stock.lot'].create({
@@ -394,7 +394,7 @@ class TestUnbuild(TestMrpCommon):
     def test_production_links_with_non_tracked_lots(self):
         """ This test produces an MO in two times and checks that the move lines are linked in a correct way
         """
-        mo, bom, p_final, p1, p2 = self.generate_mo(tracking_final='lot', tracking_base_1='none', tracking_base_2='lot')
+        mo, _, p_final, p1, p2 = self.generate_mo(reckoning_final='lot', reckoning_base_1=False, reckoning_base_2='lot')
         # Young Tom
         #    \ Botox - 4 - p1
         #    \ Old Tom - 1 - p2
@@ -478,7 +478,7 @@ class TestUnbuild(TestMrpCommon):
         self.assertEqual(self.env['stock.quant']._get_available_quantity(p1, self.stock_location), 80, 'You should have 80 products in stock')
         self.assertEqual(self.env['stock.quant']._get_available_quantity(p2, self.stock_location), 0, 'You should have consumed all the 5 product in stock')
 
-        p1.tracking = 'lot'
+        p1.reckoning = 'lot'
 
         # ---------------------------------------------------
         #       unbuild
@@ -653,7 +653,7 @@ class TestUnbuild(TestMrpCommon):
         compo, finished = self.env['product.product'].create([{
             'name': 'compo',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         }, {
             'name': 'finished',
             'is_storable': True,
@@ -770,7 +770,7 @@ class TestUnbuild(TestMrpCommon):
         product_1 = self.env['product.product'].create({
             'name': 'Product tracked by sn',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         product_1_sn = self.env['stock.lot'].create({
             'name': 'sn1',
@@ -849,7 +849,7 @@ class TestUnbuild(TestMrpCommon):
         finished_product = self.env['product.product'].create({
             'name': 'Product tracked by sn',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         finished_product_sn = self.env['stock.lot'].create({
             'name': 'sn1',
@@ -888,7 +888,7 @@ class TestUnbuild(TestMrpCommon):
         self.assertEqual(mo.unbuild_ids.produce_line_ids[1].lot_ids.id, False)
 
         # set the component as tracked
-        component.tracking = 'serial'
+        component.reckoning = 'serial'
         component_sn = self.env['stock.lot'].create({
             'name': 'component-sn1',
             'product_id': component.id,
@@ -1130,7 +1130,7 @@ class TestUnbuild(TestMrpCommon):
         - Unbuild the second P1 → serial SN2 of C1 is restored (SN1 must not be reused)
         """
         (self.bom_4.product_id | self.bom_4.bom_line_ids.product_id).is_storable = True
-        (self.bom_4.product_id | self.bom_4.bom_line_ids.product_id).tracking = 'serial'
+        (self.bom_4.product_id | self.bom_4.bom_line_ids.product_id).reckoning = 'serial'
         component = self.bom_4.bom_line_ids.product_id
         # Serials for component
         sn1 = self.env['stock.lot'].create({

@@ -87,7 +87,7 @@ class StockMoveLine(models.Model):
     consume_line_ids = fields.Many2many('stock.move.line', 'stock_move_line_consume_rel', 'consume_line_id', 'produce_line_id')
     produce_line_ids = fields.Many2many('stock.move.line', 'stock_move_line_consume_rel', 'produce_line_id', 'consume_line_id')
     reference = fields.Char(related='move_id.reference')
-    tracking = fields.Selection(related='product_id.tracking', readonly=True)
+    reckoning = fields.Selection(related='product_id.reckoning', readonly=True)
     origin = fields.Char(related='move_id.origin', string='Source')
     description_picking = fields.Text(related='move_id.description_picking')
     quant_id = fields.Many2one('stock.quant', "Pick From", store=False)  # Dummy field for the detailed operation view
@@ -111,14 +111,14 @@ class StockMoveLine(models.Model):
                 else:
                     line.uom_id = line.product_id.uom_id.id
 
-    @api.depends('picking_id.picking_type_id', 'product_id.tracking')
+    @api.depends('picking_id.picking_type_id', 'product_id.reckoning')
     def _compute_lots_visible(self):
         for line in self:
             picking = line.picking_id
-            if picking.picking_type_id and line.product_id.tracking in ['lot', 'serial']:
+            if picking.picking_type_id and line.product_id.reckoning in ['lot', 'serial']:
                 line.lots_visible = picking.picking_type_id.use_existing_lots or picking.picking_type_id.use_create_lots
             else:
-                line.lots_visible = line.product_id.tracking in ['lot', 'serial']
+                line.lots_visible = line.product_id.reckoning in ['lot', 'serial']
 
     @api.depends('state')
     def _compute_picked(self):
@@ -187,7 +187,7 @@ class StockMoveLine(models.Model):
     @api.onchange('product_id', 'uom_id')
     def _onchange_product_id(self):
         if self.product_id:
-            self.lots_visible = self.product_id.tracking in ['lot', 'serial']
+            self.lots_visible = self.product_id.reckoning in ['lot', 'serial']
 
     @api.onchange('lot_name', 'lot_id')
     def _onchange_serial_number(self):
@@ -198,7 +198,7 @@ class StockMoveLine(models.Model):
             - warn (and update if appropriate) if the SN is in a different source location than selected
         """
         res = {}
-        if self.product_id.tracking == 'serial':
+        if self.product_id.reckoning == 'serial':
             if not self.quantity:
                 self.quantity = 1
 
@@ -240,7 +240,7 @@ class StockMoveLine(models.Model):
         help him. This onchange will warn him if he set `quantity` to a non-supported value.
         """
         res = {}
-        if self.quantity and self.product_id.tracking == 'serial':
+        if self.quantity and self.product_id.reckoning == 'serial':
             if self.product_id.uom_id.compare(self.quantity_product_uom, 1.0) != 0 and not self.product_id.uom_id.is_zero(self.quantity_product_uom):
                 raise UserError(_('You can only process 1.0 %s of products with unique serial number.', self.product_id.uom_id.name))
         return res
@@ -618,7 +618,7 @@ class StockMoveLine(models.Model):
 
             qty_done_float_compared = ml.uom_id.compare(ml.quantity, 0)
             if qty_done_float_compared > 0:
-                if ml.tracking not in ['lot', 'serial']:
+                if ml.reckoning not in ['lot', 'serial']:
                     continue
                 picking_type_id = ml.move_id.picking_type_id
                 if not ml._exclude_requiring_lot():
@@ -756,7 +756,7 @@ class StockMoveLine(models.Model):
         for ml in self:
             key = (ml.product_id.id, ml.lot_name)
             key_to_mls[key] |= ml
-            if ml.tracking != 'lot' or key not in key_to_index:
+            if ml.reckoning != 'lot' or key not in key_to_index:
                 key_to_index[key] = len(lot_vals)
                 lot_vals.append(ml._prepare_new_lot_vals())
 

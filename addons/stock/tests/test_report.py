@@ -24,20 +24,20 @@ class TestReportsCommon(TransactionCase):
             'name': 'Mellohi"',
             'is_storable': True,
             'categ_id': cls.env.ref('product.product_category_goods').id,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'default_code': 'C4181234""154654654654',
             'barcode': 'scan""me'
         })
         cls.serial_product = cls.env['product.product'].create({
             'name': 'simple prod',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
 
         cls.product = cls.env['product.product'].create({
             'name': 'Product',
             'categ_id': cls.env.ref('product.product_category_goods').id,
-            'tracking': 'none',
+            'reckoning': False,
         })
         cls.product_template = cls.product.product_tmpl_id
         cls.wh_2 = cls.env['stock.warehouse'].create({
@@ -108,7 +108,7 @@ class TestReports(TestReportsCommon):
         product_test = self.env['product.product'].create({
             'name': 'Mellohi"',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'default_code': 'C4181234""154654654654',
             'barcode': '9745213796142'
         })

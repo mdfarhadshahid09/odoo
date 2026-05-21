@@ -317,7 +317,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
         order quantity. Then check if the produced quantity do not
         change and it is possible to close the MO.
         """
-        mo, bom, p_final, p1, p2 = self.generate_mo(tracking_base_1='lot')
+        mo, _, _, p1, p2 = self.generate_mo(reckoning_base_1='lot')
         self.assertEqual(len(mo), 1, 'MO should have been created')
 
         lot_1 = self.env['stock.lot'].create({
@@ -678,7 +678,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
         other is not tracked, when creating a manufacturing order for two finished products and
         reserving, the produce wizards proposes the corrects lines when producing one at a time.
         """
-        mo, bom, p_final, p1, p2 = self.generate_mo(tracking_base_1='serial', qty_base_1=1, qty_final=2)
+        mo, _, _, p1, p2 = self.generate_mo(reckoning_base_1='serial', qty_base_1=1, qty_final=2)
         self.assertEqual(len(mo), 1, 'MO should have been created')
 
         lot_p1_1 = self.env['stock.lot'].create({
@@ -785,7 +785,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
         self.assertAlmostEqual(sum(mo.move_finished_ids.move_line_ids.mapped('quantity')), 4)
 
     def test_consumption_warning_1(self):
-        """ Checks the constraints of a strict BOM without tracking when playing around
+        """ Checks the constraints of a strict BOM without reckoning when playing around
         quantities to consume."""
         mo, _, _, p1, p2 = self.generate_mo(qty_final=1)
         self.assertEqual(len(mo), 1, 'MO should have been created')
@@ -836,7 +836,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
         self.byproduct1 = self.env['product.product'].create({
             'name': 'Byproduct 1',
             'is_storable': True,
-            'tracking': 'serial'
+            'reckoning': 'serial'
         })
         self.serial_1 = self.env['stock.lot'].create({
             'product_id': self.byproduct1.id,
@@ -850,7 +850,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
         self.byproduct2 = self.env['product.product'].create({
             'name': 'Byproduct 2',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         self.lot_1 = self.env['stock.lot'].create({
             'product_id': self.byproduct2.id,
@@ -864,7 +864,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
         self.byproduct3 = self.env['product.product'].create({
             'name': 'Byproduct 3',
             'is_storable': True,
-            'tracking': 'none',
+            'reckoning': False,
         })
 
         with Form(self.bom_1) as bom:
@@ -1039,7 +1039,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
         byproduct1, byproduct2 = self.env['product.product'].create([{
             'name': f'byproduct{i}',
             'is_storable': True,
-            'tracking': 'none',
+            'reckoning': False,
         } for i in [1, 2]])
 
         self.bom_1.product_qty = 1
@@ -1090,7 +1090,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
     def test_product_produce_duplicate_1(self):
         """ produce a finished product tracked by serial number 2 times with the
         same SN. Check that an error is raised the second time"""
-        mo1, bom, p_final, p1, p2 = self.generate_mo(tracking_final='serial', qty_final=1, qty_base_1=1,)
+        mo1, bom, p_final, _, _ = self.generate_mo(reckoning_final='serial', qty_final=1, qty_base_1=1)
 
         mo1.action_generate_serial()
         sn = mo1.lot_producing_ids
@@ -1113,7 +1113,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
     def test_product_produce_duplicate_2(self):
         """ produce a finished product with component tracked by serial number 2
         times with the same SN. Check that an error is raised the second time"""
-        mo1, bom, p_final, p1, p2 = self.generate_mo(tracking_base_2='serial', qty_final=1, qty_base_1=1,)
+        mo1, bom, p_final, _, p2 = self.generate_mo(reckoning_base_2='serial', qty_final=1, qty_base_1=1)
         sn = self.env['stock.lot'].create({
             'name': 'sn used twice',
             'product_id': p2.id,
@@ -1150,7 +1150,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
         """ produce a finished product with by-product tracked by serial number 2
         times with the same SN. Check that an error is raised the second time"""
         finished_product = self.env['product.product'].create({'name': 'finished product'})
-        byproduct = self.env['product.product'].create({'name': 'byproduct', 'tracking': 'serial'})
+        byproduct = self.env['product.product'].create({'name': 'byproduct', 'reckoning': 'serial'})
         component = self.env['product.product'].create({'name': 'component'})
         bom = self.env['mrp.bom'].create({
             'product_id': finished_product.id,
@@ -1204,7 +1204,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
     def test_product_produce_duplicate_4(self):
         """ Consuming the same serial number two times should not give an error if
         a repair order of the first production has been made before the second one"""
-        mo1, bom, p_final, p1, p2 = self.generate_mo(tracking_base_2='serial', qty_final=1, qty_base_1=1,)
+        mo1, bom, p_final, _, p2 = self.generate_mo(reckoning_base_2='serial', qty_final=1, qty_base_1=1)
         sn = self.env['stock.lot'].create({
             'name': 'sn used twice',
             'product_id': p2.id,
@@ -1251,7 +1251,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
             {
                 "name": "Subassembly",
                 "is_storable": True,
-                "tracking": "serial",
+                "reckoning": "serial",
             }
         )
 
@@ -1273,7 +1273,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
             {
                 "name": "Finished Good",
                 "is_storable": True,
-                "tracking": "serial",
+                "reckoning": "serial",
             }
         )
         finished_good_product_bom = self.env["mrp.bom"].create(
@@ -1330,7 +1330,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
             {
                 "name": "Product",
                 "is_storable": True,
-                "tracking": "serial",
+                "reckoning": "serial",
             }
         )
 
@@ -1596,7 +1596,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
             'name': 'Plastic Laminate',
             'is_storable': True,
             'uom_id': self.uom_unit.id,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         ply_veneer = self.env['product.product'].create({
             'name': 'Ply Veneer',
@@ -1638,12 +1638,12 @@ class TestMrpOrder(TestMrpCommon, MailCase):
 
         move_line_raw = mo.move_raw_ids.mapped('move_line_ids').filtered(lambda m: m.quantity)
         self.assertEqual(move_line_raw.quantity, 1)
-        self.assertEqual(move_line_raw.uom_id, self.uom_unit, 'Should be 1 unit since the tracking is serial.')
+        self.assertEqual(move_line_raw.uom_id, self.uom_unit, 'Should be 1 unit since the reckoning is serial.')
 
         mo._post_inventory()
         move_line_finished = mo.move_finished_ids.move_line_ids.filtered(lambda m: m.state == 'done' and m.quantity)
         self.assertEqual(move_line_finished.quantity, 1)
-        self.assertEqual(move_line_finished.uom_id, self.uom_unit, 'Should be 1 unit since the tracking is serial.')
+        self.assertEqual(move_line_finished.uom_id, self.uom_unit, 'Should be 1 unit since the reckoning is serial.')
 
     def test_product_type_service_1(self):
         # Create finished product
@@ -1695,7 +1695,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
     def test_immediate_validate_3(self):
         """ In a production with a serial number tracked product. Check that the immediate production only creates
         one unit of finished product. Test with reservation."""
-        mo, bom, p_final, p1, p2 = self.generate_mo(tracking_final='serial', qty_final=2, qty_base_1=1, qty_base_2=1)
+        mo, _, _, p1, p2 = self.generate_mo(reckoning_final='serial', qty_final=2, qty_base_1=1, qty_base_2=1)
         self.env['stock.quant']._update_available_quantity(p1, self.stock_location_components, 5.0)
         self.env['stock.quant']._update_available_quantity(p2, self.stock_location_components, 5.0)
         mo.action_assign()
@@ -1720,7 +1720,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
     def test_immediate_validate_4(self):
         """ In a production with a serial number tracked product. Check that the immediate production only creates
         one unit of finished product. Test without reservation."""
-        mo, bom, p_final, p1, p2 = self.generate_mo(tracking_final='serial', qty_final=2, qty_base_1=1, qty_base_2=1)
+        mo, _, _, p1, p2 = self.generate_mo(reckoning_final='serial', qty_final=2, qty_base_1=1, qty_base_2=1)
         self.env['stock.quant']._update_available_quantity(p1, self.stock_location_components, 5.0)
         self.env['stock.quant']._update_available_quantity(p2, self.stock_location_components, 5.0)
         res_dict = mo.action_generate_serial()
@@ -1835,7 +1835,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
     def test_immediate_validate_6(self):
         """In a production for a tracked product, clicking on mark as done without filling any quantities should
         pop up the immediate transfer wizard. Processing should choose a new lot for the finished product. """
-        mo, bom, p_final, p1, p2 = self.generate_mo(qty_final=1, qty_base_1=1, qty_base_2=1, tracking_final='lot')
+        mo, _, _, p1, p2 = self.generate_mo(qty_final=1, qty_base_1=1, qty_base_2=1, reckoning_final='lot')
         self.env['stock.quant']._update_available_quantity(p1, self.stock_location_components, 5.0)
         self.env['stock.quant']._update_available_quantity(p2, self.stock_location_components, 5.0)
         mo.action_assign()
@@ -1976,14 +1976,14 @@ class TestMrpOrder(TestMrpCommon, MailCase):
         product_comp = self.env['product.product'].create({
             'name': 'Product Component',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'uom_id': uom_L.id,
         })
 
         product_final = self.env['product.product'].create({
             'name': 'Product Final',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'uom_id': uom_L.id,
         })
 
@@ -2041,7 +2041,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
         the `lot_producting_id` has previously been used already (i.e. dupe SN). Also checks if a
         scrap linked to a MO has its sn warning correctly pop up.
         """
-        mo, _, p_final, _, _ = self.generate_mo(tracking_final='serial', qty_base_1=1, qty_final=1)
+        mo, _, p_final, _, _ = self.generate_mo(reckoning_final='serial', qty_base_1=1, qty_final=1)
         self.assertEqual(len(mo), 1, 'MO should have been created')
 
         sn1 = self.env['stock.lot'].create({
@@ -2082,7 +2082,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
         """ Checks that in an MO tracked by Lot the reservations of the raws are not
         modified if a LOT is assigned manually in the Form.
         """
-        mo, _, p_final, comp1, comp2 = self.generate_mo(tracking_final='lot', tracking_base_1='serial', qty_base_1=1, qty_final=1, picking_type_id=self.picking_type_manu)
+        mo, _, p_final, comp1, comp2 = self.generate_mo(reckoning_final='lot', reckoning_base_1='serial', qty_base_1=1, qty_final=1, picking_type_id=self.picking_type_manu)
         self.assertEqual(len(mo), 1, 'MO should have been created')
         lot1, sn1 = self.env['stock.lot'].create([
             {
@@ -3888,7 +3888,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
     def test_validation_mo_with_tracked_component(self):
         """ check that the verification of SN for tracked component is ignored when the quantity to consume is 0.
         """
-        self.product_2.tracking = 'serial'
+        self.product_2.reckoning = 'serial'
         bom = self.env["mrp.bom"].create({
             'product_tmpl_id': self.product_6.product_tmpl_id.id,
             'product_qty': 1.0,
@@ -4351,7 +4351,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
         """
         tracked_product = self.env['product.product'].create({
             'name': 'Super Product',
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'is_storable': True,
             'bom_ids': [Command.create({
                 'product_qty': 2.0,
@@ -5047,7 +5047,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
 
     def test_final_product_as_component(self):
         """ Test the production of a product with itself as a component """
-        self.productA.tracking = 'serial'
+        self.productA.reckoning = 'serial'
         serial_number = self.env['stock.lot'].create({
             'name': 'SAME-SN',
             'product_id': self.productA.id,
@@ -5118,7 +5118,7 @@ class TestMrpOrder(TestMrpCommon, MailCase):
 
     def test_generate_serial_numbers_wizard(self):
         # Make a first order for a serial product with a quantity of 5
-        mo, _bom, p_final, _p1, _p2 = self.generate_mo(tracking_final='serial', qty_final=5)
+        mo, _bom, p_final, _p1, _p2 = self.generate_mo(reckoning_final='serial', qty_final=5)
         res_dict = mo.action_generate_serial()
         self.assertEqual(res_dict.get('res_model'), 'mrp.production.serials')
         serials_wizard = Form.from_action(self.env, res_dict)
@@ -5447,7 +5447,7 @@ class TestMrpOrderPostInstall(TestMrpCommon):
         """
         Test that an mrp user with minimal access rights can process and split an mo
         """
-        self.bom_3.product_id.tracking = 'serial'
+        self.bom_3.product_id.reckoning = 'serial'
         mo = self.env['mrp.production'].create({
             'product_qty': 3.0,
             'bom_id': self.bom_3.id,
@@ -5503,17 +5503,17 @@ class TestTourMrpOrder(HttpCase):
         product_finish = product.create({
             'name': 'product1',
             'is_storable': True,
-            'tracking': 'none',
+            'reckoning': False,
         })
         component = product.create({
             'name': 'product2',
             'is_storable': True,
-            'tracking': 'none',
+            'reckoning': False,
         })
         by_product = product.create({
             'name': 'product2',
             'is_storable': True,
-            'tracking': 'none',
+            'reckoning': False,
         })
 
         self.env['stock.quant']._update_available_quantity(component, location, 50)

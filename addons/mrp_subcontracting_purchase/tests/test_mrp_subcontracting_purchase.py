@@ -992,7 +992,7 @@ class MrpSubcontractingPurchaseTest(TestAccountSubcontractingFlows):
         """ Ensure that invoice creation doesn't trigger an error
         with subcontracted tracked products."""
         todo_nb = 5
-        self.finished2.tracking = 'serial'
+        self.finished2.reckoning = 'serial'
         self.finished2.purchase_method = 'purchase'
         po = self.env['purchase.order'].create({
             'partner_id': self.subcontractor_partner1.id,

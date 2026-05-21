@@ -322,31 +322,31 @@ class TestVirtualAvailable(TestStockCommon):
         product = self.env['product.template'].create({
             'name': 'Brand new product',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         product_form = Form(product)
         product_form.type = 'service'
         product = product_form.save()
-        self.assertEqual(product.tracking, False)
+        self.assertEqual(product.reckoning, False)
 
         product.is_storable = True
-        product.tracking = 'serial'
-        self.assertEqual(product.tracking, 'serial')
+        product.reckoning = 'serial'
+        self.assertEqual(product.reckoning, 'serial')
         # change the type from "product.product" form
         product_form = Form(product.product_variant_id)
         product_form.type = 'service'
         product = product_form.save()
-        self.assertEqual(product.tracking, False)
+        self.assertEqual(product.reckoning, False)
 
     def test_duplicate_service_with_legacy_tracking_keeps_is_storable_false(self):
-        """Test that an imported service template with tracking='none' compute the is_storable field to False"""
+        """Test that an imported service template with reckoning=False compute the is_storable field to False"""
         template = self.env['product.template'].create({
             'name': 'Imported service',
             'type': 'service',
         })
-        # Simulate a import, with column "tracking" set to "none"
-        template.tracking = 'none'
-        self.assertEqual(template.tracking, 'none')
+        # Simulate a import, with column "reckoning" set to False
+        template.reckoning = False
+        self.assertFalse(template.reckoning)
         self.assertFalse(template.is_storable)
 
     def test_domain_locations_only_considers_selected_companies(self):

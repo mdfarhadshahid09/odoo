@@ -19,7 +19,7 @@ class AccountMove(models.Model):
                 for lot in line.pack_lot_ids:
                     lot_values.append({
                         'product_name': lot.product_id.name,
-                        'quantity': line.qty if lot.product_id.tracking == 'lot' else 1.0,
+                        'quantity': line.qty if lot.product_id.reckoning == 'lot' else 1.0,
                         'uom_name': line.product_uom_id.name,
                         'lot_name': lot.lot_name,
                         'pos_lot_id': lot.id,

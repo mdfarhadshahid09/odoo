@@ -2813,7 +2813,7 @@ class TestBoM(TestMrpCommon):
         Checks if the Final product (tracked by lot) is manufactured with the correct unit.
         """
         final_product = self.env['product.product'].create(dict({'is_storable': True}, name="Product to manufacture"))
-        final_product.tracking = 'lot'
+        final_product.reckoning = 'lot'
         # Create MO.with a different UOM
         mo_form = Form(self.env['mrp.production'])
         mo_form.product_id = final_product
