@@ -378,7 +378,10 @@
         <!-- https://www.paypal.com/us/selfhelp/article/Which-credit-cards-can-I-accept-with-PayPal-Merchant-Services-FAQ1525#business -->
         <field name="payment_method_ids"
                eval="[Command.set([
+                         ref('payment.payment_method_bancontact'),
                          ref('payment.payment_method_paypal'),
+                         ref('payment.payment_method_paypal_paylater'),
+                         ref('payment.payment_method_venmo'),
                      ])]"
         />
     </record>
