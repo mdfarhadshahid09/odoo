@@ -9,18 +9,18 @@ from odoo.addons.payment_mercado_pago.tests.common import MercadoPagoCommon
 @tagged('post_install', '-at_install')
 class TestPaymentProvider(MercadoPagoCommon):
 
-    def test_allow_enabling_if_credentials_are_set(self):
-        """ Test that enabling a Mercado Pago provider with credentials succeeds. """
-        self._assert_does_not_raise(ValidationError, self.provider.write({'state': 'enabled'}))
+    def test_changing_state_resets_credentials(self):
+        """ Test that changing the connection mode clears the stored OAuth credentials. """
+        self.assertTrue(self.provider.mercado_pago_access_token)
+        self.provider.state = 'enabled'  # The provider starts in 'test' with a token.
+        self.assertFalse(self.provider.mercado_pago_access_token)
 
-    def test_prevent_enabling_if_credentials_are_not_set(self):
-        """ Test that enabling a Mercado Pago provider without credentials raises a ValidationError.
-        """
-        # Reset the state and credentials together to avoid triggering the constraint outside of the
-        # 'assertRaises'.
-        self.provider.action_reset_credentials()
+    def test_prevent_connecting_while_disabled(self):
+        """ Test that starting the onboarding while disabled raises a ValidationError. """
+        self.provider.company_id.country_id = self.env.ref('base.mx')
+        self.provider.state = 'disabled'
         with self.assertRaises(ValidationError):
-            self.provider.state = 'enabled'
+            self.provider.action_start_onboarding()
 
     def test_incompatible_with_unsupported_currencies(self):
         """ Test that Mercado Pago providers are filtered out from compatible providers when the
