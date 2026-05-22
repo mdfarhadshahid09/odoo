@@ -202,4 +202,4 @@ class MailThread(models.AbstractModel):
             message.rating_id.feedback = tools.html2plaintext(body or '')
         elif rating_value is False:
             message.rating_ids.unlink()
-        return super()._message_update_content(message, **kwargs)
+        return super()._message_update_content(message, body=body, **kwargs)
