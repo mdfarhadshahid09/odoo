@@ -10,7 +10,7 @@ export class PortalOptionPlugin extends Plugin {
     resources = {
         builder_actions: {
             SetStylePortalCardAction,
-            CardVisibilityOptionAction,
+            UpdatePortalCardListAction,
         },
         immutable_link_selectors: [".o_portal_index_card > *"],
     };
@@ -53,25 +53,26 @@ export class SetStylePortalCardAction extends StyleAction {
     }
 }
 
-export class CardVisibilityOptionAction extends BuilderAction {
-    static id = "cardVisibilityOption";
+export class UpdatePortalCardListAction extends BuilderAction {
+    static id = "updatePortalCardList";
 
     setup() {
         this.reload = {};
     }
-    apply({ value }) {
-        this.toggleCardVisibility(value, true);
+    async apply({ value }) {
+        const entries = JSON.parse(value);
+        await this.services.orm.webSaveMulti(
+            "portal.entry",
+            entries.map((entry) => parseInt(entry.id)),
+            entries.map((entry, index) => ({
+                sequence: (index + 1) * 10,
+                show_in_portal: entry.show_in_portal,
+            })),
+            { specification: {} }
+        );
     }
-    clean({ value }) {
-        this.toggleCardVisibility(value, false);
-    }
-    async toggleCardVisibility(value, show) {
-        await this.services.orm.write("portal.entry", [parseInt(value)], {
-            show_in_portal: show,
-        });
-    }
-    isApplied({ editingElement, value }) {
-        return !!editingElement.querySelector(`[data-id='${value}']`);
+    getValue({ params: { mainParam: entries } }) {
+        return JSON.stringify(entries);
     }
 }
 
