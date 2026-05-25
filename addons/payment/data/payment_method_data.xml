@@ -944,6 +944,28 @@
         />
     </record>
 
+    <record id="payment_method_cetelem" model="payment.method">
+        <field name="name">Cetelem 3x/4x</field>
+        <field name="code">cetelem</field>
+        <field name="sequence">1000</field>
+        <field name="active">False</field>
+        <field name="image" type="bytes" file="payment/static/img/cetelem.png"/>
+        <field name="support_tokenization">False</field>
+        <field name="support_express_checkout">False</field>
+        <field name="support_manual_capture">none</field>
+        <field name="support_refund">none</field>
+        <field name="supported_country_ids"
+               eval="[Command.set([
+                         ref('base.fr'),
+                     ])]"
+        />
+        <field name="supported_currency_ids"
+               eval="[Command.set([
+                         ref('base.EUR'),
+                     ])]"
+        />
+    </record>
+
     <record id="payment_method_cimb_niaga" model="payment.method">
         <field name="name">CIMB Niaga</field>
         <field name="code">cimb_niaga</field>
@@ -1001,28 +1023,6 @@
         <field name="supported_country_ids"
                eval="[Command.set([
                          ref('base.be'),
-                         ref('base.fr'),
-                     ])]"
-        />
-        <field name="supported_currency_ids"
-               eval="[Command.set([
-                         ref('base.EUR'),
-                     ])]"
-        />
-    </record>
-
-    <record id="payment_method_cetelem" model="payment.method">
-        <field name="name">Cetelem 3x/4x</field>
-        <field name="code">cetelem</field>
-        <field name="sequence">1000</field>
-        <field name="active">False</field>
-        <field name="image" type="bytes" file="payment/static/img/cetelem.png"/>
-        <field name="support_tokenization">False</field>
-        <field name="support_express_checkout">False</field>
-        <field name="support_manual_capture">none</field>
-        <field name="support_refund">none</field>
-        <field name="supported_country_ids"
-               eval="[Command.set([
                          ref('base.fr'),
                      ])]"
         />
@@ -1464,6 +1464,28 @@
         />
     </record>
 
+    <record id="payment_method_illicado" model="payment.method">
+        <field name="name">Illicado</field>
+        <field name="code">illicado</field>
+        <field name="sequence">1000</field>
+        <field name="active">False</field>
+        <field name="image" type="bytes" file="payment/static/img/illicado.png"/>
+        <field name="support_tokenization">False</field>
+        <field name="support_express_checkout">False</field>
+        <field name="support_manual_capture">none</field>
+        <field name="support_refund">none</field>
+        <field name="supported_country_ids"
+               eval="[Command.set([
+                         ref('base.fr'),
+                     ])]"
+        />
+        <field name="supported_currency_ids"
+               eval="[Command.set([
+                         ref('base.EUR'),
+                     ])]"
+        />
+    </record>
+
     <record id="payment_method_installments_eg" model="payment.method">
         <field name="name">Bank Installments</field>
         <field name="code">installments_eg</field>
@@ -1491,28 +1513,6 @@
         <field name="supported_country_ids"
                eval="[Command.set([
                          ref('base.nl'),
-                     ])]"
-        />
-        <field name="supported_currency_ids"
-               eval="[Command.set([
-                         ref('base.EUR'),
-                     ])]"
-        />
-    </record>
-
-    <record id="payment_method_illicado" model="payment.method">
-        <field name="name">Illicado</field>
-        <field name="code">illicado</field>
-        <field name="sequence">1000</field>
-        <field name="active">False</field>
-        <field name="image" type="bytes" file="payment/static/img/illicado.png"/>
-        <field name="support_tokenization">False</field>
-        <field name="support_express_checkout">False</field>
-        <field name="support_manual_capture">none</field>
-        <field name="support_refund">none</field>
-        <field name="supported_country_ids"
-               eval="[Command.set([
-                         ref('base.fr'),
                      ])]"
         />
         <field name="supported_currency_ids"
@@ -2331,6 +2331,60 @@
         <field name="support_refund">none</field>
         <field name="supported_country_ids" eval="[Command.set([ref('base.om')])]" />
         <field name="supported_currency_ids" eval="[Command.set([ref('base.OMR')])]" />
+    </record>
+
+    <record id="payment_method_oney_3x-4x" model="payment.method">
+        <field name="name">Oney 3x-4x</field>
+        <field name="code">oney_3x-4x</field>
+        <field name="sequence">1000</field>
+        <field name="active">False</field>
+        <field name="image" type="bytes" file="payment/static/img/oney_3x-4x.png"/>
+        <field name="support_tokenization">False</field>
+        <field name="support_express_checkout">False</field>
+        <field name="support_manual_capture">none</field>
+        <field name="support_refund">none</field>
+        <field name="supported_country_ids"
+               eval="[Command.set([
+                        ref('base.be'),
+                        ref('base.de'),
+                        ref('base.es'),
+                        ref('base.fr'),
+                        ref('base.hu'),
+                        ref('base.it'),
+                        ref('base.pl'),
+                        ref('base.pt'),
+                        ref('base.ro'),
+                    ])]"
+        />
+        <field name="supported_currency_ids"
+               eval="[Command.set([
+                        ref('base.EUR'),
+                        ref('base.HUF'),
+                        ref('base.RON'),
+                    ])]"
+        />
+    </record>
+
+    <record id="payment_method_oney_financement_long" model="payment.method">
+        <field name="name">Oney Financement Long</field>
+        <field name="code">oney_financement_long</field>
+        <field name="sequence">1000</field>
+        <field name="active">False</field>
+        <field name="image" type="bytes" file="payment/static/img/oney_financement_long.png"/>
+        <field name="support_tokenization">False</field>
+        <field name="support_express_checkout">False</field>
+        <field name="support_manual_capture">none</field>
+        <field name="support_refund">none</field>
+        <field name="supported_country_ids"
+               eval="[Command.set([
+                         ref('base.fr'),
+                     ])]"
+        />
+        <field name="supported_currency_ids"
+               eval="[Command.set([
+                         ref('base.EUR'),
+                     ])]"
+        />
     </record>
 
     <record id="payment_method_online_banking_czech_republic" model="payment.method">
