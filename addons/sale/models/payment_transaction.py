@@ -100,12 +100,17 @@ class PaymentTransaction(models.Model):
                 (done_tx.sale_order_ids - confirmed_orders)._send_payment_succeeded_for_order_mail()
 
             auto_invoice = self.env["ir.config_parameter"].sudo().get_bool("sale.automatic_invoice")
-            if auto_invoice:
-                # Invoice the sales orders of confirmed transactions instead of only confirmed
-                # orders to create the invoice even if only a partial payment was made.
+            should_invoice = all(
+                order.currency_id.compare_amounts(order.amount_total, order.amount_paid) <= 0
+                for order in done_tx.sale_order_ids
+            )
+
+            if auto_invoice and should_invoice:
+                # Invoice the sales orders only when the full order amount is paid.
                 done_tx._invoice_sale_orders()
             super(PaymentTransaction, done_tx)._post_process()  # Post the invoices.
-            if auto_invoice and not self.env.context.get("skip_sale_auto_invoice_send"):
+
+            if auto_invoice and should_invoice and not self.env.context.get("skip_sale_auto_invoice_send"):
                 if self.env["ir.config_parameter"].sudo().get_bool("sale.async_emails") and (
                     send_invoice_cron := self.env.ref(
                         "sale.send_invoice_cron", raise_if_not_found=False
