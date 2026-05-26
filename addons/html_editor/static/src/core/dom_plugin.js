@@ -214,82 +214,7 @@ export class DomPlugin extends Plugin {
             this.dependencies.delete.deleteSelection();
         }
 
-        // 1. PREPARE THE NODES TO INSERT.
-        // ===============================
-
-        // A. Create the document fragment.
-        // --------------------------------
-
-        let fragment = this.document.createDocumentFragment();
-
-        if (typeof content === "string") {
-            fragment.textContent = content;
-        } else {
-            if (content.nodeType === Node.ELEMENT_NODE) {
-                this.processThrough("normalize_processors", content);
-            } else {
-                for (const child of children(content)) {
-                    this.processThrough("normalize_processors", child);
-                }
-            }
-            fragment.replaceChildren(content);
-        }
-
-        // B. Process the fragment.
-        // ------------------------
-
-        fragment = this.processThrough("fragment_to_insert_processors", fragment);
-
-        const elementsToIsolate = new Set();
-        // In case the html inserted is all contained in a single root <p> or
-        // <li> tag, we take the all content of the <p> or <li> and avoid
-        // inserting the <p> or <li>.
-        if (
-            fragment.childElementCount === 1 &&
-            (this.dependencies.baseContainer.isCandidateForBaseContainer(fragment.firstChild) ||
-                this.shouldUnwrap(fragment.firstChild))
-        ) {
-            fragment.replaceChildren(...childNodes(fragment.firstElementChild));
-        } else if (fragment.childElementCount > 1) {
-            // Grab the content of the first child block and isolate it.
-            for (const boundary of ["first", "last"]) {
-                const selection = this.dependencies.selection.getEditableSelection();
-                const block = closestBlock(selection.anchorNode);
-                const isAtBlockBoundary =
-                    boundary === "first"
-                        ? firstLeaf(block) === selection.anchorNode && selection.anchorOffset === 0
-                        : lastLeaf(block) === selection.focusNode &&
-                          selection.focusOffset === nodeSize(selection.focusNode);
-                const element = fragment[`${boundary}ElementChild`];
-                if (!isAtBlockBoundary && this.shouldUnwrap(element)) {
-                    elementsToIsolate.add(element);
-                    // Unwrap the deepest nested first <li> element in the
-                    // container to extract and paste the text content of the
-                    // list.
-                    if (isListItemElement(element)) {
-                        const deepestBlock = closestBlock(
-                            boundary === "first" ? firstLeaf(element) : lastLeaf(element)
-                        );
-                        this.dependencies.split.splitAroundUntil(deepestBlock, element);
-                        element.replaceChildren(...childNodes(deepestBlock));
-                    }
-                }
-            }
-        }
-
-        // Fill empty edge blocks to insert
-
-        // Empty blocks at the pasted fragment boundaries must contain a BR so
-        // the browser can place the cursor inside them after insertion.
-        const isInNonEditable = (node) =>
-            !!closestElement(node, "[contenteditable]")?.contentEditable === "false";
-        for (const leaf of [firstLeaf(fragment), lastLeaf(fragment)]) {
-            if (isBlock(leaf) && !isInNonEditable(leaf)) {
-                fillEmpty(leaf);
-            }
-        }
-
-        const nodesToInsert = childNodes(fragment);
+        const { nodesToInsert, elementsToIsolate } = this.prepareContentForInsertion(content);
         if (!nodesToInsert.length) {
             return nodesToInsert;
         }
@@ -303,7 +228,7 @@ export class DomPlugin extends Plugin {
         let context = this.prepareInsertionContext();
 
         // All the content needs to be isolated.
-        if (nodesToInsert.every((node) => elementsToIsolate.has(node))) {
+        if (nodesToInsert.every((node) => elementsToIsolate.includes(node))) {
             for (const currentNode of nodesToInsert) {
                 // TODO AGE: de-duplicate this part.
                 // A. ISOLATE AND INSERT BOUNDARY CONTENT.
@@ -335,7 +260,7 @@ export class DomPlugin extends Plugin {
         } else {
             let currentNode = nodesToInsert.shift();
             while (currentNode) {
-                const shouldIsolate = elementsToIsolate.has(currentNode);
+                const shouldIsolate = elementsToIsolate.includes(currentNode);
                 const insertedNodes = [];
                 if (shouldIsolate) {
                     // A. ISOLATE AND INSERT BOUNDARY CONTENT.
@@ -457,7 +382,7 @@ export class DomPlugin extends Plugin {
                 context.textNode?.remove();
                 // Prepare the next insertion.
                 const next = nodesToInsert.shift();
-                if (elementsToIsolate.has(next)) {
+                if (elementsToIsolate.includes(next)) {
                     // We need to prepare the insertion context again to move to
                     // the next leaf and make sure our reference is a text node.
                     const position = getDeepestEditablePosition(...rightPos(context.reference));
@@ -510,6 +435,91 @@ export class DomPlugin extends Plugin {
             );
         }
         return insertedContent;
+    }
+
+    /**
+     * Take content to insert and process it so it is ready to insert. Return a
+     * list of nodes to insert and a list of elements to isolate.
+     *
+     * @param {string | DocumentFragment | Element | null} content
+     * @returns {{ nodesToInsert: Node[], elementsToIsolate: Element[]}
+     */
+    prepareContentForInsertion(content) {
+        // A. Create the document fragment.
+        // --------------------------------
+
+        let fragment = this.document.createDocumentFragment();
+
+        if (typeof content === "string") {
+            fragment.textContent = content;
+        } else {
+            if (content.nodeType === Node.ELEMENT_NODE) {
+                this.processThrough("normalize_processors", content);
+            } else {
+                for (const child of children(content)) {
+                    this.processThrough("normalize_processors", child);
+                }
+            }
+            fragment.replaceChildren(content);
+        }
+
+        // B. Process the fragment.
+        // ------------------------
+
+        fragment = this.processThrough("fragment_to_insert_processors", fragment);
+
+        const elementsToIsolate = [];
+        // In case the html inserted is all contained in a single root <p> or
+        // <li> tag, we take the all content of the <p> or <li> and avoid
+        // inserting the <p> or <li>.
+        if (
+            fragment.childElementCount === 1 &&
+            (this.dependencies.baseContainer.isCandidateForBaseContainer(fragment.firstChild) ||
+                this.shouldUnwrap(fragment.firstChild))
+        ) {
+            fragment.replaceChildren(...childNodes(fragment.firstElementChild));
+        } else if (fragment.childElementCount > 1) {
+            // Grab the content of the first/last child blocks and isolate it.
+            for (const boundary of ["first", "last"]) {
+                const selection = this.dependencies.selection.getEditableSelection();
+                const block = closestBlock(selection.anchorNode);
+                const isAtBlockBoundary =
+                    boundary === "first"
+                        ? firstLeaf(block) === selection.anchorNode && selection.anchorOffset === 0
+                        : lastLeaf(block) === selection.focusNode &&
+                          selection.focusOffset === nodeSize(selection.focusNode);
+                const element = fragment[`${boundary}ElementChild`];
+                if (!isAtBlockBoundary && this.shouldUnwrap(element)) {
+                    // TODO AGE: see if this should just be unwrapped here so we
+                    // can insert like any other node.
+                    elementsToIsolate.push(element);
+                    // Unwrap the deepest nested first <li> element in the
+                    // container to extract and paste the text content of the
+                    // list.
+                    if (isListItemElement(element)) {
+                        const deepestBlock = closestBlock(
+                            boundary === "first" ? firstLeaf(element) : lastLeaf(element)
+                        );
+                        this.dependencies.split.splitAroundUntil(deepestBlock, element);
+                        element.replaceChildren(...childNodes(deepestBlock));
+                    }
+                }
+            }
+        }
+
+        // Fill empty edge blocks to insert
+
+        // Empty blocks at the pasted fragment boundaries must contain a BR so
+        // the browser can place the cursor inside them after insertion.
+        const isInNonEditable = (node) =>
+            !!closestElement(node, "[contenteditable]")?.contentEditable === "false";
+        for (const leaf of [firstLeaf(fragment), lastLeaf(fragment)]) {
+            if (isBlock(leaf) && !isInNonEditable(leaf)) {
+                fillEmpty(leaf);
+            }
+        }
+
+        return { nodesToInsert: childNodes(fragment), elementsToIsolate };
     }
 
     /**
