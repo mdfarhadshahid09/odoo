@@ -276,7 +276,7 @@ export class DomPlugin extends Plugin {
      * list of nodes to insert.
      *
      * @param {string | DocumentFragment | Element | null} content
-     * @returns {Node[]}
+     * @returns {(Node|"newline")[]}
      */
     prepareContentForInsertion(content) {
         // A. Create the document fragment.
@@ -301,6 +301,8 @@ export class DomPlugin extends Plugin {
         // ------------------------
 
         fragment = this.processThrough("fragment_to_insert_processors", fragment);
+
+        let indexForNewline = -1;
 
         // In case the html inserted is all contained in a single root <p> or
         // <li> tag, we take the all content of the <p> or <li> and avoid
@@ -329,10 +331,7 @@ export class DomPlugin extends Plugin {
                         isFirst
                     );
                     if (didIsolateFirst) {
-                        // TODO AGE: find a better way to mark these points.
-                        const marker = this.document.createElement("span");
-                        marker.dataset.insertNewline = true;
-                        element.before(marker);
+                        indexForNewline = childNodeIndex(element);
                     }
                     unwrapContents(element);
                     didIsolateFirst = isFirst;
@@ -352,14 +351,19 @@ export class DomPlugin extends Plugin {
             }
         }
 
-        return childNodes(fragment);
+        const nodesToInsert = childNodes(fragment);
+        if (indexForNewline > -1) {
+            nodesToInsert.splice(indexForNewline, 0, "newline");
+        }
+
+        return nodesToInsert;
     }
 
     /**
      * Take a list of nodes to insert and insert them in the DOM at selection.
      * Return the list of inserted nodes.
      *
-     * @param {Node[]} nodesToInsert
+     * @param {(Node | "newline")[]} nodesToInsert
      * @returns {Node[]}
      */
     insertPreparedContent(nodesToInsert) {
@@ -368,7 +372,7 @@ export class DomPlugin extends Plugin {
         let currentNode = nodesToInsert.shift();
         while (currentNode) {
             const insertedNodes = [];
-            if (currentNode.dataset?.insertNewline) {
+            if (currentNode === "newline") {
                 // If all the HTML has been isolated, we force a split of the parent
                 // element to have the needed new line in the final result
                 const nextSibling = context.reference.nextSibling;
