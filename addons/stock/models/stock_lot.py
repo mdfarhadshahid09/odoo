@@ -157,11 +157,64 @@ class StockLot(models.Model):
             lot.delivery_ids = delivery_ids_by_lot.get(lot.id, [])
             lot.delivery_count = len(lot.delivery_ids)
 
+    def _get_partner_from_move_line(self, line):
+        return line.picking_id.partner_id or line.move_id.partner_id
+
     def _compute_partner_ids(self):
-        delivery_ids_by_lot = self._find_delivery_ids_by_lot()
+        all_lot_ids = set(self.ids)
+        parent_map = defaultdict(set)
+        queue = list(self.ids)
+        while queue:
+            base_domain = Domain([('lot_id', 'in', queue), ('state', '=', 'done')])
+            outgoing_domain = Domain(self._get_outgoing_domain())
+            customer_domain = Domain([
+                '|',
+                ('location_id.usage', '=', 'customer'),
+                ('location_dest_id.usage', '=', 'customer')
+            ])
+
+            final_domain = base_domain & Domain.OR([outgoing_domain, customer_domain])
+            move_lines = self.env['stock.move.line'].search(final_domain)
+            queue = []
+            for line in move_lines:
+                lot_id = line.lot_id.id
+                produce_line_lot_ids = line.produce_line_ids.lot_id.ids
+                if produce_line_lot_ids:
+                    for child_lot_id in produce_line_lot_ids:
+                        parent_map[child_lot_id].add(lot_id)
+                    next_lots = set(produce_line_lot_ids) - all_lot_ids
+                    all_lot_ids.update(next_lots)
+                    queue.extend(next_lots)
+
+        move_lines = self.env['stock.move.line'].search([
+            ('lot_id', 'in', list(all_lot_ids)),
+            ('state', '=', 'done'),
+            '|',
+            ('location_id.usage', '=', 'customer'),
+            ('location_dest_id.usage', '=', 'customer'),
+        ])
+
+        balances = defaultdict(lambda: defaultdict(float))
+        for line in move_lines:
+            partner = self._get_partner_from_move_line(line)
+            if not partner:
+                continue
+            qty = line.quantity if line.location_dest_id.usage == 'customer' else -line.quantity
+            balances[line.lot_id.id][partner] += qty
+
+        lots_to_propagate = list(parent_map.keys())
+        while lots_to_propagate:
+            child_id = lots_to_propagate.pop(0)
+            if child_id in parent_map:
+                for parent_id in parent_map[child_id]:
+                    for partner, qty in balances[child_id].items():
+                        balances[parent_id][partner] += qty
+                    if parent_id in parent_map and parent_id not in lots_to_propagate:
+                        lots_to_propagate.append(parent_id)
+
         for lot in self:
-            if delivery_ids_by_lot.get(lot.id, []):
-                lot.partner_ids = self.env['stock.picking'].browse(delivery_ids_by_lot[lot.id]).sorted(key='date_done', reverse=True).partner_id
+            if lot.id in balances:
+                lot.partner_ids = [p.id for p, q in balances[lot.id].items() if q > 0]
             else:
                 lot.partner_ids = False
 
