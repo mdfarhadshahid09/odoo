@@ -984,35 +984,43 @@ class StackMap[K, T](MutableMapping[K, T]):
 
 class OrderedSet[T](MutableSet[T]):
     """ A set collection that remembers the elements first insertion order. """
-    __slots__ = ['_map']
+    __slots__ = ['__map']
 
     def __init__(self, elems: Iterable[T] = ()):
-        self._map: dict[T, None] = dict.fromkeys(elems)
+        self.__map: dict[T, None] = dict.fromkeys(elems)
 
     def __contains__(self, elem):
-        return elem in self._map
+        return elem in self.__map
 
     def __iter__(self):
-        return iter(self._map)
+        return iter(self.__map)
 
     def __reversed__(self):
-        return reversed(self._map)
+        return reversed(self.__map)
 
     def __len__(self):
-        return len(self._map)
+        return len(self.__map)
 
     def add(self, elem):
-        self._map[elem] = None
+        self.__map[elem] = None
 
     def discard(self, elem):
-        self._map.pop(elem, None)
+        self.__map.pop(elem, None)
 
     def update(self, elems):
-        self._map.update(zip(elems, itertools.repeat(None)))
+        self.__map.update(zip(elems, itertools.repeat(None)))
 
     def difference_update(self, elems):
         for elem in elems:
             self.discard(elem)
+
+    def pop(self):
+        key = next(reversed(self.__map))
+        del self.__map[key]
+        return key
+
+    def clear(self):
+        self.__map.clear()
 
     def __repr__(self):
         return f'{type(self).__name__}({list(self)!r})'
@@ -1022,7 +1030,7 @@ class OrderedSet[T](MutableSet[T]):
 
     def copy(self):
         new_set = OrderedSet()
-        new_set._map = self._map.copy()  # Atomic dict copy
+        new_set.__map = self.__map.copy()  # Atomic dict copy
         return new_set
 
 
@@ -1034,7 +1042,7 @@ class LastOrderedSet[T](OrderedSet[T]):
 
     def copy(self):
         new_set = LastOrderedSet()
-        new_set._map = self._map.copy()  # Atomic dict copy
+        new_set.__map = self.__map.copy()  # Atomic dict copy
         return new_set
 
 
