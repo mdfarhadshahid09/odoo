@@ -76,10 +76,18 @@ class ResPartner(models.Model):
         return iap_data
 
     @api.model
+    def _iap_add_duns_additional_identifiers(self, iap_data):
+        if iap_data.get('duns'):
+            existing_identifiers = iap_data.pop('additional_identifiers', {})
+
+            iap_data['additional_identifiers'] = {**existing_identifiers, 'DUNS': iap_data['duns']}
+
+    @api.model
     def _format_data_company(self, iap_data):
         self._iap_replace_location_codes(iap_data)
         self._iap_replace_industry_code(iap_data)
         self._iap_replace_language_codes(iap_data)
+        self._iap_add_duns_additional_identifiers(iap_data)
         return iap_data
 
     @api.model
