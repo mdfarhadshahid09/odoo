@@ -216,7 +216,7 @@ export class DomPlugin extends Plugin {
 
         // Prepare the content for insertion.
 
-        const { nodesToInsert, elementsToIsolate } = this.prepareContentForInsertion(content);
+        const nodesToInsert = this.prepareContentForInsertion(content);
         if (!nodesToInsert.length) {
             return nodesToInsert;
         }
@@ -224,7 +224,7 @@ export class DomPlugin extends Plugin {
         // Insert the content.
 
         this.trigger("on_will_insert_handlers", nodesToInsert);
-        let insertedContent = this.insertPreparedContent(nodesToInsert, elementsToIsolate);
+        let insertedContent = this.insertPreparedContent(nodesToInsert);
         this.trigger("on_inserted_handlers", insertedContent);
 
         // Clean up.
@@ -272,10 +272,10 @@ export class DomPlugin extends Plugin {
 
     /**
      * Take content to insert and process it so it is ready to insert. Return a
-     * list of nodes to insert and a list of elements to isolate.
+     * list of nodes to insert.
      *
      * @param {string | DocumentFragment | Element | null} content
-     * @returns {{ nodesToInsert: Node[], elementsToIsolate: Element[]}
+     * @returns {Node[]}
      */
     prepareContentForInsertion(content) {
         // A. Create the document fragment.
@@ -301,7 +301,6 @@ export class DomPlugin extends Plugin {
 
         fragment = this.processThrough("fragment_to_insert_processors", fragment);
 
-        const elementsToIsolate = [];
         // In case the html inserted is all contained in a single root <p> or
         // <li> tag, we take the all content of the <p> or <li> and avoid
         // inserting the <p> or <li>.
@@ -313,6 +312,7 @@ export class DomPlugin extends Plugin {
             fragment.replaceChildren(...childNodes(fragment.firstElementChild));
         } else if (fragment.childElementCount > 1) {
             // Grab the content of the first/last child blocks and isolate it.
+            let didIsolateFirst = false;
             for (const boundary of ["first", "last"]) {
                 const selection = this.dependencies.selection.getEditableSelection();
                 const block = closestBlock(selection.anchorNode);
@@ -323,9 +323,6 @@ export class DomPlugin extends Plugin {
                           selection.focusOffset === nodeSize(selection.focusNode);
                 const element = fragment[`${boundary}ElementChild`];
                 if (!isAtBlockBoundary && this.shouldUnwrap(element)) {
-                    // TODO AGE: see if this should just be unwrapped here so we
-                    // can insert like any other node.
-                    elementsToIsolate.push(element);
                     // Unwrap the deepest nested first <li> element in the
                     // container to extract and paste the text content of the
                     // list.
@@ -335,6 +332,15 @@ export class DomPlugin extends Plugin {
                         );
                         this.dependencies.split.splitAroundUntil(deepestBlock, element);
                         element.replaceChildren(...childNodes(deepestBlock));
+                    }
+                    unwrapContents(element);
+                    if (didIsolateFirst) {
+                        // TODO AGE: find a better way to mark these points.
+                        const marker = this.document.createElement("span");
+                        marker.dataset.insertNewline = true;
+                        element.before(marker);
+                    } else {
+                        didIsolateFirst = true;
                     }
                 }
             }
@@ -352,75 +358,36 @@ export class DomPlugin extends Plugin {
             }
         }
 
-        return { nodesToInsert: childNodes(fragment), elementsToIsolate };
+        return childNodes(fragment);
     }
 
     /**
-     * Take a list of nodes to insert and a list of elements to isolate, and
-     * insert them in the DOM at selection. Return the list of inserted nodes.
+     * Take a list of nodes to insert and insert them in the DOM at selection.
+     * Return the list of inserted nodes.
      *
      * @param {Node[]} nodesToInsert
-     * @param {Element[]} elementsToIsolate
      * @returns {Node[]}
      */
-    insertPreparedContent(nodesToInsert, elementsToIsolate) {
+    insertPreparedContent(nodesToInsert) {
         const insertedContent = [];
         let context = this.prepareInsertionContext();
-
-        // All the content needs to be isolated.
-        if (nodesToInsert.every((node) => elementsToIsolate.includes(node))) {
-            for (const currentNode of nodesToInsert) {
-                // TODO AGE: de-duplicate this part.
-                // A. ISOLATE AND INSERT BOUNDARY CONTENT.
-                // ---------------------------------------
-                const children = childNodes(currentNode);
-                if (children.length) {
-                    for (const child of context.insertBefore
-                        ? [...children].reverse()
-                        : [...children]) {
-                        context.reference[context.insertBefore ? "before" : "after"](child);
-                        context.reference = child;
-                    }
-                    insertedContent.push(...children);
-                    context.insertBefore = false;
-                }
-            }
-            // If all the HTML has been isolated, we force a split of the parent
-            // element to have the needed new line in the final result
-            const nextSibling = context.reference.nextSibling;
-            if (this.dependencies.split.isUnsplittable(closestBlock(nextSibling))) {
-                const [targetNode, targetOffset] = [nextSibling, 0];
-                this.dependencies.lineBreak.insertLineBreakNode({ targetNode, targetOffset });
-            } else {
-                // If we arrive here, the o_enter index should always be 0.
-                const targetNode = nextSibling.parentElement;
-                const targetOffset = childNodes(targetNode).indexOf(nextSibling);
-                this.dependencies.split.splitBlockNode({ targetNode, targetOffset });
-            }
-            return insertedContent;
-        }
-
         let currentNode = nodesToInsert.shift();
         while (currentNode) {
-            const shouldIsolate = elementsToIsolate.includes(currentNode);
             const insertedNodes = [];
-            if (shouldIsolate) {
-                // A. ISOLATE AND INSERT BOUNDARY CONTENT.
-                // ---------------------------------------
-                const children = childNodes(currentNode);
-                if (children.length) {
-                    for (const child of context.insertBefore
-                        ? [...children].reverse()
-                        : [...children]) {
-                        context.reference[context.insertBefore ? "before" : "after"](child);
-                        context.reference = child;
-                    }
-                    insertedNodes.push(...children);
-                    context.insertBefore = false;
+            if (currentNode.dataset?.insertNewline) {
+                // If all the HTML has been isolated, we force a split of the parent
+                // element to have the needed new line in the final result
+                const nextSibling = context.reference.nextSibling;
+                if (this.dependencies.split.isUnsplittable(closestBlock(nextSibling))) {
+                    const [targetNode, targetOffset] = [nextSibling, 0];
+                    this.dependencies.lineBreak.insertLineBreakNode({ targetNode, targetOffset });
+                } else {
+                    // If we arrive here, the o_enter index should always be 0.
+                    const targetNode = nextSibling.parentElement;
+                    const targetOffset = childNodes(targetNode).indexOf(nextSibling);
+                    this.dependencies.split.splitBlockNode({ targetNode, targetOffset });
                 }
             } else {
-                // B. INSERT THE MIDDLE NODES.
-                // ---------------------------
                 const fragment = this.document.createDocumentFragment();
                 fragment.replaceChildren(currentNode);
                 while (fragment.hasChildNodes()) {
@@ -428,8 +395,9 @@ export class DomPlugin extends Plugin {
                         isBlock(fragment.firstChild) &&
                         !allowsParagraphRelatedElements(context.reference)
                     ) {
-                        // Split blocks at the edges if inserting new blocks (preventing
-                        // <p><p>text</p></p> or <li><li>text</li></li> scenarios).
+                        // Split blocks at the edges if inserting new blocks
+                        // (preventing <p><p>text</p></p> or <li><li>text</li></li>
+                        // scenarios).
                         let nextRef = context.reference;
                         while (nextRef && !this.isParentCompatible(nextRef, fragment.firstChild)) {
                             context.reference = nextRef;
@@ -502,20 +470,19 @@ export class DomPlugin extends Plugin {
                     }
                     insertedNodes.push(nodeToInsert);
                 }
+                insertedContent.push(...insertedNodes);
+                context.reference = insertedNodes.at(-1);
+                // Now we've inserted content, remove the empty text node created earlier.
+                context.textNode?.remove();
             }
-            insertedContent.push(...insertedNodes);
-            context.reference = insertedNodes.at(-1);
-            // Now we've inserted content, remove the empty text node created earlier.
-            context.textNode?.remove();
             // Prepare the next insertion.
-            const next = nodesToInsert.shift();
-            if (elementsToIsolate.includes(next)) {
-                // We need to prepare the insertion context again to move to
-                // the next leaf and make sure our reference is a text node.
+            currentNode = nodesToInsert.shift();
+            if (currentNode && !isBlock(currentNode)) {
+                // We need to prepare the insertion context again to move to the
+                // next leaf and make sure our reference is a text node.
                 const position = getDeepestEditablePosition(...rightPos(context.reference));
                 context = this.prepareInsertionContext(position);
             }
-            currentNode = next;
         }
         return insertedContent;
     }
