@@ -63,7 +63,7 @@ import { isHtmlContentSupported } from "@html_editor/core/selection_plugin";
  *
  * @typedef {((fragment: DocumentFragment) => DocumentFragment)[]} fragment_to_insert_processors
  * @typedef {((nodeToInsert: Node, reference: HTMLElement) => Node)[]} node_to_insert_processors
- * @typedef {((element: Element, boundary: "first"|"last") => Element)[]} element_to_isolate_processors
+ * @typedef {((element: Element, isFirst: boolean) => Element)[]} element_to_isolate_processors
  *
  * @typedef {((el: HTMLElement) => boolean)[]} are_inlines_allowed_at_root_predicates
  *
@@ -314,30 +314,28 @@ export class DomPlugin extends Plugin {
         } else if (fragment.childElementCount > 1) {
             // Grab the content of the first/last child blocks and isolate it.
             let didIsolateFirst = false;
-            for (const boundary of ["first", "last"]) {
-                const selection = this.dependencies.selection.getEditableSelection();
-                const block = closestBlock(selection.anchorNode);
-                const isAtBlockBoundary =
-                    boundary === "first"
-                        ? firstLeaf(block) === selection.anchorNode && selection.anchorOffset === 0
-                        : lastLeaf(block) === selection.focusNode &&
-                          selection.focusOffset === nodeSize(selection.focusNode);
-                let element = fragment[`${boundary}ElementChild`];
+            for (const isFirst of [true, false]) {
+                const { anchorNode, anchorOffset } =
+                    this.dependencies.selection.getEditableSelection();
+                const block = closestBlock(anchorNode);
+                const isAtBlockBoundary = isFirst
+                    ? firstLeaf(block) === anchorNode && anchorOffset === 0
+                    : lastLeaf(block) === anchorNode && anchorOffset === nodeSize(anchorNode);
+                let element = isFirst ? fragment.firstElementChild : fragment.lastElementChild;
                 if (!isAtBlockBoundary && this.shouldUnwrap(element)) {
                     element = this.processThrough(
                         "element_to_isolate_processors",
                         element,
-                        boundary
+                        isFirst
                     );
-                    unwrapContents(element);
                     if (didIsolateFirst) {
                         // TODO AGE: find a better way to mark these points.
                         const marker = this.document.createElement("span");
                         marker.dataset.insertNewline = true;
                         element.before(marker);
-                    } else {
-                        didIsolateFirst = true;
                     }
+                    unwrapContents(element);
+                    didIsolateFirst = isFirst;
                 }
             }
         }

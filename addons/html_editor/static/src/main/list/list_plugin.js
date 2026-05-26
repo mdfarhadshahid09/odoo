@@ -1430,12 +1430,12 @@ export class ListPlugin extends Plugin {
      * and paste the text content of the list.
      *
      * @param {Element} element
-     * @param {"first" | "last"} boundary
+     * @param {boolean} isFirst
      * @returns {Element}
      */
-    handleIsolateElement(element, boundary) {
+    handleIsolateElement(element, isFirst) {
         if (isListItemElement(element)) {
-            const leaf = boundary === "first" ? firstLeaf(element) : lastLeaf(element);
+            const leaf = isFirst ? firstLeaf(element) : lastLeaf(element);
             const deepestBlock = closestBlock(leaf);
             this.dependencies.split.splitAroundUntil(deepestBlock, element);
             element.replaceChildren(...childNodes(deepestBlock));
