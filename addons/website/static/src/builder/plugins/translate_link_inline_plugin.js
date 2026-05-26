@@ -8,7 +8,10 @@ export class TranslateLinkInlinePlugin extends Plugin {
     resources = {
         on_link_created_handlers: (linkEl) => linkEl.classList.add("o_translate_inline"),
         node_to_insert_processors: (nodeToInsert) => {
-            this.markTranslateInline(closestElement(nodeToInsert));
+            const element = closestElement(nodeToInsert);
+            if (element) {
+                this.markTranslateInline(element);
+            }
             return nodeToInsert;
         },
         on_media_replaced_handlers: ({ newMediaEl }) => {

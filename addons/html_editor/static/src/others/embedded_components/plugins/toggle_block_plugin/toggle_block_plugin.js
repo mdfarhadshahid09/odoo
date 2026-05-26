@@ -406,8 +406,11 @@ export class ToggleBlockPlugin extends Plugin {
      * copies.
      */
     handleInsert(nodeToInsert) {
-        const insertedToggles = selectElements(closestElement(nodeToInsert), toggleSelector);
-        this.generateUniqueIds(insertedToggles);
+        const element = closestElement(nodeToInsert);
+        if (element) {
+            const insertedToggles = selectElements(element, toggleSelector);
+            this.generateUniqueIds(insertedToggles);
+        }
         return nodeToInsert;
     }
 
