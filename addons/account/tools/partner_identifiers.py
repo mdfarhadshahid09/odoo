@@ -272,6 +272,14 @@ IDENTIFIERS_METADATA = {
         'category': 'VAT',
         'countries': ['EE'],
     },
+    'ES_EN': {
+        'sequence': 10,
+        'label': _lt('IRUS'),
+        'help': _lt('Identificador Registral Único de la Sociedad'),
+        'placeholder': '0123456789012',
+        'category': 'EN',
+        'countries': ['ES'],
+    },
     'ES_VAT': {  # NIF
         'scheme': '9920',
         'placeholder': 'ESA12345674',
