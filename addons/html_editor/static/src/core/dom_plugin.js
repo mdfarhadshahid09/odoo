@@ -63,6 +63,7 @@ import { isHtmlContentSupported } from "@html_editor/core/selection_plugin";
  *
  * @typedef {((fragment: DocumentFragment) => DocumentFragment)[]} fragment_to_insert_processors
  * @typedef {((nodeToInsert: Node, reference: HTMLElement) => Node)[]} node_to_insert_processors
+ * @typedef {((element: Element, boundary: "first"|"last") => Element)[]} element_to_isolate_processors
  *
  * @typedef {((el: HTMLElement) => boolean)[]} are_inlines_allowed_at_root_predicates
  *
@@ -321,18 +322,13 @@ export class DomPlugin extends Plugin {
                         ? firstLeaf(block) === selection.anchorNode && selection.anchorOffset === 0
                         : lastLeaf(block) === selection.focusNode &&
                           selection.focusOffset === nodeSize(selection.focusNode);
-                const element = fragment[`${boundary}ElementChild`];
+                let element = fragment[`${boundary}ElementChild`];
                 if (!isAtBlockBoundary && this.shouldUnwrap(element)) {
-                    // Unwrap the deepest nested first <li> element in the
-                    // container to extract and paste the text content of the
-                    // list.
-                    if (isListItemElement(element)) {
-                        const deepestBlock = closestBlock(
-                            boundary === "first" ? firstLeaf(element) : lastLeaf(element)
-                        );
-                        this.dependencies.split.splitAroundUntil(deepestBlock, element);
-                        element.replaceChildren(...childNodes(deepestBlock));
-                    }
+                    element = this.processThrough(
+                        "element_to_isolate_processors",
+                        element,
+                        boundary
+                    );
                     unwrapContents(element);
                     if (didIsolateFirst) {
                         // TODO AGE: find a better way to mark these points.

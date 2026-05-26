@@ -190,6 +190,7 @@ export class ListPlugin extends Plugin {
         clipboard_content_processors: this.processContentForClipboard.bind(this),
         fragment_to_insert_within_pre_processors: this.insertListWithinPre.bind(this),
         fragment_to_insert_processors: this.handleInsert.bind(this),
+        element_to_isolate_processors: this.handleIsolateElement.bind(this),
 
         /** Overrides */
         delete_backward_overrides: this.handleDeleteBackward.bind(this),
@@ -1422,5 +1423,23 @@ export class ListPlugin extends Plugin {
             unwrapContents(fragment.lastChild);
         }
         return fragment;
+    }
+
+    /**
+     * Unwrap the deepest nested first <li> element in the container to extract
+     * and paste the text content of the list.
+     *
+     * @param {Element} element
+     * @param {"first" | "last"} boundary
+     * @returns {Element}
+     */
+    handleIsolateElement(element, boundary) {
+        if (isListItemElement(element)) {
+            const leaf = boundary === "first" ? firstLeaf(element) : lastLeaf(element);
+            const deepestBlock = closestBlock(leaf);
+            this.dependencies.split.splitAroundUntil(deepestBlock, element);
+            element.replaceChildren(...childNodes(deepestBlock));
+        }
+        return element;
     }
 }
