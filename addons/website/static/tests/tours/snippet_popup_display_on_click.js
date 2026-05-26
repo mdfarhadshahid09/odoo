@@ -108,7 +108,7 @@ registerWebsitePreviewTour(
         },
         {
             content: "Wait form is patched",
-            trigger: ":iframe form#contactus_form input[name=company]:value(yourcompany)",
+            trigger: ":iframe form#contactus_form input[name=Company]:value(yourcompany)",
         },
         clickOnElement("text image snippet button", ":iframe .s_text_image .btn-secondary"),
         {
