@@ -139,8 +139,12 @@ class HrEmployee(models.Model):
         help="Categorize your Employees by type. This field also has an impact on contracts. Only Employees, Students and Trainee will have contract history.")
 
     job_id = fields.Many2one(tracking=True)
+
+    def _child_ids_domain(self):
+        return [('active', '=', True)]
+
     # employee in company
-    child_ids = fields.One2many('hr.employee', 'parent_id', string='Direct subordinates')
+    child_ids = fields.One2many('hr.employee', 'parent_id', string='Direct subordinates', domain=_child_ids_domain)
     category_ids = fields.Many2many(
         'hr.employee.category', 'employee_category_rel',
         'employee_id', 'category_id', groups="hr.group_hr_user",

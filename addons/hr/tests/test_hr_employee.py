@@ -524,6 +524,27 @@ class TestHrEmployee(TestHrCommon):
         self.assertTrue(days)
         self.assertFalse(days['2025-01-04'])
 
+    def test_exclude_archived_employees_from_direct_subordinate_filter(self):
+        """
+        Test that by default, only managers with at least one active subordinate
+        should be returned.
+        """
+        self.env['hr.employee'].search([]).unlink()
+        employee_1, employee_2 = self.env['hr.employee'].create([
+            {'name': 'first employee'},
+            {'name': 'second employee'}
+        ])
+        # assign employee_1 as manager of employee_2
+        employee_2.parent_id = employee_1
+
+        # employee_1 has one active subordinate — should appear in results
+        result = self.env['hr.employee'].search([('child_ids', '!=', False)])
+        self.assertEqual(len(result), 1)
+
+        employee_2.active = False
+        # employee_2 is archived — employee_1 should no longer appear
+        result = self.env['hr.employee'].search([('child_ids', '!=', False)])
+        self.assertEqual(len(result), 0)
 
 @tagged('-at_install', 'post_install')
 class TestHrEmployeeLinks(HttpCase):
