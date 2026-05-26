@@ -214,24 +214,33 @@
                                                 name="action_import_mailing_contacts" title="Import Mailing Contacts"/>
                                         </div>
                                     </div>
-                                    <div class="col-md-auto flex-grow-1 pt-1" invisible="mailing_on_mailing_list or not mailing_model_id">
-                                        <field name="mailing_domain" widget="mass_mailing_domain"
-                                            options="{'model': 'mailing_model_real', 'foldable': True}"
-                                            readonly="state in ('sending', 'done')"/>
-                                        <field name="use_exclusion_list" invisible="1"/> <!-- Used by `mass_mailing_domain` -->
+                                    <div class="col-md-3 d-flex flex-row" invisible="mailing_on_mailing_list">
+                                        <field name="use_exclusion_list" widget="boolean" class="me-2 form-switch"
+                                            readonly="state in ('sending', 'done')"
+                                            help="Exclude blacklisted emails from receiving the mailing"/>
+                                        <label for="use_exclusion_list" string="Exclude blacklisted"/>
                                     </div>
-                                    <div invisible="mailing_on_mailing_list" class="col-md-auto o_mailing_filter_width flex-shrink-1" title="Save as favorite">
-                                        <field name="mailing_filter_id" placeholder="Reload a favorite filter" nolabel="1"
-                                               class="o_mailing_filter_readonly_width" widget="mailing_filter"
-                                               options="{'no_create': 1, 'no_open': 1, 'domain_field': 'mailing_domain', 'model_field': 'mailing_model_id'}"
-                                               readonly="state in ('sending', 'done')"/>
-                                    </div>
-                                    <field name="mailing_filter_count" invisible="1"/>
                                 </div>
 
                                 <field name="mailing_model_name" invisible="1"/>
                                 <field name="mailing_on_mailing_list" invisible="1"/>
                                 <field name="mailing_model_real" invisible="1"/>
+                            </div>
+                            <label for="mailing_domain" string="Domain" invisible="mailing_on_mailing_list or not mailing_model_id"/>
+                            <div name="mailing_domain_container" class="row" invisible="mailing_on_mailing_list or not mailing_model_id">
+                                <div class="col-md-auto flex-grow-1 pt-1">
+                                    <field name="mailing_domain" widget="mass_mailing_domain"
+                                        options="{'model': 'mailing_model_real', 'foldable': True}"
+                                        readonly="state in ('sending', 'done')"/>
+                                    <field name="use_exclusion_list" invisible="1"/> <!-- Used by `mass_mailing_domain` -->
+                                </div>
+                                <div class="col-md-auto o_mailing_filter_width flex-shrink-1" title="Save as favorite">
+                                    <field name="mailing_filter_id" placeholder="Reload a favorite filter" nolabel="1"
+                                            class="o_mailing_filter_readonly_width" widget="mailing_filter"
+                                            options="{'no_create': 1, 'no_open': 1, 'domain_field': 'mailing_domain', 'model_field': 'mailing_model_id'}"
+                                            readonly="state in ('sending', 'done')"/>
+                                </div>
+                                <field name="mailing_filter_count" invisible="1"/>
                             </div>
                         </group>
                         <notebook>
@@ -349,7 +358,6 @@
                                             Create an Alternative Version
                                         </button>
                                     </div>
-
                                 </group>
                             </page>
                         </notebook>
