@@ -245,7 +245,7 @@ export class ImagePlugin extends Plugin {
         this.dependencies.history.addStep();
     }
 
-    previewImage() {
+    async previewImage() {
         const targetedImg = this.getTargetedImage();
         if (!targetedImg) {
             return;
@@ -257,8 +257,12 @@ export class ImagePlugin extends Plugin {
             defaultSource: targetedImg.src,
             downloadUrl: targetedImg.src,
         };
-        this.document.getSelection().collapseToEnd();
-        this.fileViewer.open(fileModel);
+        const onCloseViewer = () => {
+            this.dependencies.selection.focusEditable();
+        };
+        await this.fileViewer.open(fileModel, undefined, onCloseViewer);
+        const selection = this.document.getSelection();
+        selection.removeAllRanges();
     }
 
     deleteImage() {
