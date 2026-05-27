@@ -7,6 +7,7 @@ declare module "models" {
         outOfOfficeDateEndText: Readonly<string>;
     }
     export interface ResUsers {
+        on_public_leave: boolean;
         outOfOfficeDateEndText: Readonly<string>;
     }
 }
