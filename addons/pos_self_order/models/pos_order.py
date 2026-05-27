@@ -18,11 +18,22 @@ class PosOrder(models.Model):
         ('kiosk', 'Self-Order Kiosk')
     ])
 
+    def _send_order_receipt(self):
+        # Override this method to send the receipt for paid self-orders
+        # through different channels such as SMS, WhatsApp, etc.
+        self.ensure_one()
+        pass
+
     def write(self, vals):
         if 'table_id' in vals and self.self_ordering_table_id:
             # Clear stale self-order table link when the order is transferred to a new table.
             vals['self_ordering_table_id'] = vals['table_id']
-        return super().write(vals)
+        res = super().write(vals)
+        if res and vals.get('state') == 'paid':
+            for order in self:
+                if order.source in ['mobile', 'kiosk'] and order.preset_id.available_in_self and order.preset_id.identification != 'none':
+                    order._send_order_receipt()
+        return res
 
     @api.model
     def _load_pos_self_data_domain(self, data, config):
