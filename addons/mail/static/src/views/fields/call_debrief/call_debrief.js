@@ -3,11 +3,11 @@ import {
     onWillStart,
     onWillUpdateProps,
     onWillUnmount,
+    proxy,
     signal,
 } from "@odoo/owl";
 import {
     useLayoutEffect,
-    useState,
     useExternalListener,
 } from "@web/owl2/utils";
 import { CallDebriefTimeline } from "@mail/views/fields/call_debrief/call_debrief_timeline";
@@ -37,7 +37,7 @@ export class CallDebrief extends Component {
         this.mediaPlayer = signal(null);
 
         this.orm = useService("orm");
-        this.state = useState({
+        this.state = proxy({
             currentTime: 0,
             mediaSegments: [],
             currentSegment: undefined,
