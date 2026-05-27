@@ -3,11 +3,11 @@ import {
     onWillStart,
     onWillUpdateProps,
     onWillUnmount,
+    signal,
 } from "@odoo/owl";
 import {
     useLayoutEffect,
     useState,
-    useRef,
     useExternalListener,
 } from "@web/owl2/utils";
 import { CallDebriefTimeline } from "@mail/views/fields/call_debrief/call_debrief_timeline";
@@ -34,7 +34,7 @@ export class CallDebrief extends Component {
         this.skipNextTimeUpdate = false;
         this.isSwitchingSegment = false;
 
-        this.mediaPlayerRef = useRef("mediaPlayer");
+        this.mediaPlayer = signal(null);
 
         this.orm = useService("orm");
         this.state = useState({
@@ -81,7 +81,7 @@ export class CallDebrief extends Component {
                 this.state.volume,
                 this.state.isMuted,
                 this.state.currentSegment, // Re-apply settings when media element is replaced
-                this.mediaPlayerRef.el,
+                this.mediaPlayer(),
             ]
         );
     }
@@ -245,18 +245,20 @@ export class CallDebrief extends Component {
             this.state.currentSegment = targetSegment;
             this.onMediaLoadedCallback = () => {
                 this.isSwitchingSegment = false;
-                if (this.mediaPlayerRef.el) {
-                    this.mediaPlayerRef.el.currentTime = relativeTime;
+                const mediaPlayer = this.mediaPlayer();
+                if (mediaPlayer) {
+                    mediaPlayer.currentTime = relativeTime;
                     if (autoplay) {
-                        this.mediaPlayerRef.el.play().catch(() => {});
+                        mediaPlayer.play().catch(() => {});
                     }
                 }
             };
         } else {
-            if (this.mediaPlayerRef.el) {
-                this.mediaPlayerRef.el.currentTime = relativeTime;
+            const mediaPlayer = this.mediaPlayer();
+            if (mediaPlayer) {
+                mediaPlayer.currentTime = relativeTime;
                 if (autoplay) {
-                    this.mediaPlayerRef.el.play().catch(() => {});
+                    mediaPlayer.play().catch(() => {});
                 }
             } else {
                 // We must defer seeking if the media element hasn't been rendered or loaded yet.
@@ -305,8 +307,9 @@ export class CallDebrief extends Component {
      * @param {string|false} feedback - The text to display. Pass false to suppress feedback.
      */
     _pause(feedback = _t("Pause")) {
-        if (this.mediaPlayerRef.el) {
-            this.mediaPlayerRef.el.pause();
+        const mediaPlayer = this.mediaPlayer();
+        if (mediaPlayer) {
+            mediaPlayer.pause();
         }
         this.state.isPlaying = false;
         if (feedback) {
@@ -444,7 +447,7 @@ export class CallDebrief extends Component {
     }
 
     togglePlay() {
-        const media = this.mediaPlayerRef.el;
+        const media = this.mediaPlayer();
         if (!media) {
             return;
         }

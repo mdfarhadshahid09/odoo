@@ -1,4 +1,4 @@
-import { Component, useState } from "@odoo/owl";
+import { Component, signal } from "@odoo/owl";
 
 export class CallDebriefMediaControls extends Component {
     static template = "mail.CallDebriefMediaControls";
@@ -20,9 +20,7 @@ export class CallDebriefMediaControls extends Component {
     };
 
     setup() {
-        this.state = useState({
-            isVolumeSliderVisible: false,
-        });
+        this.isVolumeSliderVisible = signal(false);
     }
 
     get volumeIconClass() {
@@ -36,10 +34,10 @@ export class CallDebriefMediaControls extends Component {
     }
 
     showVolumeSlider() {
-        this.state.isVolumeSliderVisible = true;
+        this.isVolumeSliderVisible.set(true);
     }
 
     hideVolumeSlider() {
-        this.state.isVolumeSliderVisible = false;
+        this.isVolumeSliderVisible.set(false);
     }
 }

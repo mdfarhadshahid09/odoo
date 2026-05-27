@@ -1,4 +1,4 @@
-import { Component, onWillUnmount, useRef } from "@odoo/owl";
+import { Component, onWillUnmount, signal } from "@odoo/owl";
 import { formatFloatTime } from "@web/views/fields/formatters";
 
 export class CallDebriefTimeline extends Component {
@@ -11,7 +11,7 @@ export class CallDebriefTimeline extends Component {
     };
 
     setup() {
-        this.timelineRef = useRef("timeline");
+        this.timeline = signal(null);
         this.isDragging = false;
 
         this.onDragMove = this.onDragMove.bind(this);
@@ -88,7 +88,7 @@ export class CallDebriefTimeline extends Component {
     }
 
     _getTimestampFromClientX(clientX) {
-        const el = this.timelineRef.el;
+        const el = this.timeline();
         if (!el || !this.props.totalDuration) {
             return 0;
         }

@@ -22,7 +22,7 @@
                     <button t-on-click="this.props.onToggleMute" class="btn btn-secondary btn-sm o-CallDebrief-btn rounded-pill o_volume_button" title="Mute (m)">
                         <i t-att-class="this.volumeIconClass"/>
                     </button>
-                    <div t-if="this.state.isVolumeSliderVisible" class="position-absolute o_volume_slider_container">
+                    <div t-if="this.isVolumeSliderVisible()" class="position-absolute o_volume_slider_container">
                         <input type="range"
                             class="form-range"
                             min="0"
