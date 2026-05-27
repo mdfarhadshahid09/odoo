@@ -14,6 +14,7 @@ export class SaleOrderTemplateLineListRenderer extends SectionAndNoteListRendere
     setup() {
         super.setup();
         this.copyFields.push('is_optional');
+        this.titleField = 'display_description';
     }
 
     /**
