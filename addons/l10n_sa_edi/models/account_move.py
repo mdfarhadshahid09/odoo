@@ -8,6 +8,15 @@ from odoo.exceptions import UserError, ValidationError
 class AccountMove(models.Model):
     _inherit = 'account.move'
 
+    l10n_sa_edi_transaction_type_ids = fields.Many2many(comodel_name="l10n_sa_edi.transaction.type", copy=False)
+    l10n_sa_is_csid_ready = fields.Boolean(compute='_compute_l10n_sa_is_csid_ready')
+    l10n_sa_compliance_checks_passed = fields.Boolean(related='journal_id.l10n_sa_compliance_checks_passed')
+
+    @api.depends('journal_id.l10n_sa_production_csid_json')
+    def _compute_l10n_sa_is_csid_ready(self):
+        for move in self:
+            move.l10n_sa_is_csid_ready = bool(move.journal_id.sudo().l10n_sa_production_csid_json)
+
     def _l10n_sa_is_phase_2_applicable(self, check_document=True):
         return self._l10n_sa_is_phase_1_applicable() and self.is_sale_document() and self.state == 'posted' and \
                self.journal_id._l10n_sa_ready_to_submit_einvoices() and (self.l10n_sa_edi_document_id or not check_document)
@@ -233,6 +242,27 @@ class AccountMove(models.Model):
     def _get_l10n_sa_journal(self):
         self.ensure_one()
         return self.journal_id
+
+    def _get_l10n_sa_edi_invoice_type_code(self):
+        """
+        Generates 7-character ZATCA transaction code (NNPNESB).
+
+        Structure Breakdown:
+        - NN (Pos 1-2): Invoice type ('01' = Tax, '02' = Simplified)
+        - P  (Pos 3)  : Third Party
+        - N  (Pos 4)  : Nominal
+        - E  (Pos 5)  : Export
+        - S  (Pos 6)  : Summary
+        - B  (Pos 7)  : Self-billed
+        """
+        self.ensure_one()
+
+        transaction_types = self.env['l10n_sa_edi.transaction.type'].search([], order='sequence').mapped('code')
+        active_transaction_types = self.l10n_sa_edi_transaction_type_ids.mapped('code')
+        invoice_code = '01' if self.l10n_sa_invoice_type == 'tax' else '02'
+        transactions_code = ''.join('1' if transaction_type in active_transaction_types else '0' for transaction_type in transaction_types)
+        # as of now Third Party and Self-billed are not implemented, so they will always be '0'
+        return f"{invoice_code}0{transactions_code}0"
 
     def action_open_chain_head(self):
         """
