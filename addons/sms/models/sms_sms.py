@@ -203,6 +203,18 @@ class SmsSms(models.Model):
         } for body, body_sms_records in self.grouped('body').items()]
 
         delivery_reports_url = url_join(self[0].get_base_url(), '/sms/status')
+
+        # Hold a row lock on the tracking rows during the provider call: the
+        # delivery webhook (Twilio sends one per message) may try to update
+        # them while the call is in flight. If it commits first, our post-call
+        # write fails with a serialization error, the batch is rolled back,
+        # and the SMS is sent again on the next cron tick. Same trick as
+        # mail.mail._send.
+        tracker_sudo = self.sudo().sms_tracker_id
+        tracker_sudo.with_context(sms_skip_msg_notification=True)._action_update_from_sms_state('process')
+        # mailing.trace is flushed inside _update_sms_mailings; mail.notification is not.
+        tracker_sudo.mail_notification_id.flush_recordset(['notification_status', 'failure_type', 'failure_reason'])
+
         try:
             results = sms_api._send_sms_batch(messages, delivery_reports_url=delivery_reports_url)
         except Exception as e:
