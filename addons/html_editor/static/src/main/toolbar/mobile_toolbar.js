@@ -1,5 +1,5 @@
-import { useExternalListener, useRef } from "@web/owl2/utils";
-import { Component, onMounted } from "@odoo/owl";
+import { useRef } from "@web/owl2/utils";
+import { Component, onMounted, useListener } from "@odoo/owl";
 import { Toolbar } from "./toolbar";
 
 export class ToolbarMobile extends Component {
@@ -11,8 +11,8 @@ export class ToolbarMobile extends Component {
 
     setup() {
         this.toolbar = useRef("toolbarWrapper");
-        useExternalListener(window.visualViewport, "resize", this.fixToolbarPosition);
-        useExternalListener(window.visualViewport, "scroll", this.fixToolbarPosition);
+        useListener(window.visualViewport, "resize", this.fixToolbarPosition.bind(this));
+        useListener(window.visualViewport, "scroll", this.fixToolbarPosition.bind(this));
         onMounted(() => {
             this.fixToolbarPosition();
         });
