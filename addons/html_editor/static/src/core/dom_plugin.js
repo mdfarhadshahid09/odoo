@@ -395,11 +395,16 @@ export class DomPlugin extends Plugin {
                         // (preventing <p><p>text</p></p> or
                         // <li><li>text</li></li> scenarios).
                         let didMakeParentCompatible = false;
-                        let isSpecialCase = false;
                         while (
                             !didMakeParentCompatible &&
-                            !isSpecialCase &&
-                            !this.isParentCompatible(context.reference, fragment.firstChild)
+                            !this.isParentCompatible(context.reference, fragment.firstChild) &&
+                            // This forces us to stop at the nearest
+                            // `p[contenteditable=true]` and insert in there even if
+                            // it's technically not allowed. This is a bit odd and
+                            // whitebox but this is because multiple parameters of
+                            // the use case are interacting. See test: "stops at
+                            // boundary when inserting unfit content".
+                            !isEditionBoundary(context.reference.parentElement, this.editable)
                         ) {
                             if (
                                 this.dependencies.split.isSplittable(
@@ -446,21 +451,9 @@ export class DomPlugin extends Plugin {
                                     unwrapContents(fragment.firstChild);
                                 }
                                 didMakeParentCompatible = true;
-                            } else if (
-                                !isEditionBoundary(context.reference.parentElement, this.editable)
-                            ) {
+                            } else {
                                 // Climb past the parent.
                                 context.reference = context.reference.parentElement;
-                            } else {
-                                // This forces us to stop at the nearest `<p
-                                // contenteditable="true" />` and insert in
-                                // there even if it's technically not allowed.
-                                // This is a bit odd and whitebox but this is
-                                // because multiple parameters of the use case
-                                // are interacting.
-                                // See test: "stops at boundary when inserting
-                                // unfit content".
-                                isSpecialCase = true;
                             }
                             if (
                                 didMakeParentCompatible &&
