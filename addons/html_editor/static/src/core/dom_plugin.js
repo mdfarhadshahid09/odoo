@@ -371,8 +371,9 @@ export class DomPlugin extends Plugin {
             if (currentNode === "newline") {
                 // TODO AGE: do this when preparing before inserting everything
                 // if possible.
-                // If all the HTML has been isolated, we force a split of the parent
-                // element to have the needed new line in the final result
+                // If all the HTML has been isolated, we force a split of the
+                // parent element to have the needed new line in the final
+                // result
                 if (this.dependencies.split.isSplittable(closestBlock(context.reference))) {
                     const targetNode = context.reference.parentElement;
                     const targetOffset = childNodeIndex(context.reference);
@@ -391,11 +392,13 @@ export class DomPlugin extends Plugin {
                         !allowsParagraphRelatedElements(context.reference)
                     ) {
                         // Split blocks at the edges if inserting new blocks
-                        // (preventing <p><p>text</p></p> or <li><li>text</li></li>
-                        // scenarios).
+                        // (preventing <p><p>text</p></p> or
+                        // <li><li>text</li></li> scenarios).
                         let didMakeParentCompatible = false;
+                        let isSpecialCase = false;
                         while (
                             !didMakeParentCompatible &&
+                            !isSpecialCase &&
                             !this.isParentCompatible(context.reference, fragment.firstChild)
                         ) {
                             if (
@@ -416,8 +419,9 @@ export class DomPlugin extends Plugin {
                                     if (isBlock(otherNode)) {
                                         fillShrunkPhrasingParent(otherNode);
                                     }
-                                    // Empty blocks created by splitting should be removed when they are no
-                                    // longer meaningful.
+                                    // Empty blocks created by splitting should
+                                    // be removed when they are no longer
+                                    // meaningful.
                                     if (
                                         right.isConnected &&
                                         (isParagraphRelatedElement(right) ||
@@ -447,6 +451,16 @@ export class DomPlugin extends Plugin {
                             ) {
                                 // Climb past the parent.
                                 context.reference = context.reference.parentElement;
+                            } else {
+                                // This forces us to stop at the nearest `<p
+                                // contenteditable="true" />` and insert in
+                                // there even if it's technically not allowed.
+                                // This is a bit odd and whitebox but this is
+                                // because multiple parameters of the use case
+                                // are interacting.
+                                // See test: "stops at boundary when inserting
+                                // unfit content".
+                                isSpecialCase = true;
                             }
                             if (
                                 didMakeParentCompatible &&
