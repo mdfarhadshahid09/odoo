@@ -26,7 +26,6 @@ import {
     isVisible,
     getDeepestEditablePosition,
     isEditionBoundary,
-    previousLeaf,
 } from "../utils/dom_info";
 import {
     childNodes,
@@ -218,15 +217,23 @@ export class DomPlugin extends Plugin {
 
         // Prepare the content for insertion.
 
-        const nodesToInsert = this.prepareContentForInsertion(content);
+        let nodesToInsert = this.prepareContentForInsertion(content);
         if (!nodesToInsert.length) {
             return nodesToInsert;
         }
 
+        const boundaryResult = this.insertBoundaryContent(nodesToInsert);
+        const { context, isolatedNodes } = boundaryResult;
+        nodesToInsert = boundaryResult.nodesToInsert;
+
         // Insert the content.
 
         this.trigger("on_will_insert_handlers", nodesToInsert);
-        let insertedContent = this.insertPreparedContent(nodesToInsert);
+        let insertedContent = [
+            ...isolatedNodes.start,
+            this.insertPreparedContent(nodesToInsert, context),
+            ...isolatedNodes.end,
+        ];
         this.trigger("on_inserted_handlers", insertedContent);
 
         // Clean up.
@@ -277,7 +284,7 @@ export class DomPlugin extends Plugin {
      * list of nodes to insert.
      *
      * @param {string | DocumentFragment | Element | null} content
-     * @returns {(Node|"newline")[]}
+     * @returns {Node[]}
      */
     prepareContentForInsertion(content) {
         // A. Create the document fragment.
@@ -303,43 +310,21 @@ export class DomPlugin extends Plugin {
 
         fragment = this.processThrough("fragment_to_insert_processors", fragment);
 
-        const childElementCount = fragment.childElementCount;
-        const isolatedElements = { start: null, end: null };
-
         // In case the html inserted is all contained in a single root <p> or
         // <li> tag, we take the all content of the <p> or <li> and avoid
         // inserting the <p> or <li>.
         if (
-            childElementCount === 1 &&
+            fragment.childElementCount === 1 &&
             (this.dependencies.baseContainer.isCandidateForBaseContainer(fragment.firstChild) ||
                 this.shouldUnwrap(fragment.firstChild))
         ) {
             fragment.replaceChildren(...childNodes(fragment.firstElementChild));
-        } else if (childElementCount > 1) {
-            // Grab the content of the first/last child blocks and isolate it.
-            for (const isFirst of [true, false]) {
-                const { anchorNode, anchorOffset } =
-                    this.dependencies.selection.getEditableSelection();
-                const block = closestBlock(anchorNode);
-                const isAtBlockBoundary = isFirst
-                    ? firstLeaf(block) === anchorNode && anchorOffset === 0
-                    : lastLeaf(block) === anchorNode && anchorOffset === nodeSize(anchorNode);
-                let element = isFirst ? fragment.firstElementChild : fragment.lastElementChild;
-                if (!isAtBlockBoundary && this.shouldUnwrap(element)) {
-                    const nodeIndex = childNodeIndex(element);
-                    element = this.processThrough(
-                        "element_to_isolate_processors",
-                        element,
-                        isFirst
-                    );
-                    const children = unwrapContents(element);
-                    isolatedElements[isFirst ? "start" : "end"] = nodeIndex + children.length;
-                }
-            }
         }
 
         // Fill empty edge blocks to insert
 
+        // TODO AGE: see if we can insert these just at the moment we need them
+        // and remove them immediately after.
         // Empty blocks at the pasted fragment boundaries must contain a BR so
         // the browser can place the cursor inside them after insertion.
         const isInNonEditable = (node) =>
@@ -350,139 +335,175 @@ export class DomPlugin extends Plugin {
             }
         }
 
-        const nodesToInsert = childNodes(fragment);
+        return childNodes(fragment);
+    }
 
-        if (isolatedElements.start !== null && isolatedElements.end !== null) {
-            if (childElementCount === 2) {
-                nodesToInsert.splice(isolatedElements.start, 0, "newline");
+    /**
+     * @param {Node[]} nodesToInsert
+     * @returns {{
+     *      context: {reference: Node, textNode?: Node, insertBefore: boolean},
+     *      nodesToInsert: Node[],
+     *      isolatedNodes: { start: Node[], end: [] },
+     * }}
+     */
+    insertBoundaryContent(nodesToInsert) {
+        const fragment = this.document.createDocumentFragment();
+        fragment.replaceChildren(...nodesToInsert);
+
+        const context = this.prepareInsertionContext();
+        const isolatedNodes = { start: [], end: [] };
+
+        const childElementCount = fragment.childElementCount;
+        const elementsToIsolate = [];
+        if (childElementCount > 1) {
+            // Grab the content of the first/last child blocks and isolate it.
+            for (const isFirst of [true, false]) {
+                const { anchorNode, anchorOffset } =
+                    this.dependencies.selection.getEditableSelection();
+                const block = closestBlock(anchorNode);
+                const isAtBlockBoundary = isFirst
+                    ? firstLeaf(block) === anchorNode && anchorOffset === 0
+                    : lastLeaf(block) === anchorNode && anchorOffset === nodeSize(anchorNode);
+                const element = isFirst ? fragment.firstElementChild : fragment.lastElementChild;
+                if (!isAtBlockBoundary && this.shouldUnwrap(element)) {
+                    elementsToIsolate.push(
+                        this.processThrough("element_to_isolate_processors", element, isFirst)
+                    );
+                    isolatedNodes[isFirst ? "start" : "end"].push(...unwrapContents(element));
+                }
+            }
+        }
+        if (!elementsToIsolate.length) {
+            return { context, nodesToInsert, isolatedNodes };
+        }
+
+        const firstReference = context.reference;
+        for (const child of context.insertBefore
+            ? [...isolatedNodes.end].reverse()
+            : [...isolatedNodes.end]) {
+            context.reference[context.insertBefore ? "before" : "after"](child);
+            context.reference = child;
+        }
+        context.reference = context.insertBefore ? isolatedNodes.end[0] : firstReference;
+        for (const child of context.insertBefore
+            ? [...isolatedNodes.start].reverse()
+            : [...isolatedNodes.start]) {
+            context.reference[context.insertBefore ? "before" : "after"](child);
+            context.reference = child;
+        }
+        context.reference = isolatedNodes.start.at(-1);
+        context.insertBefore = false;
+
+        // If all the HTML has been isolated, we force a split of the parent
+        // element to have the needed new line in the final result
+        if (elementsToIsolate.length === 2) {
+            if (this.dependencies.split.isSplittable(closestBlock(context.reference))) {
+                const targetNode = context.reference.parentElement;
+                const targetOffset = childNodeIndex(context.reference) + 1;
+                this.dependencies.split.splitBlockNode({
+                    targetNode,
+                    targetOffset,
+                });
             } else {
-                nodesToInsert.push("newline");
+                const targetNode = context.reference;
+                const targetOffset = context.insertBefore ? 0 : nodeSize(targetNode);
+                this.dependencies.lineBreak.insertLineBreakNode({ targetNode, targetOffset });
             }
         }
 
-        return nodesToInsert;
+        return { context, nodesToInsert: childNodes(fragment), isolatedNodes };
     }
 
     /**
      * Take a list of nodes to insert and insert them in the DOM at selection.
      * Return the list of inserted nodes.
      *
-     * @param {(Node | "newline")[]} nodesToInsert
+     * @param {Node[]} nodesToInsert
+     * @param {{reference: Node, textNode?: Node, insertBefore: boolean}} context
      * @returns {Node[]}
      */
-    insertPreparedContent(nodesToInsert) {
+    insertPreparedContent(nodesToInsert, context) {
         const insertedContent = [];
-        let context = this.prepareInsertionContext();
         let currentNode = nodesToInsert.shift();
         while (currentNode) {
             const insertedNodes = [];
-            if (currentNode === "newline") {
-                // TODO AGE: do this when preparing before inserting everything
-                // if possible.
-                // If all the HTML has been isolated, we force a split of the
-                // parent element to have the needed new line in the final
-                // result
-                if (this.dependencies.split.isSplittable(closestBlock(context.reference))) {
-                    const targetNode = context.reference.parentElement;
-                    const targetOffset = childNodeIndex(context.reference);
-                    this.dependencies.split.splitBlockNode({
-                        targetNode,
-                        targetOffset,
-                    });
-                } else {
-                    const targetNode = context.reference;
-                    const targetOffset = context.insertBefore ? 0 : nodeSize(targetNode);
-                    this.dependencies.lineBreak.insertLineBreakNode({ targetNode, targetOffset });
-                }
-                // Prepare the next insertion.
-                currentNode = nodesToInsert.shift();
-                if (!context.insertBefore) {
-                    context.reference = previousLeaf(context.reference);
-                }
-            } else {
-                const fragment = this.document.createDocumentFragment();
-                fragment.replaceChildren(currentNode);
-                while (fragment.hasChildNodes()) {
-                    if (
-                        isBlock(fragment.firstChild) &&
-                        !allowsParagraphRelatedElements(context.reference)
+            const fragment = this.document.createDocumentFragment();
+            fragment.replaceChildren(currentNode);
+            while (fragment.hasChildNodes()) {
+                if (
+                    isBlock(fragment.firstChild) &&
+                    !allowsParagraphRelatedElements(context.reference)
+                ) {
+                    // Split blocks at the edges if inserting new blocks
+                    // (preventing <p><p>text</p></p> or
+                    // <li><li>text</li></li> scenarios).
+                    let didMakeParentCompatible = false;
+                    while (
+                        !didMakeParentCompatible &&
+                        !this.isParentCompatible(context.reference, fragment.firstChild) &&
+                        // This forces us to stop at the nearest
+                        // `p[contenteditable=true]` and insert in there even if
+                        // it's technically not allowed. This is a bit odd and
+                        // whitebox but this is because multiple parameters of
+                        // the use case are interacting. See test: "stops at
+                        // boundary when inserting unfit content".
+                        !isEditionBoundary(context.reference.parentElement, this.editable)
                     ) {
-                        // Split blocks at the edges if inserting new blocks
-                        // (preventing <p><p>text</p></p> or
-                        // <li><li>text</li></li> scenarios).
-                        let didMakeParentCompatible = false;
-                        while (
-                            !didMakeParentCompatible &&
-                            !this.isParentCompatible(context.reference, fragment.firstChild) &&
-                            // This forces us to stop at the nearest
-                            // `p[contenteditable=true]` and insert in there even if
-                            // it's technically not allowed. This is a bit odd and
-                            // whitebox but this is because multiple parameters of
-                            // the use case are interacting. See test: "stops at
-                            // boundary when inserting unfit content".
-                            !isEditionBoundary(context.reference.parentElement, this.editable)
-                        ) {
-                            if (
-                                this.dependencies.split.isSplittable(
-                                    context.reference.parentElement
-                                )
-                            ) {
-                                const offset =
-                                    childNodeIndex(context.reference) +
-                                    (context.insertBefore ? 0 : 1);
-                                if (offset) {
-                                    // Split the parent.
-                                    const [left, right] = this.dependencies.split.splitElement(
-                                        context.reference.parentElement,
-                                        offset
-                                    );
-                                    const otherNode = context.insertBefore ? left : right;
-                                    if (isBlock(otherNode)) {
-                                        fillShrunkPhrasingParent(otherNode);
-                                    }
-                                    // Empty blocks created by splitting should
-                                    // be removed when they are no longer
-                                    // meaningful.
-                                    if (
-                                        right.isConnected &&
-                                        (isParagraphRelatedElement(right) ||
-                                            isListItemElement(right)) &&
-                                        right.parentElement.isContentEditable &&
-                                        isEmptyBlock(right)
-                                    ) {
-                                        right.remove();
-                                    }
-                                    context.reference = context.insertBefore ? right : left;
-                                } else if (isBlock(context.reference)) {
-                                    fillShrunkPhrasingParent(context.reference);
-                                    didMakeParentCompatible = true;
-                                } else {
-                                    // Climb past the parent.
-                                    context.reference = context.reference.parentElement;
+                        if (this.dependencies.split.isSplittable(context.reference.parentElement)) {
+                            const offset =
+                                childNodeIndex(context.reference) + (context.insertBefore ? 0 : 1);
+                            if (offset) {
+                                // Split the parent.
+                                const [left, right] = this.dependencies.split.splitElement(
+                                    context.reference.parentElement,
+                                    offset
+                                );
+                                const otherNode = context.insertBefore ? left : right;
+                                if (isBlock(otherNode)) {
+                                    fillShrunkPhrasingParent(otherNode);
                                 }
-                            } else if (this.dependencies.split.isSplittable(fragment.firstChild)) {
-                                // Make the node and its contents inline.
-                                makeContentsInline(fragment.firstChild);
-                                if (isBlock(fragment.firstChild)) {
-                                    unwrapContents(fragment.firstChild);
+                                // Empty blocks created by splitting should
+                                // be removed when they are no longer
+                                // meaningful.
+                                if (
+                                    right.isConnected &&
+                                    (isParagraphRelatedElement(right) ||
+                                        isListItemElement(right)) &&
+                                    right.parentElement.isContentEditable &&
+                                    isEmptyBlock(right)
+                                ) {
+                                    right.remove();
                                 }
+                                context.reference = context.insertBefore ? right : left;
+                            } else if (isBlock(context.reference)) {
+                                fillShrunkPhrasingParent(context.reference);
                                 didMakeParentCompatible = true;
                             } else {
                                 // Climb past the parent.
                                 context.reference = context.reference.parentElement;
                             }
-                            if (
-                                didMakeParentCompatible &&
-                                !this.isParentCompatible(context.reference, fragment.firstChild)
-                            ) {
-                                // TODO AGE: If we never get this,
-                                // `didMakeParentCompatible` can go. If we do,
-                                // find out how come we want to insert in a
-                                // non-compatible node.
-                                console.warn(
-                                    "I would have expected the parent to have been made compatible."
-                                );
+                        } else if (this.dependencies.split.isSplittable(fragment.firstChild)) {
+                            // Make the node and its contents inline.
+                            makeContentsInline(fragment.firstChild);
+                            if (isBlock(fragment.firstChild)) {
+                                unwrapContents(fragment.firstChild);
                             }
+                            didMakeParentCompatible = true;
+                        } else {
+                            // Climb past the parent.
+                            context.reference = context.reference.parentElement;
+                        }
+                        if (
+                            didMakeParentCompatible &&
+                            !this.isParentCompatible(context.reference, fragment.firstChild)
+                        ) {
+                            // TODO AGE: If we never get this,
+                            // `didMakeParentCompatible` can go. If we do,
+                            // find out how come we want to insert in a
+                            // non-compatible node.
+                            console.warn(
+                                "I would have expected the parent to have been made compatible."
+                            );
                         }
                     }
                     const nodeToInsert = this.processThrough(
