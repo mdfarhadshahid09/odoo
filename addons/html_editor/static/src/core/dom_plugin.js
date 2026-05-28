@@ -302,7 +302,7 @@ export class DomPlugin extends Plugin {
 
         fragment = this.processThrough("fragment_to_insert_processors", fragment);
 
-        let indexForNewline = -1;
+        const isolatedElements = [];
 
         // In case the html inserted is all contained in a single root <p> or
         // <li> tag, we take the all content of the <p> or <li> and avoid
@@ -315,7 +315,6 @@ export class DomPlugin extends Plugin {
             fragment.replaceChildren(...childNodes(fragment.firstElementChild));
         } else if (fragment.childElementCount > 1) {
             // Grab the content of the first/last child blocks and isolate it.
-            let didIsolateFirst = false;
             for (const isFirst of [true, false]) {
                 const { anchorNode, anchorOffset } =
                     this.dependencies.selection.getEditableSelection();
@@ -330,11 +329,8 @@ export class DomPlugin extends Plugin {
                         element,
                         isFirst
                     );
-                    if (didIsolateFirst) {
-                        indexForNewline = childNodeIndex(element) + 1;
-                    }
                     unwrapContents(element);
-                    didIsolateFirst = isFirst;
+                    isolatedElements.push(element);
                 }
             }
         }
@@ -352,8 +348,8 @@ export class DomPlugin extends Plugin {
         }
 
         const nodesToInsert = childNodes(fragment);
-        if (indexForNewline > -1) {
-            nodesToInsert.splice(indexForNewline, 0, "newline");
+        if (isolatedElements.length === 2) {
+            nodesToInsert.push("newline");
         }
 
         return nodesToInsert;
