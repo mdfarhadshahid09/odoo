@@ -702,7 +702,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
 
         return request.render("website_sale.products", values)
 
-    @route(["/shop/content_updater"], type="http", auth="public", website=True)
+    @route(["/shop/content_updater"], type="jsonrpc", auth="public", website=True)
     def shop_content_updater(
         self, page=0, category=None, search="", min_price=0.0, max_price=0.0, tags="", **post
     ):
@@ -719,10 +719,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
 
         html_content = request.env["ir.ui.view"]._render_template("website_sale.products", values)
 
-        return request.make_response(
-            json.dumps({"count": values["search_count"], "html": str(html_content)}),
-            headers=[("Content-Type", "application/json")],
-        )
+        return {"count": values["search_count"], "html": str(html_content)}
 
     @route(
         [

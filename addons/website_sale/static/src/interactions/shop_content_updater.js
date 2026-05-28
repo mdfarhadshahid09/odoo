@@ -1,4 +1,5 @@
 import { redirect } from '@web/core/utils/urls';
+import { rpc } from "@web/core/network/rpc";
 
 export async function updateShopContent({
     url,
@@ -15,8 +16,8 @@ export async function updateShopContent({
     productGridWrapper?.classList.add('opacity-50');
 
     try {
-        const response = await fetch(`${url.pathname}/content_updater?${searchParams.toString()}`);
-        const data = await response.json();
+        const paramsObject = Object.fromEntries(searchParams.entries());
+        const data = await rpc(`${url.pathname}/content_updater`, paramsObject);
 
         const tempDiv = document.createElement('div');
         tempDiv.innerHTML = data.html;
