@@ -1,23 +1,25 @@
-import { Component, signal } from "@odoo/owl";
+import { Component, props, signal } from "@odoo/owl";
 
 export class CallDebriefMediaControls extends Component {
     static template = "mail.CallDebriefMediaControls";
     static props = {
         isPlaying: { type: Boolean },
-        volume: Number,
-        isMuted: Boolean,
-        playbackRate: Number,
-        playbackRates: Array,
-        currentTime: Number,
-        totalDuration: Number,
+        volume: { type: Number },
+        isMuted: { type: Boolean },
+        playbackRate: { type: Number },
+        playbackRates: { type: Array },
+        currentTime: { type: Number },
+        totalDuration: { type: Number },
         media: { type: Object, optional: true },
-        onTogglePlay: Function,
-        onSeek: Function,
-        onSetPlaybackRate: Function,
-        onSetVolume: Function,
-        onToggleMute: Function,
+        onTogglePlay: { type: Function },
+        onSeek: { type: Function },
+        onSetPlaybackRate: { type: Function },
+        onSetVolume: { type: Function },
+        onToggleMute: { type: Function },
         feedback: { type: Object, optional: true },
     };
+
+    props = props();
 
     setup() {
         this.isVolumeSliderVisible = signal(false);
