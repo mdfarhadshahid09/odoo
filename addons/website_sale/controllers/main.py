@@ -704,8 +704,15 @@ class WebsiteSale(payment_portal.PaymentPortal):
         if not document or not document.active:
             return request.redirect(SHOP_PATH)
 
-        if not document.shown_on_product_page or not (
-            document.res_id == product_template.id and document.res_model == "product.template"
+        if document.attached_on_sale != "shown_on_product_page":
+            return request.redirect(SHOP_PATH)
+
+        if not (
+            document.res_model == "product.template"
+            and document.res_id == product_template.id
+        ) and not (
+            document.res_model == "product.product"
+            and document.res_id in product_template.product_variant_ids.ids
         ):
             return request.redirect(SHOP_PATH)
 

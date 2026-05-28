@@ -486,7 +486,7 @@ class IrAttachment(models.Model):
     # for external access
     access_token = fields.Char('Access Token', groups="base.group_user")
 
-    raw = fields.Binary(string="File Content (raw)", compute='_compute_raw', inverse='_inverse_raw')
+    raw = fields.Binary(string="File", compute='_compute_raw', inverse='_inverse_raw')
     db_datas = fields.Binary('Database Data', attachment=False)
     store_fname = fields.Char('Stored Filename', index=True)
     file_size = fields.Integer('File Size', readonly=True)
