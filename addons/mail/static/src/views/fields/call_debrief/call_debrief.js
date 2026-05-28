@@ -7,6 +7,7 @@ import {
     signal,
     useEffect,
 } from "@odoo/owl";
+import { useHotkey } from "@web/core/hotkeys/hotkey_hook";
 import { CallDebriefTimeline } from "@mail/views/fields/call_debrief/call_debrief_timeline";
 import { CallDebriefMediaControls } from "@mail/views/fields/call_debrief/call_debrief_media_controls";
 import { registry } from "@web/core/registry";
@@ -55,7 +56,15 @@ export class CallDebrief extends Component {
 
         onWillStart(() => this._loadData(this.props));
 
-        useExternalListener(window, "keydown", this.onKeyDown);
+        useHotkey("k", () => this.togglePlay(), { global: true });
+        useHotkey("space", () => this.togglePlay(), { global: true });
+        useHotkey("j", () => this.seekRelative(-5), { global: true, allowRepeat: true });
+        useHotkey("l", () => this.seekRelative(5), { global: true, allowRepeat: true });
+        useHotkey("arrowleft", () => this.seekRelative(-5), { global: true, allowRepeat: true });
+        useHotkey("arrowright", () => this.seekRelative(5), { global: true, allowRepeat: true });
+        useHotkey("m", () => this.toggleMute(), { global: true });
+        useHotkey("shift+>", () => this.adjustPlaybackRate(1), { global: true });
+        useHotkey("shift+<", () => this.adjustPlaybackRate(-1), { global: true });
 
         onWillUnmount(() => {
             clearTimeout(this.feedbackTimeout);
@@ -363,51 +372,6 @@ export class CallDebrief extends Component {
         if (this.onMediaLoadedCallback) {
             this.onMediaLoadedCallback();
             this.onMediaLoadedCallback = null;
-        }
-    }
-
-    onKeyDown(ev) {
-        const target = ev.target;
-        if (
-            ev.defaultPrevented ||
-            ev.ctrlKey ||
-            ev.metaKey ||
-            ev.altKey ||
-            target.isContentEditable ||
-            ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
-        ) {
-            return;
-        }
-
-        switch (ev.key) {
-            case "k":
-            case " ":
-                ev.preventDefault();
-                this.togglePlay();
-                break;
-            case "j":
-                this.seekRelative(-5);
-                break;
-            case "l":
-                this.seekRelative(5);
-                break;
-            case "ArrowLeft":
-                ev.preventDefault();
-                this.seekRelative(-5);
-                break;
-            case "ArrowRight":
-                ev.preventDefault();
-                this.seekRelative(5);
-                break;
-            case "m":
-                this.toggleMute();
-                break;
-            case ">":
-                this.adjustPlaybackRate(1);
-                break;
-            case "<":
-                this.adjustPlaybackRate(-1);
-                break;
         }
     }
 
