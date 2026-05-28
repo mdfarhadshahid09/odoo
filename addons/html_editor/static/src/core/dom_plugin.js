@@ -26,6 +26,7 @@ import {
     isVisible,
     getDeepestEditablePosition,
     isEditionBoundary,
+    previousLeaf,
 } from "../utils/dom_info";
 import {
     childNodes,
@@ -302,18 +303,19 @@ export class DomPlugin extends Plugin {
 
         fragment = this.processThrough("fragment_to_insert_processors", fragment);
 
-        const isolatedElements = [];
+        const childElementCount = fragment.childElementCount;
+        const isolatedElements = { start: null, end: null };
 
         // In case the html inserted is all contained in a single root <p> or
         // <li> tag, we take the all content of the <p> or <li> and avoid
         // inserting the <p> or <li>.
         if (
-            fragment.childElementCount === 1 &&
+            childElementCount === 1 &&
             (this.dependencies.baseContainer.isCandidateForBaseContainer(fragment.firstChild) ||
                 this.shouldUnwrap(fragment.firstChild))
         ) {
             fragment.replaceChildren(...childNodes(fragment.firstElementChild));
-        } else if (fragment.childElementCount > 1) {
+        } else if (childElementCount > 1) {
             // Grab the content of the first/last child blocks and isolate it.
             for (const isFirst of [true, false]) {
                 const { anchorNode, anchorOffset } =
@@ -324,13 +326,14 @@ export class DomPlugin extends Plugin {
                     : lastLeaf(block) === anchorNode && anchorOffset === nodeSize(anchorNode);
                 let element = isFirst ? fragment.firstElementChild : fragment.lastElementChild;
                 if (!isAtBlockBoundary && this.shouldUnwrap(element)) {
+                    const nodeIndex = childNodeIndex(element);
                     element = this.processThrough(
                         "element_to_isolate_processors",
                         element,
                         isFirst
                     );
-                    unwrapContents(element);
-                    isolatedElements.push(element);
+                    const children = unwrapContents(element);
+                    isolatedElements[isFirst ? "start" : "end"] = nodeIndex + children.length;
                 }
             }
         }
@@ -348,8 +351,13 @@ export class DomPlugin extends Plugin {
         }
 
         const nodesToInsert = childNodes(fragment);
-        if (isolatedElements.length === 2) {
-            nodesToInsert.push("newline");
+
+        if (isolatedElements.start !== null && isolatedElements.end !== null) {
+            if (childElementCount === 2) {
+                nodesToInsert.splice(isolatedElements.start, 0, "newline");
+            } else {
+                nodesToInsert.push("newline");
+            }
         }
 
         return nodesToInsert;
@@ -377,11 +385,19 @@ export class DomPlugin extends Plugin {
                 if (this.dependencies.split.isSplittable(closestBlock(context.reference))) {
                     const targetNode = context.reference.parentElement;
                     const targetOffset = childNodeIndex(context.reference);
-                    this.dependencies.split.splitBlockNode({ targetNode, targetOffset });
+                    this.dependencies.split.splitBlockNode({
+                        targetNode,
+                        targetOffset,
+                    });
                 } else {
                     const targetNode = context.reference;
                     const targetOffset = context.insertBefore ? 0 : nodeSize(targetNode);
                     this.dependencies.lineBreak.insertLineBreakNode({ targetNode, targetOffset });
+                }
+                // Prepare the next insertion.
+                currentNode = nodesToInsert.shift();
+                if (!context.insertBefore) {
+                    context.reference = previousLeaf(context.reference);
                 }
             } else {
                 const fragment = this.document.createDocumentFragment();
@@ -491,14 +507,14 @@ export class DomPlugin extends Plugin {
                 context.reference = insertedNodes.at(-1);
                 // Now we've inserted content, remove the empty text node created earlier.
                 context.textNode?.remove();
-            }
-            // Prepare the next insertion.
-            currentNode = nodesToInsert.shift();
-            if (currentNode && !isBlock(currentNode)) {
-                // We need to prepare the insertion context again to move to the
-                // next leaf and make sure our reference is a text node.
-                const position = getDeepestEditablePosition(...rightPos(context.reference));
-                context = this.prepareInsertionContext(position);
+                // Prepare the next insertion.
+                currentNode = nodesToInsert.shift();
+                if (currentNode && !isBlock(currentNode)) {
+                    // We need to prepare the insertion context again to move to the
+                    // next leaf and make sure our reference is a text node.
+                    const position = getDeepestEditablePosition(...rightPos(context.reference));
+                    context = this.prepareInsertionContext(position);
+                }
             }
         }
         return insertedContent;
