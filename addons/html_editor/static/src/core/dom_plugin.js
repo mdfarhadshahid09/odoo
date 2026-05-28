@@ -397,10 +397,11 @@ export class DomPlugin extends Plugin {
                         // Split blocks at the edges if inserting new blocks
                         // (preventing <p><p>text</p></p> or <li><li>text</li></li>
                         // scenarios).
-                        let nextRef = context.reference;
-                        while (nextRef && !this.isParentCompatible(nextRef, fragment.firstChild)) {
-                            context.reference = nextRef;
-                            nextRef = undefined;
+                        let didMakeParentCompatible = false;
+                        while (
+                            !didMakeParentCompatible &&
+                            !this.isParentCompatible(context.reference, fragment.firstChild)
+                        ) {
                             if (
                                 this.dependencies.split.isSplittable(
                                     context.reference.parentElement
@@ -433,6 +434,7 @@ export class DomPlugin extends Plugin {
                                     context.reference = context.insertBefore ? right : left;
                                 } else if (isBlock(context.reference)) {
                                     fillShrunkPhrasingParent(context.reference);
+                                    didMakeParentCompatible = true;
                                 } else {
                                     // Climb past the parent.
                                     context.reference = context.reference.parentElement;
@@ -443,11 +445,24 @@ export class DomPlugin extends Plugin {
                                 if (isBlock(fragment.firstChild)) {
                                     unwrapContents(fragment.firstChild);
                                 }
+                                didMakeParentCompatible = true;
                             } else if (
                                 !isEditionBoundary(context.reference.parentElement, this.editable)
                             ) {
                                 // Climb past the parent.
                                 context.reference = context.reference.parentElement;
+                            }
+                            if (
+                                didMakeParentCompatible &&
+                                !this.isParentCompatible(context.reference, fragment.firstChild)
+                            ) {
+                                // TODO AGE: If we never get this,
+                                // `didMakeParentCompatible` can go. If we do,
+                                // find out how come we want to insert in a
+                                // non-compatible node.
+                                console.warn(
+                                    "I would have expected the parent to have been made compatible."
+                                );
                             }
                         }
                     }
