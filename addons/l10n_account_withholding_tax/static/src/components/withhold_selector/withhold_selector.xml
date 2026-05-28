@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates>
+    <t t-name="l10n_account_withholding_tax.WithholdSelector">
+        <t t-call="web.RadioField"/>
+    </t>
+</templates>
