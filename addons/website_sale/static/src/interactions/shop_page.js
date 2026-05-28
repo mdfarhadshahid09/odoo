@@ -3,6 +3,7 @@ import { registry } from '@web/core/registry';
 import { hasTouch, isBrowserFirefox } from '@web/core/browser/feature_detection';
 import { redirect } from '@web/core/utils/urls';
 import { setElementContent } from "@web/core/utils/html";
+import { updateShopContent } from "./shop_content_updater";
 import { _t } from "@web/core/l10n/translation";
 import wSaleUtils from "@website_sale/js/website_sale_utils";
 
@@ -48,12 +49,24 @@ export class ShopPage extends Interaction {
      *
      * @param {Event} ev
      */
-    onChangeAttribute(ev) {
-        const productGrid = this.el.querySelector('.o_wsale_products_grid_table_wrapper');
-        if (productGrid) {
-            productGrid.classList.add('opacity-50');
-        }
+    async onChangeAttribute(ev) {
         const form = ev.currentTarget.closest('form');
+        const searchParams = this._getSearchParams(form);
+        const url = new URL(form.action);
+        const isOffcanvas = !!ev.currentTarget.closest('#o_wsale_offcanvas');
+
+        const productGridWrapper = document.querySelector('.o_wsale_products_grid_table_wrapper');
+        if (productGridWrapper) productGridWrapper.classList.add('opacity-50');
+
+        await updateShopContent({
+            url,
+            searchParams,
+            services: this.services,
+            isOffcanvas: isOffcanvas,
+        });
+    }
+
+    _getSearchParams(form) {
         const filters = form.querySelectorAll('input:checked, select');
         const attributeValueSlugs = Array.from(filters).filter(
             filter => filter.name === 'attribute_value' && filter.value
@@ -71,7 +84,7 @@ export class ShopPage extends Interaction {
         if (tagSlugs.length) {
             searchParams.set('tags', [...new Set(tagSlugs)].join(','));
         }
-        redirect(`${url.pathname}?${searchParams.toString()}`);
+        return searchParams;
     }
 
     /**

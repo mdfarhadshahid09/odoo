@@ -1,0 +1,67 @@
+import { redirect } from '@web/core/utils/urls';
+
+export async function updateShopContent({
+    url,
+    searchParams,
+    services,
+    isOffcanvas,
+}) {
+    const targetUrl = `${url.pathname}?${searchParams.toString()}`;
+    if(!isOffcanvas){
+        redirect(targetUrl);
+    }
+
+    const productGridWrapper = document.querySelector('.o_wsale_products_grid_table_wrapper');
+    productGridWrapper?.classList.add('opacity-50');
+
+    try {
+        const response = await fetch(`${url.pathname}/content_updater?${searchParams.toString()}`);
+        const data = await response.json();
+
+        const tempDiv = document.createElement('div');
+        tempDiv.innerHTML = data.html;
+
+        const newGrid = tempDiv.querySelector('.o_wsale_products_grid_table');
+        const currentGrid = document.querySelector('.o_wsale_products_grid_table');
+
+        if (!currentGrid || !newGrid) {
+            redirect(targetUrl);
+        }
+        const shopPageEl = document.querySelector('.o_wsale_products_page');
+        services?.['public.interactions']?.stopInteractions(shopPageEl);
+
+        currentGrid.innerHTML = newGrid.innerHTML;
+
+        const newPager = tempDiv.querySelector('.products_pager');
+        const currentPager = document.querySelector('.products_pager');
+
+        if (currentPager && newPager) {
+            currentPager.innerHTML = newPager.innerHTML;
+        }
+
+        const offcanvas = document.querySelector('.o_website_offcanvas');
+        const newOffcanvas = tempDiv.querySelector('.o_website_offcanvas');
+
+        if (offcanvas && newOffcanvas) {
+            offcanvas.innerHTML = newOffcanvas.innerHTML;
+        }
+
+        const applyBtn = document.querySelector('#o_wsale_offcanvas_product_count');
+        if (applyBtn) {
+            applyBtn.innerHTML = `${data.count}`
+        }
+
+        window.history.pushState({}, '', targetUrl);
+        services?.['public.interactions']?.startInteractions(shopPageEl);
+
+        return data;
+
+    } catch (error) {
+        console.warn('[shop_content_updater] update failed:', error);
+
+        redirect(targetUrl);
+
+    } finally {
+        productGridWrapper?.classList.remove('opacity-50');
+    }
+}
