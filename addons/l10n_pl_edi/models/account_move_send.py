@@ -1,4 +1,5 @@
 import logging
+from time import sleep
 
 from odoo import fields, models
 
@@ -100,6 +101,22 @@ class AccountMoveSend(models.AbstractModel):
             if self._can_commit():
                 self.env.cr.commit()
 
-        # Check the status already
-        if moves_by_company:
-            self.env.ref('l10n_pl_edi.cron_auto_checks_the_polish_invoice_status')._trigger()
+            # PDF require the l10n_pl_edi_number which come with the status
+            max_attempt = 2
+            for attempt in range(max_attempt):
+                move_to_check_again = []
+                _logger.info('Begin: %s', f"{move_to_check_again}")
+                for move in moves.filtered(lambda m: m.l10n_pl_edi_ref and not m.l10n_pl_edi_number):
+                    move.action_l10n_pl_edi_update_invoice_status()
+
+                    if not move.l10n_pl_edi_number:
+                        move_to_check_again.append(move.id)
+
+                _logger.info('attempt:%d %s', attempt, f"{move_to_check_again}")
+                _logger.info('Waiting 2s')
+                if move_to_check_again and attempt != max_attempt - 1:
+                    _logger.info('Waiting 2s')
+                    sleep(2)
+
+            if self._can_commit():
+                self.env.cr.commit()
