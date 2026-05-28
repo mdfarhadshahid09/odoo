@@ -3,9 +3,19 @@
 
     <t t-name="web.ImageField">
         <div class="d-inline-block position-relative opacity-trigger-hover">
+<<<<<<< 874dabc2e7d47a551b9725eb8b3607a986dba168
             <div t-if="!props.readonly and fieldType !== 'many2one'" class="o_image_uploader_container" t-attf-class="position-absolute d-flex justify-content-between w-100 bottom-0 opacity-0 opacity-100-hover {{isMobile ? 'o_mobile_controls' : ''}}" aria-atomic="true" t-att-style="sizeStyle">
+||||||| 98e8dafefa91482ed9d4fceb0a2236a8ee45141e
+            <div t-if="!props.readonly and fieldType !== 'many2one'" t-attf-class="position-absolute d-flex justify-content-between w-100 bottom-0 opacity-0 opacity-100-hover {{isMobile ? 'o_mobile_controls' : ''}}" aria-atomic="true" t-att-style="sizeStyle">
+=======
+            <div t-if="!props.readonly and fieldType !== 'many2one'" t-attf-class="position-absolute d-flex justify-content-between w-100 bottom-0 opacity-0 opacity-100-hover {{isMobile ? 'o_mobile_controls' : ''}}" aria-atomic="true" t-att-style="sizeStyle">
+                <!--
+                    dummy/allowAndroidCamera is an invalid mimetype used to force android to sugest "Camera" option
+                    Otherwise, in recent Android (>13) it will open the gallery directly which is not what we want.
+                -->
+>>>>>>> 3ecd0cc99c82d31df94d25dda5511a3fcf67bd48
                 <FileUploader
-                    acceptedFileExtensions="props.acceptedFileExtensions"
+                    acceptedFileExtensions="`${props.acceptedFileExtensions ? props.acceptedFileExtensions + ',' : ''}dummy/allowAndroidCamera`"
                     t-key="props.record.resId"
                     onUploaded.bind="onFileUploaded"
                 >
