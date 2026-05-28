@@ -331,7 +331,7 @@ export class DomPlugin extends Plugin {
                         isFirst
                     );
                     if (didIsolateFirst) {
-                        indexForNewline = childNodeIndex(element);
+                        indexForNewline = childNodeIndex(element) + 1;
                     }
                     unwrapContents(element);
                     didIsolateFirst = isFirst;
@@ -373,17 +373,18 @@ export class DomPlugin extends Plugin {
         while (currentNode) {
             const insertedNodes = [];
             if (currentNode === "newline") {
+                // TODO AGE: do this when preparing before inserting everything
+                // if possible.
                 // If all the HTML has been isolated, we force a split of the parent
                 // element to have the needed new line in the final result
-                const nextSibling = context.reference.nextSibling;
-                if (this.dependencies.split.isUnsplittable(closestBlock(nextSibling))) {
-                    const [targetNode, targetOffset] = [nextSibling, 0];
-                    this.dependencies.lineBreak.insertLineBreakNode({ targetNode, targetOffset });
-                } else {
-                    // If we arrive here, the o_enter index should always be 0.
-                    const targetNode = nextSibling.parentElement;
-                    const targetOffset = childNodes(targetNode).indexOf(nextSibling);
+                if (this.dependencies.split.isSplittable(closestBlock(context.reference))) {
+                    const targetNode = context.reference.parentElement;
+                    const targetOffset = childNodeIndex(context.reference);
                     this.dependencies.split.splitBlockNode({ targetNode, targetOffset });
+                } else {
+                    const targetNode = context.reference;
+                    const targetOffset = context.insertBefore ? 0 : nodeSize(targetNode);
+                    this.dependencies.lineBreak.insertLineBreakNode({ targetNode, targetOffset });
                 }
             } else {
                 const fragment = this.document.createDocumentFragment();
