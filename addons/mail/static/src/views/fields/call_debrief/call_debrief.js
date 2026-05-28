@@ -5,11 +5,8 @@ import {
     props,
     proxy,
     signal,
+    useEffect,
 } from "@odoo/owl";
-import {
-    useLayoutEffect,
-    useExternalListener,
-} from "@web/owl2/utils";
 import { CallDebriefTimeline } from "@mail/views/fields/call_debrief/call_debrief_timeline";
 import { CallDebriefMediaControls } from "@mail/views/fields/call_debrief/call_debrief_media_controls";
 import { registry } from "@web/core/registry";
@@ -54,7 +51,6 @@ export class CallDebrief extends Component {
         });
 
         this.onMediaLoadedCallback = null;
-        // skip the initial useLayoutEffect execution because onWillStart already does it
         this.isUpdate = false;
 
         onWillStart(() => this._loadData(this.props));
@@ -66,33 +62,26 @@ export class CallDebrief extends Component {
         });
 
         // Effect 1: Handle record changes (e.g. from the Pager)
-        useLayoutEffect(
-            () => {
-                if (this.isUpdate) {
-                    this._loadData(this.props);
-                }
-                this.isUpdate = true;
-            },
-            () => [this.props.record.resId, this.props.record.data[this.props.name]]
-        );
+        useEffect(() => {
+            this.props.record.resId;
+            this.props.record.data[this.props.name];
+
+            if (this.isUpdate) {
+                this._loadData(this.props);
+            }
+            // skip the initial useLayoutEffect execution; onWillStart already does it
+            this.isUpdate = true;
+        });
 
         // Effect 2: Synchronize hardware media settings with the UI state
-        useLayoutEffect(
-            (playbackRate, volume, isMuted, currentSegment, media) => {
-                if (media) {
-                    media.playbackRate = playbackRate;
-                    media.volume = volume;
-                    media.muted = isMuted;
-                }
-            },
-            () => [
-                this.state.playbackRate,
-                this.state.volume,
-                this.state.isMuted,
-                this.state.currentSegment, // Re-apply settings when media element is replaced
-                this.mediaPlayer(),
-            ]
-        );
+        useEffect(() => {
+            const media = this.mediaPlayer();
+            if (media) {
+                media.playbackRate = this.state.playbackRate;
+                media.volume = this.state.volume;
+                media.muted = this.state.isMuted;
+            }
+        });
     }
 
     get hasMedia() {
