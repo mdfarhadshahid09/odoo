@@ -291,7 +291,12 @@ class TestCheckoutAddress(WebsiteSaleCommon):
             },
         ]
 
-        fpos_be, fpos_nl = self.env['account.fiscal.position'].create([
+        # Domestic FP so that tax_10_incl can be a source of a replacement (taxes with
+        # empty fiscal_position_ids are treated as "All" and are not eligible for remapping).
+        domestic_fp, fpos_be, fpos_nl = self.env['account.fiscal.position'].create([
+            {
+                'name': 'Test Domestic FP',
+            },
             {
                 'sequence': 1,
                 'name': 'BE',
@@ -306,7 +311,7 @@ class TestCheckoutAddress(WebsiteSaleCommon):
             },
         ])
         tax_10_incl, tax_20_excl, tax_15_incl = self.env['account.tax'].create([
-            {'name': 'Tax 10% incl', 'amount': 10, 'price_include_override': 'tax_included'},
+            {'name': 'Tax 10% incl', 'amount': 10, 'price_include_override': 'tax_included', 'fiscal_position_ids': domestic_fp},
             {'name': 'Tax 20% excl', 'amount': 20, 'price_include_override': 'tax_excluded', 'fiscal_position_ids': fpos_be},
             {'name': 'Tax 15% incl', 'amount': 15, 'price_include_override': 'tax_included', 'fiscal_position_ids': fpos_nl},
         ])

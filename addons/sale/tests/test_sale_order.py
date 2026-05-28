@@ -1037,12 +1037,18 @@ class TestSalesTeam(SaleCommon):
         This test verifies the taxes recomputation action that can be triggered
         after updating the fiscal position on a sale order document.
         '''
+        # Domestic FP so that special_tax can be a source of a replacement (taxes with
+        # empty fiscal_position_ids are treated as "All" and are not eligible for remapping).
+        domestic_fp = self.env['account.fiscal.position'].create({
+            'name': 'Test Domestic FP',
+        })
         special_tax = self.env['account.tax'].create({
             'name': "special_tax_10",
             'amount_type': 'percent',
             'amount': 25.0,
             'include_base_amount': True,
             'price_include_override': 'tax_included',
+            'fiscal_position_ids': [Command.set(domestic_fp.ids)],
         })
 
         mapping_a = self.env['account.fiscal.position'].create({

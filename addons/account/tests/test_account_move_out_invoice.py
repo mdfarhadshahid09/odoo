@@ -5053,6 +5053,11 @@ class TestAccountMoveOutInvoiceOnchanges(AccountTestInvoicingCommon):
     def test_out_invoice_fiscal_position_recomputes_price_include_taxes(self):
         """Price should be recomputed when tax inclusion changes via fiscal position"""
 
+        # Domestic FP so that tax_10_incl can be a source of a replacement (taxes with
+        # empty fiscal_position_ids are treated as "All" and are not eligible for remapping).
+        domestic_fp = self.env['account.fiscal.position'].create({
+            'name': 'Test Domestic FP',
+        })
         # Create fiscal position mapping 10% -> 5%
         fiscal_position = self.env['account.fiscal.position'].create({
             'name': 'Test FP 10->5',
@@ -5065,6 +5070,7 @@ class TestAccountMoveOutInvoiceOnchanges(AccountTestInvoicingCommon):
             'amount_type': 'percent',
             'amount': 10,
             'price_include_override': 'tax_included',
+            'fiscal_position_ids': [Command.set(domestic_fp.ids)],
         })
         self.env['account.tax'].create({
             'name': '5% incl',
