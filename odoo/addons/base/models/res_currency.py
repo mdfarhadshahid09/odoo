@@ -8,7 +8,7 @@ from lxml import etree
 
 from odoo import api, fields, models, tools, _
 from odoo.exceptions import UserError, ValidationError
-from odoo.tools import parse_date, SQL
+from odoo.tools import float_compare, parse_date, SQL
 
 _logger = logging.getLogger(__name__)
 
@@ -47,6 +47,7 @@ class Currency(models.Model):
     currency_unit_label = fields.Char(string="Currency Unit", translate=True)
     currency_subunit_label = fields.Char(string="Currency Subunit", translate=True)
     is_current_company_currency = fields.Boolean(compute='_compute_is_current_company_currency')
+    is_current_company_currency_rates_balanced = fields.Boolean(compute='_compute_is_current_company_currency_rates_balanced')
 
     _sql_constraints = [
         ('unique_name', 'unique (name)', 'The currency code must be unique!'),
@@ -160,6 +161,19 @@ class Currency(models.Model):
                 currency.rate_string = '1 %s = %.6f %s' % (to_currency.name, currency.rate, currency.name)
             else:
                 currency.rate_string = ''
+
+    @api.depends("rate_ids")
+    def _compute_is_current_company_currency_rates_balanced(self):
+        current_company = self.env.company
+        for currency in self:
+            if currency == current_company.currency_id:
+                currency.is_current_company_currency_rates_balanced = not any(
+                    float_compare(rate.company_rate, 1.0, precision_rounding=currency.rounding) != 0
+                    for rate in currency.rate_ids
+                    if rate.company_id == current_company or not rate.company_id
+                )
+            else:
+                currency.is_current_company_currency_rates_balanced = True
 
     @api.depends('rounding')
     def _compute_decimal_places(self):
