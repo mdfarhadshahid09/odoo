@@ -53,6 +53,11 @@ export class CodeBlockPlugin extends Plugin {
         delete_backward_overrides: withSequence(20, this.handleDeleteBackward.bind(this)),
         delete_backward_word_overrides: this.handleDeleteBackward.bind(this),
         fragment_to_insert_processors: this.handleInsertWithinPre.bind(this),
+        is_boundary_insertion_block_mergeable_predicates: (referenceBlock) => {
+            if (referenceBlock.nodeName === "PRE") {
+                return true;
+            }
+        },
     };
 
     blockFormatIsAvailable(selection) {
