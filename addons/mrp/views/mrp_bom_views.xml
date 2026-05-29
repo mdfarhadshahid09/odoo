@@ -38,6 +38,14 @@
                 <form string="Bill of Material">
                     <sheet>
                         <div class="oe_button_box" name="button_box" invisible="context.get('parent_production_id')">
+                            <button name="action_explode_bom_lines" type="object" class="oe_stat_button" icon="fa-sitemap" invisible="not exploded_component_count">
+                                <div class="o_field_widget o_stat_info">
+                                    <span class="o_stat_text">
+                                        <field name="exploded_component_count"/> Components<br/>
+                                        <field name="subassembly_count"/> Sub Assemblies
+                                    </span>
+                                </div>
+                            </button>
                             <button name="%(action_mrp_routing_time)d" type="action" class="oe_stat_button" icon="fa-clock-o" groups="mrp.group_mrp_routings">
                                 <div class="o_field_widget o_stat_info">
                                     <span class="o_stat_text">Operations<br/>Performance</span>
@@ -290,7 +298,7 @@
             <field name="name">mrp.bom.line.view.list</field>
             <field name="model">mrp.bom.line</field>
             <field name="arch" type="xml">
-                <list create="0" multi_edit="1" action="action_open_parent_bom" type="object">
+                <list create="0" multi_edit="1" action="action_open_parent_bom" type="object" expand="context.get('expand', False)">
                     <field name="bom_id" readonly="1" string="Bill of Material"/>
                     <field name="product_id" string="Component" context="{'default_is_storable': True}"/>
                     <field name="product_qty"/>

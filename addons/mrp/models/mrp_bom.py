@@ -39,6 +39,8 @@ class MrpBom(models.Model):
         domain="['&', ('product_tmpl_id', '=', product_tmpl_id), ('type', '=', 'consu')]",
         help="If a product variant is defined the BOM is available only for this product.")
     bom_line_ids = fields.One2many('mrp.bom.line', 'bom_id', 'BoM Lines', copy=True)
+    exploded_component_count = fields.Integer(compute='_compute_exploded_component_count')
+    subassembly_count = fields.Integer(compute='_compute_exploded_component_count')
     byproduct_ids = fields.One2many('mrp.bom.byproduct', 'bom_id', 'By-products', copy=True)
     product_qty = fields.Float(
         'Quantity', default=1.0,
@@ -100,6 +102,13 @@ class MrpBom(models.Model):
     def _compute_possible_product_template_attribute_value_ids(self):
         for bom in self:
             bom.possible_product_template_attribute_value_ids = bom.product_tmpl_id.valid_product_template_attribute_line_ids.product_template_value_ids._only_active()
+
+    @api.depends('bom_line_ids')
+    def _compute_exploded_component_count(self):
+        for bom in self:
+            bom_lines, sub_boms = bom.get_exploded_bom_line_data()
+            bom.exploded_component_count = len(bom_lines)
+            bom.subassembly_count = len(sub_boms)
 
     @api.onchange('product_id')
     def _onchange_product_id(self):
@@ -307,6 +316,16 @@ class MrpBom(models.Model):
         self.with_context(active_test=False).operation_ids.action_unarchive()
         return super().action_unarchive()
 
+    def action_explode_bom_lines(self):
+        """Explode BoM lines up to the last level."""
+        self.ensure_one()
+        bom_lines, _ = self.get_exploded_bom_line_data()
+        action = self.env['ir.actions.act_window']._for_xml_id('mrp.mrp_bom_line_action_used_in_boms')
+        action['display_name'] = self.env._("Exploded BoM Lines")
+        action['domain'] = [('id', 'in', list(bom_lines))]
+        action['context'] = {'search_default_group_by_product': 1, 'expand': 1}
+        return action
+
     @api.depends('code')
     def _compute_display_name(self):
         for bom in self:
@@ -477,6 +496,24 @@ class MrpBom(models.Model):
 
         lines_done = self._round_last_line_done(lines_done)
         return boms_done, lines_done
+
+    def get_exploded_bom_line_data(self):
+        """Return the exploded Components(BoM lines) and SubAssembly(Sub BoMs) IDs."""
+
+        seen_comp_ids = set()
+        seen_sub_bom_ids = set()
+        pending_comp_ids = list(self.bom_line_ids)
+
+        while pending_comp_ids:
+            comp = pending_comp_ids.pop()
+            if comp.id in seen_comp_ids:
+                continue
+            seen_comp_ids.add(comp.id)
+            if comp.child_bom_id and comp.child_bom_id.id not in seen_sub_bom_ids:
+                seen_sub_bom_ids.add(comp.child_bom_id.id)
+                pending_comp_ids.extend(comp.child_line_ids)
+
+        return seen_comp_ids, seen_sub_bom_ids
 
     @api.model
     def _round_last_line_done(self, lines_done):
