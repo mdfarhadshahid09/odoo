@@ -140,7 +140,9 @@ test("Partners invited most frequently by the current user come first", async ()
             }),
         ],
     });
-    await start();
+    await start({
+        patchInitialWindowLocation: true,
+    });
     await openDiscuss();
     await click(".o-mail-DiscussSidebarChannel", { text: "Visitor #1" });
     await contains(".o-livechat-ChannelInfoList"); // wait for auto-open of this panel
@@ -222,7 +224,9 @@ test("Operator invite shows livechat_username", async () => {
             }),
         ],
     });
-    await start();
+    await start({
+        patchInitialWindowLocation: true,
+    });
     await openDiscuss();
     await click(".o-mail-DiscussSidebarChannel", { text: "Visitor #1" });
     await contains(".o-livechat-ChannelInfoList"); // wait for auto-open of this panel

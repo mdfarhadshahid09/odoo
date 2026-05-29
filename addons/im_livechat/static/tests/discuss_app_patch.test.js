@@ -107,7 +107,9 @@ test("livechats are sorted by last activity time in the sidebar: most recent at 
             channel_type: "livechat",
         },
     ]);
-    await start();
+    await start({
+        patchInitialWindowLocation: true,
+    });
     await openDiscuss();
     await contains(".o-mail-DiscussSidebarChannel", { count: 2 });
     await contains(":nth-child(1 of .o-mail-DiscussSidebarChannel-container)", {

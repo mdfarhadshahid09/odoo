@@ -90,6 +90,7 @@ import { ResRole } from "./mock_server/mock_models/res_role";
 import { ResUsers } from "./mock_server/mock_models/res_users";
 import { ResUsersSettings } from "./mock_server/mock_models/res_users_settings";
 import { ResUsersSettingsVolumes } from "./mock_server/mock_models/res_users_settings_volumes";
+import { router } from "@web/core/browser/router";
 
 export * from "./mail_test_helpers_contains";
 
@@ -380,6 +381,17 @@ export async function start(options) {
             storeData: store.get_result(),
         });
         registerDebugInfo("session.storeData", session.storeData);
+    }
+    if (options?.patchInitialWindowLocation) {
+        const path =
+            options.patchInitialWindowLocation === true
+                ? "/odoo/discuss"
+                : options.patchInitialWindowLocation;
+        let discussUrl = `${window.location.origin}${path}`;
+        if (options?.activeId) {
+            discussUrl += `?active_id=${options.activeId}`;
+        }
+        browser.location = new URL(discussUrl);
     }
     let env;
     if (options?.asTab) {

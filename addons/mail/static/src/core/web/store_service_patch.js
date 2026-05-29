@@ -47,12 +47,12 @@ const StorePatch = {
     computeGlobalCounter() {
         return this.inbox?.counter ?? 0;
     },
-    async initialize() {
-        await Promise.all([
+    initialPromises() {
+        return [
+            ...super.initialPromises(...arguments),
             this.fetchStoreData("failures"),
             this.fetchStoreData("systray_get_activities"),
-            super.initialize(...arguments),
-        ]);
+        ];
     },
     onPushNotificationDisplayed() {
         super.onPushNotificationDisplayed(...arguments);
