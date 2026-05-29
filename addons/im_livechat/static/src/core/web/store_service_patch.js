@@ -37,6 +37,16 @@ const storePatch = {
             this.livechatSelfExpertises.fetch();
         }
     },
+    initialPromises() {
+        const promises = super.initialPromises(...arguments);
+        if (this.store.has_access_livechat) {
+            promises.push(
+                this.store.livechatChannels.fetch(),
+                this.store.livechatSelfExpertises.fetch()
+            );
+        }
+        return promises;
+    },
     goToOldestUnreadLivechatThread() {
         const [oldestUnreadConversation] = this.discuss.livechats
             .filter((conversation) => conversation.isUnread)
