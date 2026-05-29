@@ -18,17 +18,15 @@ import { _t } from "@web/core/l10n/translation";
 
 export class CallDebrief extends Component {
     static template = "mail.CallDebrief";
-    static props = {
+    static components = { CallDebriefTimeline, CallDebriefMediaControls };
+
+    props = props({
         ...standardFieldProps,
         // The name of the field on the record that stores the call's start datetime.
         callStartDateField: { type: String },
         // The name of the field on the record that stores the call's end datetime.
         callEndDateField: { type: String },
-    };
-
-    static components = { CallDebriefTimeline, CallDebriefMediaControls };
-
-    props = props();
+    });
 
     setup() {
         this.callDurationSeconds = 0;
