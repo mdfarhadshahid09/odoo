@@ -20,7 +20,7 @@ class TestStockLot(TestStockCommon):
         cls.apple_product = cls.ProductObj.create({
             'name': 'Apple',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'use_expiration_date': True,
             'expiration_time': 10,
             'use_time': 5,
@@ -35,7 +35,7 @@ class TestStockLot(TestStockCommon):
         self.productAAA = self.ProductObj.create({
             'name': 'Product AAA',
             'is_storable': True,
-            'tracking':'lot',
+            'reckoning': 'lot',
             'company_id': self.env.company.id,
         })
 
@@ -132,7 +132,7 @@ class TestStockLot(TestStockCommon):
         self.productBBB = self.ProductObj.create({
             'name': 'Product BBB',
             'is_storable': True,
-            'tracking':'lot'
+            'reckoning': 'lot',
         })
 
         # create a new lot with with alert date in the past
@@ -186,7 +186,7 @@ class TestStockLot(TestStockCommon):
         """ Test Scheduled Task on lot without an alert_date does not create an activity """
 
         # create product
-        self.productCCC = self.ProductObj.create({'name': 'Product CCC', 'is_storable': True, 'tracking': 'lot'})
+        self.productCCC = self.ProductObj.create({'name': 'Product CCC', 'is_storable': True, 'reckoning': 'lot'})
 
         # create a new lot with with alert date in the past
         self.lot1_productCCC = self.LotObj.create({'name': 'Lot 1 ProductCCC', 'product_id': self.productCCC.id})

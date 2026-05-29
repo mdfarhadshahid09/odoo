@@ -63,7 +63,7 @@ class StockMove(models.Model):
     def _add_mls_related_to_order(self, related_order_lines, are_qties_done=True):
         lines_data = self._prepare_lines_data_dict(related_order_lines)
         # Moves with product_id not in related_order_lines. This can happend e.g. when product_id has a phantom-type bom.
-        moves_to_assign = self.filtered(lambda m: m.product_id.id not in lines_data or m.product_id.tracking not in ['lot', 'serial']
+        moves_to_assign = self.filtered(lambda m: m.product_id.id not in lines_data or m.product_id.reckoning not in ['lot', 'serial']
                                                   or (not m.picking_type_id.use_existing_lots and not m.picking_type_id.use_create_lots))
 
         # Check for any conversion issues in the moves before setting quantities
@@ -104,7 +104,7 @@ class StockMove(models.Model):
                 move.move_line_ids.unlink()
                 for line in lines_data[move.product_id.id]['order_lines']:
                     for lot in line.pack_lot_ids.filtered(lambda l: l.lot_name):
-                        qty = 1 if line.product_id.tracking == 'serial' else abs(line.qty)
+                        qty = 1 if line.product_id.reckoning == 'serial' else abs(line.qty)
                         if existing_lots:
                             existing_lot = existing_lots.filtered_domain([('product_id', '=', line.product_id.id), ('name', '=', lot.lot_name)])
                             quants = self.env['stock.quant']
@@ -141,7 +141,7 @@ class StockMove(models.Model):
             for move in moves_remaining:
                 for line in lines_data[move.product_id.id]['order_lines']:
                     for lot in line.pack_lot_ids.filtered(lambda l: l.lot_name):
-                        if line.product_id.tracking == 'serial':
+                        if line.product_id.reckoning == 'serial':
                             qty = 1
                         else:
                             qty = abs(line.qty)

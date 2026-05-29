@@ -19,7 +19,7 @@ class TestRepairTraceability(TestMrpCommon):
         """
         product_to_repair = self.env['product.product'].create({
             'name': 'product first serial to act repair',
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'is_storable': True,
         })
         ptrepair_lot = self.env['stock.lot'].create({
@@ -28,7 +28,7 @@ class TestRepairTraceability(TestMrpCommon):
         })
         product_to_remove = self.env['product.product'].create({
             'name': 'other first serial to remove with repair',
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'is_storable': True,
         })
         ptremove_lot = self.env['stock.lot'].create({
@@ -120,7 +120,7 @@ class TestRepairTraceability(TestMrpCommon):
         }, {
             'name': 'SN Component',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         }])
 
         sn_lot = self.env['stock.lot'].create({
@@ -203,7 +203,7 @@ class TestRepairTraceability(TestMrpCommon):
         }, {
             'name': 'SN Componentt',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         }])
 
         sn_lot = self.env['stock.lot'].create({
@@ -275,7 +275,7 @@ class TestRepairTraceability(TestMrpCommon):
         component = self.bom_4.bom_line_ids.product_id
         component.write({
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
 
         sn_lot = self.env['stock.lot'].create({

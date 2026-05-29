@@ -58,7 +58,7 @@ export class GenerateDialog extends Component {
     }
 
     get isLotTracking() {
-        return this.props.move.data.has_tracking === 'lot';
+        return this.props.move.data.reckoning === 'lot';
     }
 
     async _onGenerateCustomSerial() {
@@ -85,9 +85,9 @@ export class GenerateDialog extends Component {
                 default_product_id: this.props.move.data.product_id.id,
                 default_location_dest_id: this.props.move.data.location_dest_id.id,
                 default_location_id: this.props.move.data.location_id.id,
-                default_tracking: this.props.move.data.has_tracking,
+                default_reckoning: this.props.move.data.reckoning,
                 default_quantity: qtyToProcess,
-                default_uom_id: this.props.move.data.has_tracking === 'lot' ? this.props.move.data.product_uom?.id : undefined,
+                default_uom_id: this.props.move.data.reckoning === 'lot' ? this.props.move.data.product_uom?.id : undefined,
             },
             this.props.mode,
             this.nextSerial.el?.value,

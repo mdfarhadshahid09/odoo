@@ -201,7 +201,7 @@ class StockMove(models.Model):
     @api.onchange('product_uom_qty', 'uom_id')
     def _onchange_product_uom_qty(self):
         if self.uom_id and self.raw_material_production_id \
-            and (self.has_tracking not in ['lot', 'serial']) \
+            and (self.reckoning not in ['lot', 'serial']) \
             and self.state not in ('draft', 'cancel', 'done') and not self.picked:
             mo = self.raw_material_production_id
             new_qty = self.uom_id.round((mo.qty_producing - mo.qty_produced) * self.unit_factor)
@@ -558,7 +558,7 @@ class StockMove(models.Model):
         vals = super()._prepare_move_line_vals(quantity, reserved_quant)
         if self.raw_material_production_id:
             vals['production_id'] = self.raw_material_production_id.id
-        if self.production_id.product_tracking == 'lot' and self.product_id == self.production_id.product_id and self.production_id.lot_producing_ids:
+        if self.production_id.product_reckoning == 'lot' and self.product_id == self.production_id.product_id and self.production_id.lot_producing_ids:
             vals['lot_id'] = self.production_id.lot_producing_ids.ids[0]
         return vals
 

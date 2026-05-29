@@ -339,7 +339,7 @@
             <field name="sequence" invisible="1"/>
             <sheet>
                 <field name="company_id" invisible="1"/>
-                <field name="product_tracking" invisible="1"/>
+                <field name="product_reckoning" invisible="1"/>
                 <field name="product_id" invisible="1"/>
                 <div invisible="not has_conflicts" class="h5 alert alert-warning text-center" role="alert">
                     This work order is planned at the same time as other work orders in this work center
@@ -365,7 +365,7 @@
                     <group>
                         <field name="product_id" readonly="1"/>
                         <field name="qty_remaining" string="Quantity" readonly="1" invisible="state == 'done'"/>
-                        <field name="qty_produced" string="Produced Quantity" groups="base.group_no_one" readonly="state == 'done' or product_tracking == 'serial'"/>
+                        <field name="qty_produced" string="Produced Quantity" groups="base.group_no_one" readonly="state == 'done' or product_reckoning == 'serial'"/>
                         <field name="workcenter_id" readonly="state in ['cancel', 'done', 'progress']"/>
                         <field name="production_id" force_save="1"/>
                     </group>

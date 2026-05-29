@@ -18,7 +18,7 @@ class TestStockLot(StockGenerateCommon):
         super().setUpClass()
         cls.product_lot = cls.env['product.product'].create({
             'name': 'Tracked by Lot Numbers',
-            'tracking': 'lot',
+            'reckoning': 'lot',
             'is_storable': True,
             'use_expiration_date': True,
         })
@@ -178,7 +178,7 @@ class TestStockLot(StockGenerateCommon):
             'default_location_id': receipt_picking.location_id.id,
             'default_location_dest_id': receipt_picking.location_dest_id.id,
             'default_product_id': self.product_lot.id,
-            'default_tracking': 'lot',
+            'default_reckoning': 'lot',
         }
         move_line_vals = self.env['stock.move'].action_generate_lot_line_vals(
             action_context, 'import', None, 0, 'lot1;10;2025-12-31\nlot2;7\nlot3;3;1970-1-1'
@@ -266,7 +266,7 @@ class TestProductExpiryTour(TestStockPickingTour):
         product_exp = self.env['product.product'].create({
             'name': 'Product Exp',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'use_expiration_date': True,
             'expiration_time': 2,
         })

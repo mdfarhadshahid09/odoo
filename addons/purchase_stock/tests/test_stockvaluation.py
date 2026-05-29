@@ -1067,7 +1067,7 @@ class TestStockValuationWithCOA(AccountTestInvoicingCommon):
         product = self.env['product.product'].create({
             'name': 'product1',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
             'categ_id': self.cat.id,
             'lot_valuated': True,
         })

@@ -32,7 +32,7 @@ patch(PosOrder.prototype, {
 
     dataMaker(prepOrPosLine, quantity) {
         const result = super.dataMaker(prepOrPosLine, quantity);
-        const trackingStr = prepOrPosLine.product_id?.tracking == "lot" ? _t("Lot:") : _t("SN:");
+        const trackingStr = prepOrPosLine.product_id?.reckoning == "lot" ? _t("Lot:") : _t("SN:");
         result["data"]["pack_lot_lines"] = prepOrPosLine.pack_lot_ids?.map(
             (l) => `${trackingStr} ${l.lot_name}`
         );

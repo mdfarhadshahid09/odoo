@@ -11,7 +11,7 @@ class PosOrderReceipt(models.AbstractModel):
         for data, line in zip(line_data, self.lines):
             data['lot_names'] = False
             if line.pack_lot_ids:
-                lot_label = _("Lot") if line.product_id.tracking == "lot" else _("SN")
+                lot_label = _("Lot") if line.product_id.reckoning == "lot" else _("SN")
                 data['lot_names'] = ["%s %s" % (lot_label, lot.lot_name) for lot in line.pack_lot_ids]
 
         return line_data

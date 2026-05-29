@@ -229,12 +229,12 @@ class TestSaleStockInvoices(TestSaleCommon):
         self.product_by_lot = self.env['product.product'].create({
             'name': 'Product By Lot',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         self.product_by_usn = self.env['product.product'].create({
             'name': 'Product By USN',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         self.warehouse = self.env['stock.warehouse'].search([('company_id', '=', self.env.company.id)], limit=1)
         self.stock_location = self.warehouse.lot_stock_id

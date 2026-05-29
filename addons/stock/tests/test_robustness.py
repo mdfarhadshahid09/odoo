@@ -147,12 +147,12 @@ class TestRobustness(TransactionCase):
         product1 = self.env['product.product'].create({
             'name': 'Product 1',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         product2 = self.env['product.product'].create({
             'name': 'Product 2',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
 
         lot1 = self.env['stock.lot'].create({
@@ -210,7 +210,7 @@ class TestRobustness(TransactionCase):
         productA = self.env['product.product'].create({
             'name': 'ProductA',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         lotA = self.env['stock.lot'].create({
             'name': 'lotA',

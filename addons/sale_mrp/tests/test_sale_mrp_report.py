@@ -19,7 +19,7 @@ class TestSaleMrpInvoices(TestSaleCommon):
         cls.product_by_lot = cls.env['product.product'].create({
             'name': 'Product By Lot',
             'is_storable': True,
-            'tracking': 'lot',
+            'reckoning': 'lot',
         })
         cls.warehouse = cls.env['stock.warehouse'].search([('company_id', '=', cls.env.company.id)], limit=1)
         cls.stock_location = cls.warehouse.lot_stock_id

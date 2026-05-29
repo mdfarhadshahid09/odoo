@@ -27,7 +27,7 @@ class TestEditableQuant(TransactionCase):
         cls.product_tracked_sn = Product.create({
             'name': 'Product tracked by SN',
             'is_storable': True,
-            'tracking': 'serial',
+            'reckoning': 'serial',
         })
         cls.warehouse = Location.create({
             'name': 'Warehouse',
