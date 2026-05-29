@@ -949,6 +949,7 @@ class UnfollowFromInboxTest(MailCommon, HttpCase):
                     "avatar_128_access_token": limited_field_access_token(
                         self.env.user.partner_id, "avatar_128"
                     ),
+                    "displayName": "Ernest Employee",
                     "id": self.env.user.partner_id.id,
                     "name": "Ernest Employee",
                     "write_date": fields.Datetime.to_string(self.env.user.write_date),

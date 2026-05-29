@@ -9,6 +9,7 @@ from uuid import uuid4
 from odoo import tools
 from odoo.addons.base.models.res_partner import Partner
 from odoo.addons.mail.tests.common import MailCommon, mail_new_test_user
+from odoo.addons.mail.tools.discuss import Store
 from odoo.tests import Form, tagged, users
 from odoo.tools import mute_logger
 
@@ -552,3 +553,45 @@ class TestPartner(MailCommon):
         all_msg = p2_msg_ids_init + p1_msg_ids_init + p1_msg1
         self.assertEqual(len(p2.message_ids), len(all_msg) + 1, 'Should have original messages + a log')
         self.assertTrue(all(msg in p2.message_ids for msg in all_msg))
+
+    def test_notification_display_name_for_nameless_partner(self):
+        """ Ensure notification persona data includes displayName for partners without a name """
+        company_partner = self.env['res.partner'].create({
+            'name': "Test Company",
+            'is_company': True,
+            'email': "company@test.example.com",
+        })
+        nameless_child = self.env['res.partner'].create({
+            'parent_id': company_partner.id,
+            'type': "invoice",
+            'email': "invoice@test.example.com",
+        })
+        self.assertFalse(nameless_child.name)
+        self.assertTrue(nameless_child.display_name)
+
+        # Post a message and create a notification for the nameless partner
+        message = company_partner.message_post(
+            body="Test message",
+            partner_ids=[nameless_child.id],
+            subtype_xmlid='mail.mt_comment',
+            message_type='comment',
+        )
+        notification = self.env['mail.notification'].search([
+            ('mail_message_id', '=', message.id),
+            ('res_partner_id', '=', nameless_child.id),
+        ])
+        self.assertTrue(notification)
+
+        # Get the store data from the notification
+        store = Store()
+        notification._to_store(store)
+        result = store.get_result()
+
+        persona_data = result.get('res.partner', [])
+        nameless_persona = next(
+            (p for p in persona_data if p.get('id') == nameless_child.id),
+            None,
+        )
+        self.assertIsNotNone(nameless_persona)
+        self.assertFalse(nameless_persona.get('name'))
+        self.assertTrue(nameless_persona.get('displayName'), "Persona displayName should be set for a nameless partner")
