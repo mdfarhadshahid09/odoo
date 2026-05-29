@@ -191,7 +191,8 @@ export class LinkPlugin extends Plugin {
                     const linkEl = findInSelection(selection, "a");
                     return linkEl
                         ? this.getResource("link_popovers").some((p) => p.isAvailable(linkEl))
-                        : isHtmlContentSupported(selection);
+                        : isHtmlContentSupported(selection) &&
+                              !closestElement(selection.anchorNode, "label");
                 },
             },
             {

@@ -1155,6 +1155,14 @@ test("label's markup is preserved when switching between field's type", async ()
     );
 });
 
+test("tool to add a link is not available in <label>", async () => {
+    onRpc("get_authorized_fields", () => ({}));
+    await setupWebsiteBuilder("<label><span>text</span></label>");
+    setSelectionOnNodeContent(queryOne(":iframe label span"));
+    await waitFor(".o-we-toolbar");
+    expect(".o-we-toolbar .btn[name='link']").toHaveCount(0);
+});
+
 test("builderList re-renders when the field type changes (custom fields)", async () => {
     onRpc("get_authorized_fields", () => ({}));
     patchWithCleanup(BuilderList.prototype, {
