@@ -1,6 +1,7 @@
 import {
     Component,
     onWillStart,
+    onWillUpdateProps,
     onWillUnmount,
     props,
     proxy,
@@ -50,9 +51,17 @@ export class CallDebrief extends Component {
         });
 
         this.onMediaLoadedCallback = null;
-        this.isUpdate = false;
 
         onWillStart(() => this._loadData(this.props));
+
+        onWillUpdateProps(async (nextProps) => {
+            const hasIdChanged = this.props.record.resId !== nextProps.record.resId;
+            const hasFieldChanged =
+                this.props.record.data[this.props.name] !== nextProps.record.data[nextProps.name];
+            if (hasIdChanged || hasFieldChanged) {
+                await this._loadData(nextProps);
+            }
+        });
 
         useHotkey("k", () => this.togglePlay(), { global: true });
         useHotkey("space", () => this.togglePlay(), { global: true });
@@ -68,19 +77,7 @@ export class CallDebrief extends Component {
             clearTimeout(this.feedbackTimeout);
         });
 
-        // Effect 1: Handle record changes (e.g. from the Pager)
-        useEffect(() => {
-            this.props.record.resId;
-            this.props.record.data[this.props.name];
-
-            if (this.isUpdate) {
-                this._loadData(this.props);
-            }
-            // skip the initial useLayoutEffect execution; onWillStart already does it
-            this.isUpdate = true;
-        });
-
-        // Effect 2: Synchronize hardware media settings with the UI state
+        // Effect for hardware media synchronization
         useEffect(() => {
             const media = this.mediaPlayer();
             if (media) {
