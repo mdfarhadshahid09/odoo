@@ -1,5 +1,5 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-from datetime import date, datetime, time
+from datetime import datetime, time
 from collections import defaultdict
 
 from odoo import api, fields, models, _
@@ -189,15 +189,11 @@ class ProductProduct(models.Model):
             products = self.with_company(company.id).with_context(allowed_company_ids=company.ids)
             products = products._with_valuation_context()
 
-            original_to_date = self.env.context.get('to_date')
-            at_date = fields.Datetime.to_datetime(original_to_date)
+            at_date = fields.Datetime.to_datetime(self.env.context.get('to_date'))
             if at_date:
-                # Only normalize to end-of-day when the input is a date without
-                # time component (e.g. "2026-05-15" or a date object).  When a
-                # full datetime is provided we must keep its precision so that
-                # qty_available and the valuation use the same cutoff.
-                if (isinstance(original_to_date, date) and not isinstance(original_to_date, datetime)) or \
-                        (isinstance(original_to_date, str) and len(original_to_date) == 10):
+                # When only a date is provided (no time component), normalize
+                # to end-of-day so all moves from that day are included.
+                if at_date == at_date.replace(hour=0, minute=0, second=0):
                     at_date = datetime.combine(at_date.date(), time.max)
                 products = products.with_context(at_date=at_date, to_date=at_date)
 
