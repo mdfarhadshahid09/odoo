@@ -42,20 +42,30 @@ ConfirmationDialog.props = {
     ...ConfirmationDialog.props,
     getPayload: { type: Function, optional: true },
     showReloadButton: { type: Boolean, optional: true },
+    backdrop: { type: Boolean, optional: true },
 };
 
 ConfirmationDialog.defaultProps = {
     ...ConfirmationDialog.defaultProps,
     showReloadButton: false,
+    backdrop: false,
 };
 
 AlertDialog.props = {
     ...AlertDialog.props,
     getPayload: { type: Function, optional: true },
     showReloadButton: { type: Boolean, optional: true },
+    size: {
+        type: String,
+        optional: true,
+        validate: (s) => ["sm", "md", "lg", "xl", "fs", "fullscreen"].includes(s),
+    },
+    backdrop: { type: Boolean, optional: true },
 };
 
 AlertDialog.defaultProps = {
     ...AlertDialog.defaultProps,
     showReloadButton: false,
+    size: "md",
+    backdrop: false,
 };

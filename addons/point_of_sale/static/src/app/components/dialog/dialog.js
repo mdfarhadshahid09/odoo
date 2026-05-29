@@ -7,7 +7,7 @@ patch(Dialog, {
         backdrop: { type: Boolean, optional: true },
         closeOnBodyButtonClick: { type: Boolean, optional: true },
     },
-    defaultProps: { ...Dialog.defaultProps, backdrop: false, closeOnBodyButtonClick: false },
+    defaultProps: { ...Dialog.defaultProps, backdrop: true, closeOnBodyButtonClick: false },
 });
 
 patch(Dialog.prototype, {
