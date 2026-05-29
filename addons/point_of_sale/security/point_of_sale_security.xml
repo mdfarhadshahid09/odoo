@@ -85,5 +85,12 @@
         <field name="groups" eval="[(4, ref('group_pos_user'))]"/>
         <field name="domain_force">[('pos_order_ids', '!=', False)]</field>
     </record>
+    <record id="pos_bill_currency_rule" model="ir.rule">
+        <field name="name">POS Bill Currency Visibility</field>
+        <field name="model_id" ref="model_pos_bill"/>
+        <field name="domain_force">
+            [('available_currency_ids', 'in', user.env.companies.mapped('currency_id').ids + [False])]
+        </field>
+    </record>
     </data>
 </odoo>
