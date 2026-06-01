@@ -442,7 +442,7 @@ class AccountEdiFormat(models.Model):
         session.cert = company.l10n_es_sii_certificate_id
         session.mount('https://', CertificateAdapter(ciphers=EUSKADI_CIPHERS))
 
-        client = zeep.Client(connection_vals['url'], operation_timeout=60, timeout=60, session=session)
+        client = zeep.Client(connection_vals['url'], operation_timeout=60, timeout=60, session=session, global_cache=True)
 
         if invoices[0].is_sale_document():
             service_name = 'SuministroFactEmitidas'
