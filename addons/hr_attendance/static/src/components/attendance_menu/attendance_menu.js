@@ -1,8 +1,10 @@
+import { useRef } from "@web/owl2/utils";
 import { Component, onWillStart, proxy } from "@odoo/owl";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { useDropdownState } from "@web/core/dropdown/dropdown_hooks";
+import { usePopover } from "@web/core/popover/popover_hook";
 import { deserializeDateTime } from "@web/core/l10n/dates";
 import { rpc, ConnectionLostError } from "@web/core/network/rpc";
 import { registry } from "@web/core/registry";
@@ -11,6 +13,12 @@ import { useService } from "@web/core/utils/hooks";
 import { isIosApp } from "@web/core/browser/feature_detection";
 import { _t } from "@web/core/l10n/translation";
 import { AttendanceVideoStream } from "@hr_attendance/components/attendance_video_stream/attendance_video_stream";
+import { useReminder } from "@hr/hooks/use_reminder";
+
+class AttendanceReminderPopover extends Component {
+    static props = ["close", "message", "onAction"];
+    static template = "hr_attendance.AttendanceReminderPopover";
+}
 
 export class ActivityMenu extends Component {
     static components = { Dropdown, DropdownItem, AttendanceVideoStream };
@@ -26,11 +34,25 @@ export class ActivityMenu extends Component {
         this.state = proxy({
             checkedIn: false,
             isDisplayed: false,
+            workingNow: false,
             captureCheckInImage: false,
             streamAvailable: null,
         });
         this.cameraCapture = null;
         this.dropdown = useDropdownState();
+        this.reminderButtonRef = useRef("attendance_systray_button");
+        this.reminderPopover = usePopover(AttendanceReminderPopover, {
+            closeOnClickAway: false,
+            closeOnEscape: false,
+            position: "bottom",
+            popoverClass: "o_attendance_reminder_popover",
+        });
+        this.reminder = useReminder({
+            isEligible: () => this.isReminderEligible(),
+            show: () => this.openReminder(),
+            getPopover: () => this.reminderPopover,
+            getSessionKey: () => (this.employee?.today_attendance_ids || []).length,
+        });
         onWillStart(() => {
             this.lazySession.getValue("attendance_user_data", (employee) => {
                 if (employee) {
@@ -54,6 +76,7 @@ export class ActivityMenu extends Component {
 
         this.employeeName = this.employee.name;
         this.state.isDisplayed = this.employee.display_systray;
+        this.state.workingNow = !!this.employee.working_now;
         this.state.checkedIn = this.employee.attendance_state === "checked_in";
         this.state.captureCheckInImage =
             this.employee.capture_check_in_image && !this.state.checkedIn;
@@ -146,6 +169,26 @@ export class ActivityMenu extends Component {
     }
 
     get closeSystrayOnCheckIn() {
+        return true;
+    }
+
+    isReminderEligible() {
+        return (
+            this.state.isDisplayed &&
+            !this.state.checkedIn &&
+            this.employee?.attendance_based &&
+            this.state.workingNow
+        );
+    }
+
+    openReminder() {
+        this.reminderPopover.open(this.reminderButtonRef.el, {
+            message: _t("Looks like you're working. Don't forget to check in."),
+            onAction: () => {
+                this.reminderPopover.close();
+                this.dropdown.open();
+            },
+        });
         return true;
     }
 
