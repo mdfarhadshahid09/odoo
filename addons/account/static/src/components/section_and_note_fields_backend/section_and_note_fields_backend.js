@@ -1,5 +1,5 @@
 import { onWillRender } from "@web/owl2/utils";
-import { Component, onPatched } from "@odoo/owl";
+import { Component, onWillUpdateProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { x2ManyCommands } from "@web/core/orm_plugin";
 import { registry } from "@web/core/registry";
@@ -92,12 +92,159 @@ export class SectionAndNoteListRenderer extends ListRenderer {
         // invisible fields to force copy when duplicating a section
         this.copyFields = ["display_type", "collapse_composition", "collapse_prices"];
         this.parentSectionMap = new Map();
-        onPatched(() => {
-            this.focusToName(this.editedRecord());
+        this.state.hoveredSectionId = null;
+        this.patchedRecords = new WeakSet();
+        this.sectionQtyClicked = false;
+        this.sectionUOMClicked = false;
+        this._dragging = false;
+        if (Array.isArray(this.props?.list?.records)) {
+            this.patchRecords(this.props.list.records);
+        }
+
+        onWillUpdateProps((nextProps) => {
+            if (Array.isArray(nextProps?.list?.records)) {
+                this.patchRecords(nextProps.list.records);
+            }
         });
         onWillRender(() => {
             this.buildParentSectionMap();
         });
+    }
+
+    /**
+     * @override
+     */
+    async onCellClicked(record, column, ev) {
+        if (column && column.name === "section_qty") {
+            this.sectionQtyClicked = true;
+        } else if (column && column.name === "section_uom_id") {
+            this.sectionUOMClicked = true;
+        } else {
+            this.sectionQtyClicked = false;
+            this.sectionUOMClicked = false;
+        }
+        return super.onCellClicked(record, column, ev);
+    }
+
+    /**
+     * @override
+     */
+    focusCell(column, ...args) {
+        const result = super.focusCell(column, ...args);
+        if (this.sectionQtyClicked && this.editedRecord() && this.isSection(this.editedRecord())) {
+            this.sectionQtyClicked = false;
+            const originalCol = this.columns.find(c => c.name === "product_uom_qty");
+            if (originalCol) {
+                return super.focusCell(originalCol, ...args);
+            }
+        }
+        if (this.sectionUOMClicked && this.editedRecord() && this.isSection(this.editedRecord())) {
+            this.sectionUOMClicked = false;
+            const originalCol = this.columns.find(c => c.name === "product_uom_id");
+            if (originalCol) {
+                return super.focusCell(originalCol, ...args);
+            }
+        }
+
+        return result;
+    }
+
+    /**
+     * @override
+     * We don't want to display the `section_uom_id` field in the optional columns
+     */
+    get optionalFieldGroups() {
+        const groups = super.optionalFieldGroups;
+        return groups.map(group => {
+            return {
+                ...group,
+                optionalFields: group.optionalFields.filter(field => field.name !== "section_uom_id")
+            };
+        });
+    }
+
+    patchRecords(records) {
+        for (const record of records) {
+            if (!this.patchedRecords.has(record)) {
+                this.patchedRecords.add(record);
+                const originalUpdate = record.update.bind(record);
+
+                record.update = async (changes) => {
+                    const isSectionQtyChanged = this.isSection(record) && "section_qty" in changes;
+                    const isSectionUomChanged = this.isSection(record) && "section_uom_id" in changes;
+                    let ratio = 1;
+
+                    if (isSectionQtyChanged) {
+                        const oldQty = record.data.section_qty || 1;
+                        const newQty = changes.section_qty;
+                        if (oldQty && newQty) {
+                            ratio = oldQty !== 0 ? newQty / oldQty : newQty;
+                        }
+                    } else if (isSectionUomChanged) {
+                        const oldUom = record.data.section_uom_id.id;
+                        const newUom = changes.section_uom_id.id
+                        if (oldUom && newUom && oldUom !== newUom) {
+                            ratio = 1 / await this.env.services.orm.call(
+                                "sale.order.line",
+                                "compute_uom_ratio",
+                                [],
+                                {
+                                    old_uom_id: oldUom,
+                                    new_uom_id: newUom,
+                                }
+                            );
+                        }
+                    }
+
+                    const result = await originalUpdate(changes);
+
+                    if ((isSectionQtyChanged || isSectionUomChanged) && ratio !== 1) {
+                        const children = getSectionRecords(this.props.list, record)
+                            .filter(r => r.id !== record.id && !this.isSectionOrNote(r));
+                        await Promise.all(children.map(child => {
+                            const newChildQty = child.data.product_uom_qty * ratio;
+                            return child._update(
+                                { product_uom_qty: newChildQty },
+                                { withoutParentUpdate: true }
+                            );
+                        }));
+                        await this.props.list._onUpdate();
+                    }
+
+                    return result;
+                };
+            }
+        }
+    }
+    
+    sortStart(params) {
+        this._dragging = true;
+        return super.sortStart(params);
+    }
+
+    sortStop(params) {
+        this._dragging = false;
+        return super.sortStop(params);
+    }
+
+    async onSectionMouseEnter(record) {
+        if (!this.isSection(record) || this._dragging) {
+            return;
+        }
+        if (this.editedRecord()) {
+            await this.props.list.leaveEditMode({ validate: true });
+        }
+        this.state.hoveredSectionId = record.id;
+    }
+
+    async onSectionMouseLeave(record) {
+        if (!this.isSection(record) || this._dragging) {
+            return;
+        }
+        if (this.editedRecord()) {
+            await this.props.list.leaveEditMode({ validate: true });
+        }
+        this.state.hoveredSectionId = null;
     }
 
     get disabledMoveDownItemTooltip() {
@@ -127,7 +274,7 @@ export class SectionAndNoteListRenderer extends ListRenderer {
     }
 
     get sectionColumns() {
-        return [...this.props.aggregatedFields, 'section_state'];
+        return [...this.props.aggregatedFields, 'section_state', 'product_uom_qty', 'product_uom_id'];
     }
 
     buildParentSectionMap() {
@@ -268,7 +415,7 @@ export class SectionAndNoteListRenderer extends ListRenderer {
         }
 
         const iter = getRecordsUntilSection(this.props.list, record, true, true);
-        if (this.isSection(record) || iter.sectionRecords.length === 1) {
+        if (iter.sectionRecords.length === 1) {
             return this.props.list.addNewRecordAtIndex(iter.sectionIndex - 1);
         } else {
             return super.editNextRecord(record, group);
@@ -277,13 +424,6 @@ export class SectionAndNoteListRenderer extends ListRenderer {
 
     expandPager() {
         return this.props.list.load({ limit: this.props.list.count });
-    }
-
-    focusToName(editRec) {
-        if (editRec && editRec.isNew && this.isSectionOrNote(editRec)) {
-            const col = this.columns.find((c) => c.name === this.titleField);
-            this.focusCell(col, null);
-        }
     }
 
     hasNextSection(record) {
@@ -393,6 +533,9 @@ export class SectionAndNoteListRenderer extends ListRenderer {
 
     getCellClass(column, record) {
         let classNames = super.getCellClass(column, record);
+        if (this.isSection(record) && record.isInEdition) {
+            classNames += " border-bottom-0";
+        }
         // For hiding columnns of section and note
         if (
             this.isSectionOrNote(record)
@@ -436,12 +579,47 @@ export class SectionAndNoteListRenderer extends ListRenderer {
         return super.getFormattedValue(column, record);
     }
 
+    changeFieldSection(columns, record) {
+        columns = columns.map(col => {
+            if (col.name === "product_uom_qty") {
+                return {
+                    ...col,
+                    name: "section_qty",
+                };
+            }
+            if (col.name === "product_uom_id") {
+                return {
+                    ...col,
+                    name: "section_uom_id",
+                };
+            }
+            return { ...col };
+        });
+        return columns;
+    }
+
     getSectionAndNoteColumns(columns, record) {
-        const sectionCols = columns.filter(
+        let sectionCols = columns.filter(
             (col) =>
                 col.widget === "handle"
                 || col.name === this.titleField
                 || (this.isSection(record) && this.sectionColumns.includes(col.name))
+        );
+        columns = this.changeFieldSection(columns, record);
+        sectionCols = this.changeFieldSection(sectionCols, record);
+        const hovered = this.state.hoveredSectionId === record.id || record.isInEdition;
+        if (hovered) {
+            return columns.map((col) => {
+                const isSectionCol = sectionCols.some(sCol => sCol.name === col.name);
+                if (isSectionCol) {
+                    return col;
+                } else {
+                    return { ...col, invisible: "1" };
+                }
+            });
+        }
+        sectionCols = sectionCols.filter(
+            (col) => !["section_qty", "section_uom_id"].includes(col.name)
         );
         return sectionCols.map((col) => {
             if (col.name === this.titleField) {

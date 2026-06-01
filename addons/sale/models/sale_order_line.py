@@ -393,6 +393,15 @@ class SaleOrderLine(models.Model):
     collapse_composition = fields.Boolean(
         string="Collapse Composition", copy=True, default=False
     )  # Whether this section's lines will be hidden in reports and in the portal.
+    section_qty = fields.Float(
+        string="Section Quantity",
+        default=1.0,
+    )  # The total quantity of the section
+    section_uom_id = fields.Many2one(
+        comodel_name="uom.uom",
+        string="Section Unit of Measure",
+        default=lambda self: self.env.ref("uom.product_uom_unit"),
+    )  # The unit of measure of the section
 
     # === COMPUTE METHODS ===#
 
@@ -1509,6 +1518,22 @@ class SaleOrderLine(models.Model):
                     last_sub = line
                 elif line in sale_order_lines:
                     line.parent_id = last_sub or last_section
+
+    @api.model
+    def compute_uom_ratio(self, old_uom_id, new_uom_id):
+        """
+        Compute the ratio between 2 UoM
+        """
+        if not old_uom_id or not new_uom_id or old_uom_id == new_uom_id:
+            return 1.0
+
+        old_uom = self.env['uom.uom'].browse(old_uom_id)
+        new_uom = self.env['uom.uom'].browse(new_uom_id)
+
+        if not old_uom._has_common_reference(new_uom):
+            return 1.0
+
+        return old_uom._compute_quantity(1.0, new_uom, round=False)
 
     # === CONSTRAINT METHODS ===#
 
