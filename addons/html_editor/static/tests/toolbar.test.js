@@ -267,7 +267,7 @@ test("toolbar works: can format bold", async () => {
 
     // click on toggle bold
     await contains(".btn[name='bold']").click();
-    expect(getContent(el)).toBe("<p><strong>[test]</strong></p>");
+    expect(getContent(el)).toBe('<p style="font-weight: bolder;">[test]</p>');
 });
 
 test.tags("desktop");
@@ -286,7 +286,7 @@ test("bold shortcut should work when focus is on a toolbar button", async () => 
 
     // Format bold shortcut operation should be performed
     await press(["ctrl", "b"]);
-    expect(getContent(el)).toBe("<p><strong>[test]</strong></p>");
+    expect(getContent(el)).toBe(`<p style="font-weight: bolder;">[test]</p>`);
 });
 
 test.tags("iframe");
@@ -302,7 +302,7 @@ test("toolbar in an iframe works: can format bold", async () => {
 
     // click on toggle bold
     await contains(".btn[name='bold']").click();
-    expect(getContent(el)).toBe("<p><strong>[test]</strong></p>");
+    expect(getContent(el)).toBe('<p style="font-weight: bolder;">[test]</p>');
 });
 
 test("toolbar buttons react to selection change", async () => {
@@ -606,12 +606,12 @@ test("toolbar works: can select font size", async () => {
     expect(queryAllTexts(".o_font_size_selector_menu .dropdown-item")).toEqual([...sizes]);
     const h1Size = getFontSizeFromVar("h1-font-size");
     await contains(`.o_font_size_selector_menu .dropdown-item:contains('${h1Size}')`).click();
-    expect(getContent(el)).toBe(`<p><span class="h1-fs">[test]</span></p>`);
+    expect(getContent(el)).toBe(`<p class="h1-fs">[test]</p>`);
     expect(inputEl).toHaveValue(h1Size);
     await contains(".o-we-toolbar [name='font_size'].dropdown-toggle").click();
     const oSmallSize = getFontSizeFromVar("small-font-size");
     await contains(`.o_font_size_selector_menu .dropdown-item:contains('${oSmallSize}')`).click();
-    expect(getContent(el)).toBe(`<p><span class="o_small-fs">[test]</span></p>`);
+    expect(getContent(el)).toBe(`<p class="o_small-fs">[test]</p>`);
     expect(inputEl).toHaveValue(oSmallSize);
 });
 
@@ -688,7 +688,7 @@ test("should focus the editable area after selecting a font size item", async ()
     await contains(".o_font_size_selector_menu .dropdown-item:contains('21')").click();
     expect(el).toBeFocused();
     expect(inputEl).not.toBeFocused();
-    expect(getContent(el)).toBe(`<p><span class="h2-fs">[test]</span></p>`);
+    expect(getContent(el)).toBe(`<p class="h2-fs">[test]</p>`);
 });
 
 test.tags("mobile");
@@ -707,7 +707,7 @@ test("should focus the editable area after selecting a font size item on mobile"
     await contains(".o_font_size_selector_menu .dropdown-item:contains('21')").click();
     expect(el).toBeFocused();
     expect(inputEl).not.toBeFocused();
-    expect(getContent(el)).toBe(`<p><span class="h2-fs">[test]</span></p>`);
+    expect(getContent(el)).toBe(`<p class="h2-fs">[test]</p>`);
 });
 
 test.tags("desktop");
@@ -768,8 +768,8 @@ test("toolbar works: display correct font size on select all", async () => {
     await animationFrame();
     const h1Size = getFontSizeFromVar("h1-font-size");
     await contains(`.o_font_size_selector_menu .dropdown-item:contains('${h1Size}')`).click();
-    expect(getContent(el)).toBe(`<p><span class="h1-fs">[test]</span></p>`);
-    setContent(el, `<p><span class="h1-fs">te[]st</span></p>`);
+    expect(getContent(el)).toBe(`<p class="h1-fs">[test]</p>`);
+    setContent(el, `<p class="h1-fs">te[]st</p>`);
     await waitForNone(".o-we-toolbar");
     await press(["ctrl", "a"]); // Select all
     await waitFor(".o-we-toolbar");
@@ -803,7 +803,7 @@ test("toolbar works: displays correct font size on input", async () => {
     inputEl.blur();
     await animationFrame();
     // Responsive font-size: check for o_rfs class and clamp() value
-    const rfsSpan = el.querySelector("span.o_rfs");
+    const rfsSpan = el.querySelector("p.o_rfs");
     expect(rfsSpan !== null).toBe(true);
     expect(rfsSpan.style.fontSize.startsWith("clamp(")).toBe(true);
     await expectElementCount(".o-we-toolbar", 1);
@@ -2232,7 +2232,7 @@ test("toolbar update should be run only once", async () => {
     counter = 0;
     click(".o-we-toolbar .btn[name='bold']");
     await waitFor(".btn[name='bold'].active");
-    expect(getContent(el)).toBe("<p><strong>[test]</strong></p>");
+    expect(getContent(el)).toBe('<p style="font-weight: bolder;">[test]</p>');
     expect(counter).toBe(1);
 });
 
@@ -2377,12 +2377,16 @@ test("should highlight text color button on color picker opened", async () => {
 });
 
 test("formats should be enabled when inline code selected", async () => {
-    await setupEditor(`<div class="o-paragraph">[ab<code class="o_inline_code">code</code>]</div>`);
+    const { el } = await setupEditor(
+        `<div class="o-paragraph">[ab<code class="o_inline_code">code</code>]</div>`
+    );
     await expectElementCount(".o-we-toolbar", 1);
     await click(`[name="bold"]`);
     await waitFor(`[name="bold"].active`);
 
-    expect("strong").toHaveCount(1);
+    expect(getContent(el)).toBe(
+        `<div class="o-paragraph" style="font-weight: bolder;">[ab\ufeff<code class="o_inline_code">\ufeffcode\ufeff</code>\ufeff]</div>`
+    );
 
     await click(`[name="bold"].active`);
     await waitFor(`[name="bold"]:not(.active)`);

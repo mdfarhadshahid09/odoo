@@ -170,7 +170,8 @@ describe("Selection collapsed", () => {
                 },
                 contentAfterEdit:
                     '<p>ab<span class="style" data-oe-zws-empty-inline="">[]\u200B</span>ef</p>',
-                contentAfter: '<p>ab<span class="style" data-oe-zws-empty-inline="">[]\u200B</span>ef</p>',
+                contentAfter:
+                    '<p>ab<span class="style" data-oe-zws-empty-inline="">[]\u200B</span>ef</p>',
             });
         });
 
@@ -1329,7 +1330,8 @@ describe("Selection not collapsed", () => {
         await testEditor({
             contentBefore: '<p>a<span class="style-class">[bcde]</span>f</p>',
             stepFunction: deleteForward,
-            contentAfter: '<p>a<span class="style-class" data-oe-zws-empty-inline="">[]\u200B</span>f</p>',
+            contentAfter:
+                '<p>a<span class="style-class" data-oe-zws-empty-inline="">[]\u200B</span>f</p>',
         });
     });
 
@@ -1458,7 +1460,7 @@ describe("Selection not collapsed", () => {
         );
         await tick();
         await insertText(editor, "x");
-        expect(getContent(el)).toBe("<h1><u>x[]</u></h1><h2>1</h2>");
+        expect(getContent(el)).toBe(`<h1><u>x[]</u></h1><h2>1</h2>`);
     });
 
     test("should delete a selection from the beginning of a heading1 with a format to the end of a paragraph (2)", async () => {
@@ -1469,7 +1471,7 @@ describe("Selection not collapsed", () => {
         );
         await tick();
         await insertText(editor, "x");
-        expect(getContent(el)).toBe("<h1><u>x[]</u></h1><h2>2</h2>");
+        expect(getContent(el)).toBe(`<h1><u>x[]</u></h1><h2>2</h2>`);
     });
 
     test.tags("desktop");
@@ -1670,7 +1672,8 @@ describe("Selection not collapsed", () => {
         await testEditor({
             contentBefore: '<p>ab<b class="oe_unremovable">[cd]</b>ef</p>',
             stepFunction: deleteForward,
-            contentAfter: '<p>ab<b class="oe_unremovable" data-oe-zws-empty-inline="">[]\u200B</b>ef</p>',
+            contentAfter:
+                '<p>ab<b class="oe_unremovable" data-oe-zws-empty-inline="">[]\u200B</b>ef</p>',
         });
     });
 

@@ -1425,10 +1425,7 @@ test("Canned response can be deleted from the bus", async () => {
     await insertText(".o-mail-Composer-input", "", { replace: true });
     await contains(".o-mail-NavigableList-item", { count: 0 });
     pyEnv["mail.canned.response"].unlink([cannedResponseId]);
-    await waitNotifications([
-        "mail.record/insert",
-        (payload) => payload["mail.canned.response"]
-    ]);
+    await waitNotifications(["mail.record/insert", (payload) => payload["mail.canned.response"]]);
     await insertText(".o-mail-Composer-input", "::");
     await contains(".o-mail-NavigableList-item", { count: 1 });
     await contains(".o-mail-NavigableList-item:has(:text('test'))");
@@ -1695,7 +1692,9 @@ test("html composer: send a message with styling", async () => {
     await tripleClick(editor.editable.querySelector("div.o-paragraph"));
     await press("Control+b");
     await click(".o-mail-Composer-send:enabled");
-    await contains(".o-mail-Message[data-persistent]:has(strong:text('Hello'))");
+    await contains(
+        ".o-mail-Message[data-persistent]:has(div[style='font-weight: bolder;']:text('Hello'))"
+    );
 });
 
 test("[text composer] send a message end with a space clears the composer", async () => {

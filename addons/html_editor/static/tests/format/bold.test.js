@@ -40,7 +40,7 @@ test("should make two paragraphs bold", async () => {
     await testEditor({
         contentBefore: "<p>[abc</p><p>def]</p>",
         stepFunction: bold,
-        contentAfter: `<p><strong>[abc</strong></p><p><strong>def]</strong></p>`,
+        contentAfter: `<p style="font-weight: bolder;">[abc</p><p style="font-weight: bolder;">def]</p>`,
     });
 });
 
@@ -128,14 +128,14 @@ test("should make a whole heading not bold after a triple click (heading is cons
     });
     await tripleClick(el.querySelector("h1"));
     bold(editor);
-    expect(getContent(el)).toBe(`<h1><span style="font-weight: normal;">[ab]</span></h1><p>cd</p>`);
+    expect(getContent(el)).toBe(`<h1 style="font-weight: normal;">[ab]</h1><p>cd</p>`);
 });
 
 test("should make a selection starting with bold text fully bold", async () => {
     await testEditor({
         contentBefore: `<p><strong>[ab</strong></p><p>c]d</p>`,
         stepFunction: bold,
-        contentAfter: `<p><strong>[ab</strong></p><p><strong>c]</strong>d</p>`,
+        contentAfter: `<p style="font-weight: bolder;">[ab</p><p><strong>c]</strong>d</p>`,
     });
 });
 
@@ -143,7 +143,7 @@ test("should make a selection with bold text in the middle fully bold", async ()
     await testEditor({
         contentBefore: `<p>[a<strong>b</strong></p><p><strong>c</strong>d]e</p>`,
         stepFunction: bold,
-        contentAfter: `<p><strong>[ab</strong></p><p><strong>cd]</strong>e</p>`,
+        contentAfter: `<p style="font-weight: bolder;">[ab</p><p><strong>cd]</strong>e</p>`,
     });
 });
 
@@ -208,7 +208,7 @@ test("should not format non-editable text (bold)", async () => {
     await testEditor({
         contentBefore: '<p>[a</p><p contenteditable="false">b</p><p>c]</p>',
         stepFunction: bold,
-        contentAfter: `<p><strong>[a</strong></p><p contenteditable="false">b</p><p><strong>c]</strong></p>`,
+        contentAfter: `<p style="font-weight: bolder;">[a</p><p contenteditable="false">b</p><p style="font-weight: bolder;">c]</p>`,
     });
 });
 
@@ -240,9 +240,9 @@ test("should make a few characters bold inside table (bold)", async () => {
             <table class="table table-bordered o_table o_selected_table">
                 <tbody>
                     <tr>
-                        <td class="o_selected_td"><p><strong>[abc</strong></p></td>
-                        <td class="o_selected_td"><p><strong>def</strong></p></td>
-                        <td class="o_selected_td"><p><strong>]<br></strong></p></td>
+                        <td class="o_selected_td"><p style="font-weight: bolder;">[abc</p></td>
+                        <td class="o_selected_td"><p style="font-weight: bolder;">def</p></td>
+                        <td class="o_selected_td"><p style="font-weight: bolder;">]<br></p></td>
                     </tr>
                     <tr>
                         <td><p><br></p></td>
@@ -268,8 +268,8 @@ test("should make two paragraphs (separated with whitespace) bold", async () => 
         `,
         stepFunction: bold,
         contentAfter: `
-            <p><strong>[abc</strong></p>
-            <p><strong>def]</strong></p>
+            <p style="font-weight: bolder;">[abc</p>
+            <p style="font-weight: bolder;">def]</p>
         `,
     });
 });
@@ -297,8 +297,8 @@ test("should make two paragraphs (separated with whitespace) bold, then not bold
         stepFunction: async (editor, { assertContentEquals }) => {
             bold(editor);
             assertContentEquals(`
-            <p><strong>[abc</strong></p>
-            <p><strong>def]</strong></p>
+            <p style="font-weight: bolder;">[abc</p>
+            <p style="font-weight: bolder;">def]</p>
         `);
             bold(editor);
         },
@@ -309,7 +309,7 @@ test("should make two paragraphs (separated with whitespace) bold, then not bold
     });
 });
 
-test("should insert a span zws when toggling a formatting command twice", () =>
+test("should remove bold format on formatting bold twice", () =>
     testEditor({
         contentBefore: `<p>[]<br></p>`,
         stepFunction: async (editor) => {
@@ -598,7 +598,7 @@ test("should toggle bold around non editable", async () => {
     const { el, editor } = await setupEditor(`<p>[a</p><p contenteditable="false">b</p><p>c]</p>`);
     bold(editor);
     expect(getContent(el)).toBe(
-        `<p><strong>[a</strong></p><p contenteditable="false">b</p><p><strong>c]</strong></p>`
+        `<p style="font-weight: bolder;">[a</p><p contenteditable="false">b</p><p style="font-weight: bolder;">c]</p>`
     );
     bold(editor);
     expect(getContent(el)).toBe(`<p>[a</p><p contenteditable="false">b</p><p>c]</p>`);
@@ -622,13 +622,13 @@ test("should toggle bold across indented list items", async () => {
 });
 
 test("should toggle bold across nested spans", async () => {
-    const { el, editor } = await setupEditor(`<p><span><span>[A</span> </span></p><p>B]</p>`);
+    const { el, editor } = await setupEditor(`<p>x<span><span>[A</span> </span></p><p>B]y</p>`);
     bold(editor);
     expect(getContent(el)).toBe(
-        `<p><span><span><strong>[A</strong></span> </span></p><p><strong>B]</strong></p>`
+        `<p>x<span><span><strong>[A</strong></span> </span></p><p><strong>B]</strong>y</p>`
     );
     bold(editor);
-    expect(getContent(el)).toBe(`<p><span><span>[A</span> </span></p><p>B]</p>`);
+    expect(getContent(el)).toBe(`<p>x<span><span>[A</span> </span></p><p>B]y</p>`);
 });
 
 test("should toggle bold across sibling strongs with intervening space", async () => {
@@ -636,14 +636,14 @@ test("should toggle bold across sibling strongs with intervening space", async (
     bold(editor);
     expect(getContent(el)).toBe(`<p>[A B]</p>`);
     bold(editor);
-    expect(getContent(el)).toBe(`<p><strong>[A B]</strong></p>`);
+    expect(getContent(el)).toBe(`<p style="font-weight: bolder;">[A B]</p>`);
 });
 
 test("toggle bold across <strong>s with intervening unformatted word applies bold", async () => {
     await testEditor({
         contentBefore: `<p><strong>[AB</strong> CD <strong>EF]</strong></p>`,
         stepFunction: bold,
-        contentAfter: `<p><strong>[AB CD EF]</strong></p>`,
+        contentAfter: `<p style="font-weight: bolder;">[AB CD EF]</p>`,
     });
 });
 
