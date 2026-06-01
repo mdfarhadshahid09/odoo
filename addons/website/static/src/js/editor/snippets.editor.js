@@ -308,6 +308,22 @@ export class WebsiteSnippetsMenu extends weSnippetEditor.SnippetsMenu {
         return super._computeSnippetTemplates(html);
     }
     /**
+     * @override
+     */
+    _getSelectors($baseBody) {
+        const selectors = super._getSelectors(...arguments);
+        if ($baseBody.is(".s_popup")) {
+            // Popups should not be inserted inside another popup.
+            selectors.$selectorSiblings = selectors.$selectorSiblings.filter(
+                (i, el) => !el.closest(".s_popup")
+            );
+            selectors.$selectorChildren = selectors.$selectorChildren.filter(
+                (i, el) => !el.closest(".s_popup")
+            );
+        }
+        return selectors;
+    }
+    /**
      * Depending of the demand, reconfigure they gmap key or configure it
      * if not already defined.
      *
