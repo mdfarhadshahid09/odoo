@@ -6,6 +6,7 @@ import {
     props,
     proxy,
     signal,
+    types as t,
     useEffect,
 } from "@odoo/owl";
 import { useHotkey } from "@web/core/hotkeys/hotkey_hook";
@@ -21,13 +22,15 @@ export class CallDebrief extends Component {
     static template = "mail.CallDebrief";
     static components = { CallDebriefTimeline, CallDebriefMediaControls };
 
-    props = props({
+    static props = {
         ...standardFieldProps,
         // The name of the field on the record that stores the call's start datetime.
         callStartDateField: { type: String },
         // The name of the field on the record that stores the call's end datetime.
         callEndDateField: { type: String },
-    });
+    };
+
+    props = props();
 
     setup() {
         this.callDurationSeconds = 0;

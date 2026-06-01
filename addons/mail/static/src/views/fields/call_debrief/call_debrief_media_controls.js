@@ -1,4 +1,4 @@
-import { Component, props, signal } from "@odoo/owl";
+import { Component, props, signal, types as t } from "@odoo/owl";
 
 export class CallDebriefMediaControls extends Component {
     static template = "mail.CallDebriefMediaControls";
