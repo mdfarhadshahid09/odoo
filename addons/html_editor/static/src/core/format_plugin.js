@@ -290,6 +290,7 @@ export class FormatPlugin extends Plugin {
                 }
             }
             this.trigger("on_format_requested_handlers");
+            this.trigger("on_collapsed_selection_removed_handlers");
             return;
         }
         this.removeFormats(Object.keys(formatsSpecs), targetedNodes);
