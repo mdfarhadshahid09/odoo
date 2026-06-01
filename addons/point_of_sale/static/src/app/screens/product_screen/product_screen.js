@@ -56,11 +56,20 @@ export class ProductScreen extends Component {
         this.pos = usePos();
         this.ui = useService("ui");
         this.dialog = useService("dialog");
+        this.webrtc = useService("webrtc");
         this.notification = useService("notification");
         this.numberBuffer = useService("number_buffer");
         this.state = proxy({
             quantityByProductTmplId: {},
         });
+
+        this.webrtc
+            .register("hello1", (from, name) => {
+                console.log(`👋 Hello from ${from}: ${name}`);
+            })
+            .register("hello2", (from, name) => {
+                console.log(`👋👋 Hello again from ${from}: ${name}`);
+            });
 
         useRouterParamsChecker();
         onMounted(() => {
@@ -146,6 +155,16 @@ export class ProductScreen extends Component {
             },
             onDrop: async (params) => this._sortDrop(params),
         });
+    }
+
+    webrtcLog() {
+        this.webrtc.pushMessage("hello1", ["world1"]);
+        this.webrtc.pushMessage("hello2", ["world2"]);
+        this.webrtc.debounceSendMessages();
+    }
+
+    webrtcClearPeers() {
+        this.webrtc.clearPeers();
     }
 
     async _sortDrop({ element, previous, next }) {
