@@ -73,7 +73,6 @@ export class FormatPlugin extends Plugin {
         "getOrCreateZws",
         "mergeAdjacentInlines",
         "requestFormat",
-        "removeFormats",
     ];
     /** @type {import("plugins").EditorResources} */
     resources = {
@@ -260,22 +259,6 @@ export class FormatPlugin extends Plugin {
     }
 
     /**
-     * @param {object[]} specs
-     * @param {Node[]} targetedNodes
-     */
-    removeFormats(specs, targetedNodes) {
-        const editableTargetedNodes = targetedNodes.filter(
-            this.dependencies.selection.isNodeEditable
-        );
-        for (const spec of specs) {
-            if (!spec.removeStyle || !this.hasFormat(spec.id, editableTargetedNodes)) {
-                continue;
-            }
-            this.formatSelection(spec.id, { applyStyle: false, shouldAddStep: false });
-        }
-    }
-
-    /**
      * When a delete leaves the cursor inside an empty styled inline, convert
      * that inline back into a pending format intent ({@link activeFormats}) so
      * the format survives for the next typed character.
@@ -340,7 +323,15 @@ export class FormatPlugin extends Plugin {
             this.trigger("on_collapsed_selection_removed_handlers");
             return;
         }
-        this.removeFormats(this.formatSpecs, targetedNodes);
+        const editableTargetedNodes = targetedNodes.filter(
+            this.dependencies.selection.isNodeEditable
+        );
+        for (const spec of this.formatSpecs) {
+            if (!spec.removeStyle || !this.hasFormat(spec.id, editableTargetedNodes)) {
+                continue;
+            }
+            this.formatSelection(spec.id, { applyStyle: false, shouldAddStep: false });
+        }
         this.trigger("on_all_formats_removed_handlers");
         this.dependencies.history.commit();
     }
