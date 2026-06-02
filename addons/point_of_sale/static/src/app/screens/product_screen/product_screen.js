@@ -159,12 +159,18 @@ export class ProductScreen extends Component {
 
     webrtcLog() {
         this.webrtc.pushMessage("hello1", ["world1"]);
-        this.webrtc.pushMessage("hello2", ["world2"]);
+        this.webrtc.pushMessage("hello2", ["world2"], { local: true });
         this.webrtc.debounceSendMessages();
     }
 
-    webrtcClearPeers() {
-        this.webrtc.clearPeers();
+    webrtcDebugClearAllPeers() {
+        this.webrtc.debugClearAllPeers();
+    }
+
+    async webrtcDebugLogPeers() {
+        const peers = await this.webrtc.debugGetPeers();
+        console.log("Current peers:", peers);
+        console.log("Peer connections:", this.webrtc.connections);
     }
 
     async _sortDrop({ element, previous, next }) {

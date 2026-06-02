@@ -58,6 +58,11 @@ whenReady(() => {
                     new Blob([data], { type: "application/json" })
                 );
             }
+
+            const webrtc = app.env.services.webrtc;
+            if (webrtc) {
+                webrtc.leave();
+            }
         });
         const classList = document.body.classList;
         if (localization.direction === "rtl") {

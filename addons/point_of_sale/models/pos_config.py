@@ -1322,11 +1322,14 @@ class PosConfig(models.Model):
     def _is_quantities_set(self):
         return self.use_closing_entry_by_product
 
-    def webrtc_clear_peers(self):
-        peers = self.env["webrtc.peer"].search([])
+    def webrtc_debug_clear_all_peers(self):
+        peers = self.env["webrtc.peer"].with_context(active_test=False).search([])
         peers.unlink()
 
-    def webrtc_announce(self):
+    def webrtc_debug_get_peers(self):
+        return self.env["webrtc.peer"].search([("config_id", "=", self.id)]).mapped("uuid")
+
+    def webrtc_announce(self, peer_id=None):
         self.ensure_one()
 
         session = self.env["pos.session"].search([
@@ -1337,38 +1340,55 @@ class PosConfig(models.Model):
         if not session:
             raise AccessError("No open POS session found for this config")
 
-        existing_peers = self.env["webrtc.peer"].search([])
-        new_peer = self.env["webrtc.peer"].create({})
+        this_peer = None
+        if peer_id:
+            this_peer = self.env["webrtc.peer"] \
+                .with_context(active_test=False) \
+                .search([("uuid", "=", peer_id), ("config_id", "=", self.id)], limit=1)
+            if this_peer and not this_peer.active:
+                this_peer.active = True
 
-        # Notify existing peers about the newcomer
-        for peer in existing_peers:
+        is_new = not this_peer
+        if is_new:
+            this_peer = self.env["webrtc.peer"].create({"config_id": self.id, "session_id": session.id})
+            print(f"\n\n\t > Peer announced: {this_peer.uuid}\n\n")
+        else:
+            print(f"\n\n\t > Peer re-announced: {this_peer.uuid}\n\n")
+        other_peers = self.env["webrtc.peer"].search([("uuid", "!=", this_peer.uuid), ("config_id", "=", self.id)])
+
+        # Notify other peers so they can (re-)initiate a connection
+        for peer in other_peers:
             self.env["bus.bus"]._sendone(peer.bus_channel, "webrtc_signal", {
                 "type": "peer-joined",
-                "id": new_peer.uuid,
+                "id": this_peer.uuid,
             })
 
         # Return welcome data directly — no bus needed for this
         return {
-            "uuid": new_peer.uuid,
-            "bus_channel": new_peer.bus_channel,
-            "peers": existing_peers.mapped("uuid"),
+            "uuid": this_peer.uuid,
+            "bus_channel": this_peer.bus_channel,
+            "peers": other_peers.mapped("uuid"),
         }
 
     def webrtc_signal(self, msg):
         target_id = msg.get("to")
-        target = self.env["webrtc.peer"].search([("uuid", "=", target_id)], limit=1)
+        target = self.env["webrtc.peer"].search([("uuid", "=", target_id), ("config_id", "=", self.id)], limit=1)
 
         if target:
             self.env["bus.bus"]._sendone(target.bus_channel, "webrtc_signal", msg)
 
     def webrtc_leave(self, peer_id):
-        peer_left = self.env["webrtc.peer"].search([("uuid", "=", peer_id)], limit=1)
-        peer_left_uuid = peer_left.uuid
-        peer_left.unlink()
+        if not peer_id:
+            return
 
-        notify_peers = self.env["webrtc.peer"].search([("uuid", "!=", peer_id)])
+        peer_left = self.env["webrtc.peer"].search([("uuid", "=", peer_id), ("config_id", "=", self.id)], limit=1)
+        if not peer_left:
+            return
+        peer_left.active = False
+
+        notify_peers = self.env["webrtc.peer"].search([("uuid", "!=", peer_id), ("config_id", "=", self.id)])
         for peer in notify_peers:
             self.env["bus.bus"]._sendone(peer.bus_channel, "webrtc_signal", {
                 "type": "peer-left",
-                "id": peer_left_uuid,
+                "id": peer_left.uuid,
             })

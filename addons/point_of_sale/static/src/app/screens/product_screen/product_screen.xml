@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates id="template" xml:space="preserve">
     <t t-name="point_of_sale.ProductScreen">
-        <div class="my-4 mx-auto text-center">
-            <button class="btn btn-lg btn-primary" t-on-click="()=> this.webrtcLog()">Web RTC log</button>
-            <button class="btn btn-lg btn-secondary" t-on-click="()=> this.webrtcClearPeers()">Web RTC clear peers</button>
+        <div class="my-4 d-flex justify-content-center gap-2">
+            <button class="btn btn-lg btn-primary" t-on-click="()=> this.webrtcLog()">Hello</button>
+            <button class="btn btn-lg btn-secondary" t-on-click="()=> this.webrtcDebugClearAllPeers()">Web RTC clear peers</button>
+            <button class="btn btn-lg btn-info" t-on-click="()=> this.webrtcDebugLogPeers()">Web RTC log peers</button>
         </div>
         <div class="product-screen d-flex h-100">
             <div t-att-class="{'flex-grow-1 w-100 mw-100': this.ui.isSmall, 'flex-shrink-0': !this.ui.isSmall, 'd-none': this.ui.isSmall and this.pos.mobile_pane !== 'left'}"

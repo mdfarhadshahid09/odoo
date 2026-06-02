@@ -70,16 +70,46 @@ export class WebRtcService {
     }
 
     /**
+     * Leave the network: close all connections and notify the server.
+     * Uses sendBeacon so it survives a beforeunload / page close.
+     */
+    leave() {
+        for (const conn of this.connections.values()) {
+            this._closeConnection(conn);
+        }
+        this.connections.clear();
+
+        const data = JSON.stringify({
+            jsonrpc: "2.0",
+            method: "call",
+            id: 1,
+            params: {
+                model: "pos.config",
+                method: "webrtc_leave",
+                args: [[this.config.id], this.id],
+                kwargs: {},
+            },
+        });
+        navigator.sendBeacon(
+            "/web/dataset/call_kw",
+            new Blob([data], { type: "application/json" })
+        );
+    }
+
+    /**
      * Close all connections and clear peers on the server.
      */
-    async clearPeers() {
+    async debugClearAllPeers() {
         for (const conn of this.connections.values()) {
-            conn.channel?.close();
-            conn.pc?.close();
+            this._closeConnection(conn);
         }
 
         this.connections.clear();
-        await this.orm.call("pos.config", "webrtc_clear_peers", [this.config.id]);
+        await this.orm.call("pos.config", "webrtc_debug_clear_all_peers", [this.config.id]);
+    }
+
+    async debugGetPeers() {
+        return await this.orm.call("pos.config", "webrtc_debug_get_peers", [this.config.id]);
     }
 
     // ─── Queue & flush ────────────────────────────────────────────────────────
@@ -127,9 +157,14 @@ export class WebRtcService {
     }
 
     async _announce() {
-        const result = await this.orm.call("pos.config", "webrtc_announce", [this.config.id]);
+        const storedId = localStorage.getItem("webrtc_peer_id");
+        const result = await this.orm.call("pos.config", "webrtc_announce", [
+            this.config.id,
+            storedId,
+        ]);
 
         this.id = result.uuid;
+        localStorage.setItem("webrtc_peer_id", this.id);
         this.bus.addChannel(result.bus_channel);
 
         for (const peer_id of result.peers) {
@@ -152,17 +187,21 @@ export class WebRtcService {
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         this._signal({ type: "offer", to: peerId, sdp: pc.localDescription });
-
-        // Preserve type metadata set in welcome handler
-        const existing = this.connections.get(peerId) || {};
-        this.connections.set(peerId, { ...existing, pc, channel });
+        this._setConnection(peerId, pc, channel);
     }
 
     // ─── Channel setup ────────────────────────────────────────────────────────
 
     _setupChannel(channel, peerId) {
-        channel.onopen = () => console.log(`P2P open with ${peerId}`);
-        channel.onclose = () => console.log(`P2P closed with ${peerId}`);
+        channel.onopen = () => {
+            console.log(`P2P open with ${peerId}`);
+        };
+
+        channel.onclose = () => {
+            this._closeConnectionByPeerId(peerId);
+            console.log(`P2P closed with ${peerId}`);
+        };
+
         channel.onmessage = ({ data }) => this._onRemoteMessage(peerId, data);
     }
 
@@ -199,6 +238,7 @@ export class WebRtcService {
             };
 
             await pc.setRemoteDescription(payload.sdp);
+            await this._flushPendingCandidates(payload.from);
             const answer = await pc.createAnswer();
             await pc.setLocalDescription(answer);
 
@@ -209,19 +249,20 @@ export class WebRtcService {
         else if (payload.type === "answer") {
             const conn = this.connections.get(payload.from);
             await conn.pc.setRemoteDescription(payload.sdp);
+            await this._flushPendingCandidates(payload.from);
         }
 
         // TRIGGER 4 — ICE candidate from either side
         else if (payload.type === "ice") {
             const conn = this.connections.get(payload.from);
             if (conn) {
-                await conn.pc.addIceCandidate(payload.candidate);
+                await this._addIceCandidate(payload.from, payload.candidate);
             }
         }
 
         // TRIGGER 5 — a peer disconnected
         else if (payload.type === "peer-left") {
-            this.connections.delete(payload.id);
+            this._closeConnectionByPeerId(payload.id);
             console.log(`[-] Peer left: ${payload.id}`);
         }
 
@@ -229,6 +270,67 @@ export class WebRtcService {
         else {
             console.error(`[WebRTC] Unknown signal type: ${payload.type}`);
         }
+    }
+
+    // ─── ICE candidate ───────────────────────────────────────────────────────
+
+    async _addIceCandidate(peerId, candidate) {
+        const conn = this.connections.get(peerId);
+
+        if (!conn) {
+            return;
+        }
+
+        if (!conn.pc.remoteDescription) {
+            conn.pendingCandidates ??= [];
+            conn.pendingCandidates.push(candidate);
+            return;
+        }
+
+        await conn.pc.addIceCandidate(candidate);
+    }
+
+    async _flushPendingCandidates(peerId) {
+        const conn = this.connections.get(peerId);
+
+        if (!conn?.pendingCandidates?.length) {
+            return;
+        }
+
+        for (const candidate of conn.pendingCandidates) {
+            await conn.pc.addIceCandidate(candidate);
+        }
+
+        conn.pendingCandidates = [];
+    }
+
+    // ─── Connection ──────────────────────────────────────────────────────────
+
+    _setConnection(peerId, pc, channel) {
+        this.connections.set(peerId, { pc, channel, pendingCandidates: [] });
+    }
+
+    _closeConnection(conn) {
+        if (!conn) {
+            return;
+        }
+
+        if (conn.channel) {
+            conn.channel.onclose = null; // prevent recursive close
+            if (conn.channel.readyState !== "closed") {
+                conn.channel.close();
+            }
+        }
+
+        if (conn.pc && conn.pc.connectionState !== "closed") {
+            conn.pc.close();
+        }
+    }
+
+    _closeConnectionByPeerId(peerId) {
+        const conn = this.connections.get(peerId);
+        this._closeConnection(conn);
+        this.connections.delete(peerId);
     }
 }
 
