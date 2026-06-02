@@ -1325,95 +1325,35 @@ class PosConfig(models.Model):
     def _is_quantities_set(self):
         return self.use_closing_entry_by_product
 
-    def webrtc_debug_clear_all_peers(self):
-        peers = self.env["webrtc.peer"].with_context(active_test=False).search([])
-        peers.unlink()
-
-    def webrtc_debug_get_peers(self):
-        return self.env["webrtc.peer"].search([("config_id", "=", self.id)]).mapped("uuid")
-
-    def webrtc_announce(self, peer_id=None):
+    def webrtc_announce(self, peer_id):
         self.ensure_one()
         if not self.env.user.has_group("point_of_sale.group_pos_user"):
-            _logger.error("[WEBRTC]: Unauthorized access to webrtc_announce by user %d", self.env.uid)
             raise AccessError()
 
         session = self.env["pos.session"].search([
             ("config_id", "=", self.id),
             ("state", "in", ["opened", "opening_control"]),
         ], limit=1)
-
         if not session:
-            _logger.error("[WEBRTC]: Unauthorized access to webrtc_announce by user %d: no active session", self.env.uid)
             raise AccessError()
 
-        this_peer = None
-        if peer_id:
-            this_peer = self.env["webrtc.peer"].with_context(active_test=False).search([
-                ("uuid", "=", peer_id),
-                ("config_id", "=", self.id),
-                ("session_id", "=", session.id),
-            ], limit=1)
-            if this_peer and not this_peer.active:
-                this_peer.active = True
-
-        is_new = not this_peer
-        if is_new:
-            this_peer = self.env["webrtc.peer"].create({"config_id": self.id, "session_id": session.id})
-            print(f"\n\n\t > Peer announced: {this_peer.uuid}\n\n")
-        else:
-            print(f"\n\n\t > Peer re-announced: {this_peer.uuid}\n\n")
-        other_peers = self.env["webrtc.peer"].search([("uuid", "!=", this_peer.uuid), ("config_id", "=", self.id), ("session_id", "=", session.id)])
-
-        for peer in other_peers:
-            self.env["bus.bus"]._sendone(peer.bus_channel, "webrtc_signal", {
-                "type": "peer-joined",
-                "id": this_peer.uuid,
-            })
+        self._notify("WEBRTC_PEER_ANNOUNCE", {"peer_id": peer_id})
 
         return {
-            "uuid": this_peer.uuid,
-            "bus_channel": this_peer.bus_channel,
-            "peers": other_peers.mapped("uuid"),
+            "uuid": peer_id,
+            "bus_channel": self.access_token,
         }
 
     def webrtc_signal(self, msg):
         self.ensure_one()
         if not self.env.user.has_group("point_of_sale.group_pos_user"):
-            _logger.error("[WEBRTC]: Unauthorized access to webrtc_signal by user %d", self.env.uid)
             raise AccessError()
 
-        sender_id = msg.get("from")
-        sender = self.env["webrtc.peer"].search([("uuid", "=", sender_id), ("config_id", "=", self.id)], limit=1)
-        if not sender:
-            _logger.error("[WEBRTC]: Unauthorized access to webrtc_signal by user %d: invalid sender_id %s", self.env.uid, sender_id)
+        session = self.env["pos.session"].search([
+            ("config_id", "=", self.id),
+            ("state", "in", ["opened", "opening_control"]),
+        ], limit=1)
+        if not session:
             raise AccessError()
 
-        target_id = msg.get("to")
-        target = self.env["webrtc.peer"].search([("uuid", "=", target_id), ("config_id", "=", self.id)], limit=1)
-        if not target:
-            _logger.error("[WEBRTC]: Unauthorized access to webrtc_signal by user %d: invalid target_id %s", self.env.uid, target_id)
-            raise AccessError()
-
-        self.env["bus.bus"]._sendone(target.bus_channel, "webrtc_signal", {**msg, "from": sender_id})
-
-    def webrtc_leave(self, peer_id):
-        self.ensure_one()
-        if not self.env.user.has_group("point_of_sale.group_pos_user"):
-            _logger.error("[WEBRTC]: Unauthorized access to webrtc_leave by user %d", self.env.uid)
-            raise AccessError()
-
-        if not peer_id:
-            return
-
-        peer_left = self.env["webrtc.peer"].search([("uuid", "=", peer_id), ("config_id", "=", self.id)], limit=1)
-        if not peer_left:
-            return
-        peer_left.active = False
-
-        notify_peers = self.env["webrtc.peer"].search([("uuid", "!=", peer_id), ("config_id", "=", self.id)])
-        for peer in notify_peers:
-            self.env["bus.bus"]._sendone(peer.bus_channel, "webrtc_signal", {
-                "type": "peer-left",
-                "id": peer_left.uuid,
-            })
+        self._notify("WEBRTC_SIGNAL", msg)
