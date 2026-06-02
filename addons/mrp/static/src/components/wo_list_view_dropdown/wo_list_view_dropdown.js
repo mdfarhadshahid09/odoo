@@ -60,10 +60,18 @@ export class MOListViewDropdown extends BadgeField {
         if (!ids || ids.length == 0) {
             ids = [this.props.record.resId];
         }
+        let result;
         if (args !== undefined) {
-            await this.orm.call("mrp.workorder", functionName, [ids, ...args]);
+            result = await this.orm.call("mrp.workorder", functionName, [ids, ...args]);
         } else {
-            await this.orm.call("mrp.workorder", functionName, [ids]);
+            result = await this.orm.call("mrp.workorder", functionName, [ids]);
+        }
+        if (result && typeof result === "object") {
+            return this.action.doAction(result, {
+                onClose: async () => {
+                    await this.reload();
+                },
+            });
         }
         await this.reload();
     }
