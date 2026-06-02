@@ -8,6 +8,7 @@ import { escapeRegExp } from "@web/core/utils/strings";
 import { useService, useAutofocus } from "@web/core/utils/hooks";
 import { isVisible } from "@web/core/utils/ui";
 import { CheckBox } from "@web/core/checkbox/checkbox";
+import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { MediaDialog } from "@html_editor/main/media/media_dialog/media_dialog";
 import { getMimetype } from "@html_editor/utils/image";
 import { WebsiteDialog } from "./dialog";
@@ -592,6 +593,9 @@ export class TitleDescription extends Component {
         defaultTitle: String,
         previewDescription: String,
         url: String,
+        isPublished: Boolean,
+        visibility: String,
+        openPagePropertiesDialog: Function,
     };
     static components = {
         SEOPreview,
@@ -983,6 +987,7 @@ export class OptimizeSEODialog extends Component {
         this.website = useService("website");
         this.dialogs = useService("dialog");
         this.orm = useService("orm");
+        this.websiteCustomMenus = useService("website_custom_menus");
 
         this.title = _t("Search Engine Optimization");
         this.saveButton = _t("Save");
@@ -1018,6 +1023,10 @@ export class OptimizeSEODialog extends Component {
 
             // If website.page, hide the google preview & tell user his page is currently unindexed
             this.isIndexed = "website_indexed" in this.data ? this.data.website_indexed : true;
+            this.isPublished = this.website.currentWebsite.metadata.isPublished;
+            this.visibility = (
+                await this.orm.read("website.page", [mainObject.id], ["visibility"])
+            )[0].visibility;
             this.seoNameHelp = _t(
                 "This value will be escaped to be compliant with all major browsers and used in url. Keep it empty to use the default name of the record."
             );
@@ -1059,6 +1068,23 @@ export class OptimizeSEODialog extends Component {
                 seoContext.keywords = [];
             }
             seoContext.generated = seoContext.keywords.length > 0;
+        });
+    }
+
+    openPagePropertiesDialog() {
+        const saveAndOpen = async () => {
+            this.websiteCustomMenus.open({
+                xmlid: "website.menu_page_properties",
+            });
+            await this.save(false);
+        };
+        this.dialogs.add(ConfirmationDialog, {
+            title: _t("Unsaved changes"),
+            body: _t("You made changes to your page's SEO settings, do you want to save them?"),
+            confirmLabel: _t("Save and go to Page Properties"),
+            cancelLabel: _t("Go back"),
+            confirm: saveAndOpen,
+            cancel: () => {},
         });
     }
 
@@ -1108,7 +1134,7 @@ export class OptimizeSEODialog extends Component {
         return el && el.content;
     }
 
-    async save() {
+    async save(refresh = true) {
         const data = {};
         if (this.canEditTitle) {
             data.website_meta_title = seoContext.title;
@@ -1178,11 +1204,13 @@ export class OptimizeSEODialog extends Component {
 
         await Promise.all(rpcCalls);
 
-        this.website.goToWebsite({
-            path: this.url.replace(
-                this.previousSeoName || this.seoNameDefault,
-                seoContext.seoName || this.seoNameDefault
-            ),
-        });
+        if (refresh) {
+            this.website.goToWebsite({
+                path: this.url.replace(
+                    this.previousSeoName || this.seoNameDefault,
+                    seoContext.seoName || this.seoNameDefault
+                ),
+            });
+        }
     }
 }
