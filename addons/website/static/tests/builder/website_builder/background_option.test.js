@@ -128,6 +128,14 @@ test("Change the background position and click out of the iframe", async () => {
     expect("button.fa-undo").not.toBeEnabled();
 });
 
+test("Change the background position and click the opener again", async () => {
+    await dragAndDropBgImage();
+    await contains("button[data-action-id='backgroundPositionOverlay']").click();
+    await animationFrame();
+    await expect(waitFor(".o_we_image_position_overlay", { timeout: 1000 })).rejects.toThrow();
+    expect("button.fa-undo").not.toBeEnabled();
+});
+
 test("Background position overlay layout", async () => {
     expect.assertions(18);
 
