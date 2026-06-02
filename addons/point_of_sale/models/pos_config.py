@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import json
+import logging
 from collections import defaultdict
 from datetime import datetime, timedelta
 from uuid import uuid4
@@ -18,6 +19,8 @@ from odoo.addons.point_of_sale.models.pos_printer import format_epson_certified_
 
 DEFAULT_LIMIT_LOAD_PRODUCT = 5000
 DEFAULT_LIMIT_LOAD_PARTNER = 100
+
+_logger = logging.getLogger(__name__)
 
 
 class PosConfig(models.Model):
@@ -1331,6 +1334,9 @@ class PosConfig(models.Model):
 
     def webrtc_announce(self, peer_id=None):
         self.ensure_one()
+        if not self.env.user.has_group("point_of_sale.group_pos_user"):
+            _logger.error("[WEBRTC]: Unauthorized access to webrtc_announce by user %d", self.env.uid)
+            raise AccessError()
 
         session = self.env["pos.session"].search([
             ("config_id", "=", self.id),
@@ -1338,13 +1344,16 @@ class PosConfig(models.Model):
         ], limit=1)
 
         if not session:
-            raise AccessError("No open POS session found for this config")
+            _logger.error("[WEBRTC]: Unauthorized access to webrtc_announce by user %d: no active session", self.env.uid)
+            raise AccessError()
 
         this_peer = None
         if peer_id:
-            this_peer = self.env["webrtc.peer"] \
-                .with_context(active_test=False) \
-                .search([("uuid", "=", peer_id), ("config_id", "=", self.id)], limit=1)
+            this_peer = self.env["webrtc.peer"].with_context(active_test=False).search([
+                ("uuid", "=", peer_id),
+                ("config_id", "=", self.id),
+                ("session_id", "=", session.id),
+            ], limit=1)
             if this_peer and not this_peer.active:
                 this_peer.active = True
 
@@ -1354,16 +1363,14 @@ class PosConfig(models.Model):
             print(f"\n\n\t > Peer announced: {this_peer.uuid}\n\n")
         else:
             print(f"\n\n\t > Peer re-announced: {this_peer.uuid}\n\n")
-        other_peers = self.env["webrtc.peer"].search([("uuid", "!=", this_peer.uuid), ("config_id", "=", self.id)])
+        other_peers = self.env["webrtc.peer"].search([("uuid", "!=", this_peer.uuid), ("config_id", "=", self.id), ("session_id", "=", session.id)])
 
-        # Notify other peers so they can (re-)initiate a connection
         for peer in other_peers:
             self.env["bus.bus"]._sendone(peer.bus_channel, "webrtc_signal", {
                 "type": "peer-joined",
                 "id": this_peer.uuid,
             })
 
-        # Return welcome data directly — no bus needed for this
         return {
             "uuid": this_peer.uuid,
             "bus_channel": this_peer.bus_channel,
@@ -1371,13 +1378,31 @@ class PosConfig(models.Model):
         }
 
     def webrtc_signal(self, msg):
+        self.ensure_one()
+        if not self.env.user.has_group("point_of_sale.group_pos_user"):
+            _logger.error("[WEBRTC]: Unauthorized access to webrtc_signal by user %d", self.env.uid)
+            raise AccessError()
+
+        sender_id = msg.get("from")
+        sender = self.env["webrtc.peer"].search([("uuid", "=", sender_id), ("config_id", "=", self.id)], limit=1)
+        if not sender:
+            _logger.error("[WEBRTC]: Unauthorized access to webrtc_signal by user %d: invalid sender_id %s", self.env.uid, sender_id)
+            raise AccessError()
+
         target_id = msg.get("to")
         target = self.env["webrtc.peer"].search([("uuid", "=", target_id), ("config_id", "=", self.id)], limit=1)
+        if not target:
+            _logger.error("[WEBRTC]: Unauthorized access to webrtc_signal by user %d: invalid target_id %s", self.env.uid, target_id)
+            raise AccessError()
 
-        if target:
-            self.env["bus.bus"]._sendone(target.bus_channel, "webrtc_signal", msg)
+        self.env["bus.bus"]._sendone(target.bus_channel, "webrtc_signal", {**msg, "from": sender_id})
 
     def webrtc_leave(self, peer_id):
+        self.ensure_one()
+        if not self.env.user.has_group("point_of_sale.group_pos_user"):
+            _logger.error("[WEBRTC]: Unauthorized access to webrtc_leave by user %d", self.env.uid)
+            raise AccessError()
+
         if not peer_id:
             return
 
