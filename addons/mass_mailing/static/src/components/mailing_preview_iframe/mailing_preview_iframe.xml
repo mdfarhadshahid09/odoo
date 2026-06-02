@@ -3,15 +3,76 @@
 <templates xml:space="preserve">
 
     <t t-name="mass_mailing.MailingPreviewIframe">
-        <div class="o_mass_mailing_iframe_wrapper">
+        <div class="o_mass_mailing_iframe_wrapper mailing_preview_iframe">
             <div t-att-class="{'o_is_mobile': this.state.isMobileMode}"
                  t-attf-style="overflow: hidden;#{!this.state.isMobileMode? 'height:60vh;' : ''}">
+                 <div t-if="this.state.isMobileMode" class="o_is_mobile_header pb-1" style="width: 367px;">
+                    <!-- "Mobile Header" (placed in the padding) -->
+                    <div class="position-relative">
+                        <div class="position-absolute d-flex justify-content-end p-2 column-gap-2 bottom-0 end-0">
+                            <MailingPreviewDisplayModeToggle t-props="{
+                                record: this.props.record,
+                                readonly: this.props.readonly,
+                            }"/>
+                            <button class="btn-close pe-2" type="button" title="Close" aria-label="close" tabindex="-1" data-available-offline=""
+                                t-on-click="() => this.onCloseButtonClick()"/>
+                        </div>
+                    </div>
+
+                    <!-- "Mail Header" (from/to/subject fields, recipient selector ; placed above the iframe -->
+                    <div class="p-1 fw-bold fs-3" t-out="this.props.record.data.subject"/>
+                    <div class="d-grid small justify-content-between" style="grid-template-columns: 10% 60% 30%;">
+                        <div class="mail_avatar ps-2 d-flex align-items-center">
+                            <img src="/mail/static/src/img/smiley/avatar.jpg" style="clip-path: circle(); width: 100%;"/>
+                        </div>
+                        <div class="mail_fromto d-flex ps-2 flex-column justify-content-evenly overflow-hidden">
+                            <div class="text-nowrap overflow-hidden" style="text-overflow: ellipsis;" t-out="this.props.record.data.email_from"/>
+                            <div class="text-nowrap overflow-hidden text-muted" style="text-overflow: ellipsis;"
+                                t-if="this.props.record.data.preview_record_ref"
+                                t-out="'To ' + this.props.record.data.preview_record_ref.displayName"/>
+                        </div>
+                        <div class="mail_pager d-flex align-items-center">
+                            <MailPreviewRecordField t-props="{
+                                name: 'preview_record_ref',
+                                record: this.props.record,
+                                canCreate: false,
+                                canOpen: false,
+                                hideModel: true,
+                                hideRecordSelector: true,
+                            }"/>
+                        </div>
+                    </div>
+                </div>
                 <iframe t-custom-ref="iframeRef" t-att-sandbox="this.isBrowserSafari ? 'allow-same-origin allow-scripts' : 'allow-same-origin'"/>
+                <div t-if="this.state.isMobileMode" class="o_is_mobile_footer" style="width: 367px;">
+                    <!-- 
+                    Mobile Footer: fixed width (like phone iframe & phone-exclusive mail header)
+                    Has additional padding in which to display the bottom of the phone background image,
+                    as the header inserts additional space not accounted for by the image we use
+                    -->
+                    <div class="o_is_mobile_footer_padding"/>
+                </div>
             </div>
         </div>
     </t>
 
     <t t-name="mass_mailing.MailingPreviewIframeBody">
+        <div t-if="false">
+            <div style="display: flex; flex-flow: row nowrap; background-color: white; column-gap: 1em; padding: 0.5em;
+                font-size: 11px; font-family: Arial, Helvetica Neue, Helvetica, sans-serif;">
+                <div class="mail_avatar" style="max-width: 15%; overflow: hidden;">
+                    <img src="/web/image/res.partner/2/avatar_128" style="clip-path: circle(); width: 100%;"/>
+                </div>
+                <div class="mail_fromto" style="display: flex; flex-flow: column nowrap; justify-content: space-evenly;">
+                    <div style="font-weight: bold;" t-out="props.record.data.email_from"/>
+                    <div style="color: gray;">To <t t-out="props.record.data.email_to"/></div>
+                </div>
+                <div style="flex-grow: 1"/>
+                <div class="mail_pager">
+                    Simplified Pager
+                </div>
+            </div>
+        </div>
         <div style="pointer-events: none;">
             <t t-out="props.record.data.body_html"/>
         </div>
