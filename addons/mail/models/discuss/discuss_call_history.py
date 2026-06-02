@@ -27,6 +27,10 @@ class DiscussCallHistory(models.Model):
     )
     _channel_id_end_dt_idx = models.Index("(channel_id, end_dt) WHERE end_dt IS NULL")
 
+    def unlink(self):
+        self.artifact_ids.unlink()
+        return super().unlink()
+
     @api.depends("start_dt", "end_dt")
     def _compute_duration_hour(self):
         for record in self:
