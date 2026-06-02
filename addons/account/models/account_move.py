@@ -7249,6 +7249,11 @@ class AccountMove(models.Model):
     # -------------------------------------------------------------------------
 
     @api.model
+    def _first_date(self):
+        first_line = self.env.execute_query(SQL("SELECT date FROM account_move ORDER BY date ASC LIMIT 1"))
+        return first_line[0][0] if first_line else fields.Date.context_today(self)
+
+    @api.model
     def _field_will_change(self, record, vals, field_name):
         if field_name not in vals:
             return False
