@@ -473,13 +473,24 @@ class ProductProduct(models.Model):
             self.env['stock.move'].invalidate_model()
 
         product_move_ids = []
+        first_moves = []
         for product, move_ids in move_ids_by_product.items():
             product_moves = self.env['stock.move'].browse(move_ids)
             product_move_ids += move_ids
-            first_move = product_moves[0]
+            first_moves += product_moves[0].ids
             quantity_by_product_id[product.id] = quantity_by_product_id.get(product.id, 0)
-            std_price_by_product_id[product.id] = std_price_by_product_id.get(product.id, first_move.value / first_move._get_valued_qty() if first_move._get_valued_qty() else 0)
             value_by_product_id[product.id] = value_by_product_id.get(product.id, 0)
+
+        for moves_batch in split_every(batch_size, first_moves):
+            moves_batch = self.env['stock.move'].browse(moves_batch)
+            moves_batch.with_context(at_date=at_date).fetch(move_fields)
+            moves_batch.move_line_ids.fetch(move_line_fields)
+            for first_move in moves_batch:
+                product = first_move.product_id
+                std_price_by_product_id[product.id] = std_price_by_product_id.get(product.id, first_move.value / first_move._get_valued_qty() if first_move._get_valued_qty() else 0)
+
+            self.env['stock.move'].invalidate_model()  # Avoid keeping too many records in cache
+            self.env['stock.move.line'].invalidate_model()
 
         for moves_batch in split_every(batch_size, product_move_ids):
             moves_batch = self.env['stock.move'].browse(moves_batch)
