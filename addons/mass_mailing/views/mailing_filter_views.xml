@@ -93,11 +93,16 @@
             <form string="Mailing filters">
                 <sheet>
                     <group>
+                        <div class="oe_title">
+                            <label for="name" string="List Name"/>
+                            <h1><field class="text-break" options="{'line_breaks': False}" widget="text" name="name" placeholder='e.g. "B2B Canadian Customers"'/></h1>
+                        </div>
+                    </group>
+                    <group>
                         <group>
-                            <field name="name" placeholder='e.g. "B2B Canadian Customers"'/>
                             <field name="mailing_model_id" placeholder="Select a Target Model..." options="{'no_create': True, 'no_open': True}"/>
                         </group>
-                        <group>
+                        <group id="create_uid_group">
                             <field name="create_uid" widget="many2one_avatar_user"/>
                         </group>
                     </group>
@@ -106,47 +111,55 @@
                         <field name="mailing_domain" string="Domain" widget="domain"
                                options="{'model': 'mailing_model_name'}"
                                invisible="not mailing_model_id"/>
-                    </group>
-                    <group>
                         <field name="color" widget="color_picker"/>
                     </group>
                 </sheet>
-                <footer>
-                    <button string="Save" type="object" name="action_view_recipients" class="btn-primary"/>
-                    <button class="btn-secondary" special="cancel" data-hotkey="x"/>
-                </footer>
             </form>
         </field>
     </record>
 
     <record id="mailing_filter_view_form_simplified" model="ir.ui.view">
-        <field name="name">mailing.filter.view.form.simplified</field>
+        <field name="name">mailing.filter.view.form.inherit.simplified</field>
         <field name="model">mailing.filter</field>
+        <field name="mode">primary</field>
+        <field name="priority" eval="20"/>
+        <field name="inherit_id" ref="mailing_filter_view_form"/>
         <field name="arch" type="xml">
-            <form string="Mailing filters">
-                <sheet>
-                    <group>
-                        <group>
-                            <label for="name" string="Name"/>
-                            <div>
-                                <field name="name" placeholder='e.g. "B2B Canadian Customers"'/>
-                            </div>
-                            <field name="mailing_model_id" string="Recipients" placeholder="Select a Target Model..." options="{'no_create': True, 'no_open': True}"/>
-                        </group>
-                    </group>
-                    <group>
-                        <field name="mailing_model_name" invisible="1"/>
-                        <field name="mailing_domain" string="Rules" widget="domain"
-                               options="{'model': 'mailing_model_name'}"
-                               invisible="not mailing_model_id"/>
-                    </group>
-                </sheet>
+            <xpath expr="//group/group[@id='create_uid_group']" position="replace"/>
+            <xpath expr="//group/field[@name='color']" position="replace"/>
+            <xpath expr="//sheet" position="after">
                 <footer>
-                    <button invisible="context.get('in_mailing')" string="Save" type="object" name="action_view_recipients" class="btn-primary" data-hotkey="q"/>
-                    <button invisible="not context.get('in_mailing')" string="Save" special="save" class="btn-primary" data-hotkey="q"/>
+                    <button string="Save" type="object" name="action_view_recipients" class="btn-primary" data-hotkey="q"/>
                     <button class="btn-secondary" special="cancel" data-hotkey="x"/>
                 </footer>
-            </form>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="mailing_filter_view_form_simplified_edit" model="ir.ui.view">
+        <field name="name">mailing.filter.view.form.inherit.simplified.edit</field>
+        <field name="model">mailing.filter</field>
+        <field name="mode">primary</field>
+        <field name="priority" eval="25"/>
+        <field name="inherit_id" ref="mailing_filter_view_form_simplified"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group/group/field[@name='mailing_model_id']" position="replace"/>
+            <xpath expr="//footer/button[@name='action_view_recipients']" position="replace">
+                <button id="save_button" string="Save" special="save" class="btn btn-primary"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="mailing_filter_view_form_save_new" model="ir.ui.view">
+        <field name="name">mailing.filter.view.form.save.new</field>
+        <field name="model">mailing.filter</field>
+        <field name="mode">primary</field>
+        <field name="priority" eval="30"/>
+        <field name="inherit_id" ref="mailing_filter_view_form_simplified_edit"/>
+        <field name="arch" type="xml">
+            <xpath expr="//footer/button[@id='save_button']" position="replace">
+                <button string="Save" type="object" name="action_save_as_dynamic_list_set_to_mailing" class="btn-primary" data-hotkey="q"/>
+            </xpath>
         </field>
     </record>
 

@@ -14,7 +14,7 @@ export class DynamicListTemplatePickerDialog extends Component {
     setup() {
         super.setup();
         this.orm = useService("orm");
-        this.action = useService("action");
+        this.actionService = useService("action");
         this.templates = useState({});
         onWillStart(async () => {
             const templates = await this.orm.call(

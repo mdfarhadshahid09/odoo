@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="mass_mailing.Many2ManyTagsRecipientCountField" t-inherit="web.Many2ManyTagsField" t-inherit-mode="primary">
+        <xpath expr="//div[hasclass('o_field_many2many_selection')]" position="attributes">
+            <attribute name="class">o_field_many2many_selection d-inline-flex</attribute>
+        </xpath>
+        <div t-if="this.showM2OSelectionField" position="after">
+            <span
+                t-if="this.state.showRecipientsCount"
+                class="badge rounded-pill text-bg-danger ms-2"
+            ><t t-out="this.state.recipientsCount"/> Records</span>
+        </div>
+    </t>
+</templates>

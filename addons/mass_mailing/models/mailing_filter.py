@@ -78,6 +78,20 @@ class MailingFilter(models.Model):
             """),
         }
 
+    def action_save_as_dynamic_list_set_to_mailing(self):
+        """This action is executed to save a newly crafted domain using the
+        domain widget, when creating or editing a mailing, as a dynamic
+        list, and setting this latter as a recipient (mailing_filter_ids)
+        in that mailing.
+
+        The mailing id of the mailing being edited should be passed
+        in the context in the `mailing_id`."""
+        if mailing_id := self._get_context_mailing_id():
+            self.env['mailing.mailing'].browse(mailing_id).write({'mailing_filter_ids': [(4, filter.id) for filter in self]})
+            return {'type': 'ir.actions.client', 'tag': 'soft_reload'}
+
+        return {'type': 'ir.actions.act_window_close'}
+
     def action_view_mailings(self):
         action = self.env["ir.actions.actions"]._for_xml_id('mass_mailing.mailing_mailing_action_mail')
         action['domain'] = [('mailing_filter_ids', 'in', self.ids)]
@@ -96,6 +110,10 @@ class MailingFilter(models.Model):
             'views': [(False, 'form')]
         })
         return action
+
+    @api.model
+    def _get_context_mailing_id(self):
+        return self.env.context.get('mailing_id')
 
     @api.model
     def get_dynamic_list_templates_info(self):
