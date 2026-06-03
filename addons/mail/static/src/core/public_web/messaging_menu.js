@@ -156,7 +156,7 @@ export class MessagingMenu extends Component {
         if (tab !== "notification") {
             return [];
         }
-        if (this.store.discuss.searchTerm) {
+        if (this.store.discuss.searchTerm()) {
             return [];
         }
         return this.store.standaloneInboxMessages;
