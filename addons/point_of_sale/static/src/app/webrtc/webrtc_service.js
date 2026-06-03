@@ -1,18 +1,23 @@
 import { debounce } from "@web/core/utils/timing";
 import { registry } from "@web/core/registry";
+import { session } from "@web/session";
 import { WebRtcPeer } from "./webrtc_peer";
+import { webrtcMessageHandlers } from "./webrtc_customer_display";
 
 export class WebRtcService {
-    static serviceDependencies = ["orm", "bus_service", "pos"];
+    static serviceDependencies = ["orm", "bus_service"];
 
     constructor(env, deps) {
         this.env = env;
         this.orm = deps.orm;
         this.bus = deps.bus_service;
-        this.pos = deps.pos;
-        this.config = this.pos.config;
+        this.config = {
+            id: odoo.pos_config_id || session.config_id,
+            access_token: odoo.access_token || session.access_token,
+        };
+        this.group = odoo.screen_type || session.screen_type;
         this.STUN = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
-        this.id = this.storeId || crypto.randomUUID();
+        this.id = crypto.randomUUID();
 
         this.connections = new Map();
         this._registry = new Map();
@@ -20,18 +25,6 @@ export class WebRtcService {
 
         this.debounceSendMessages = debounce(this._flush.bind(this), 300);
         this.ready = this._init();
-    }
-
-    get storeId() {
-        return localStorage.getItem("webrtc_peer_id");
-    }
-
-    set storeId(id) {
-        if (id) {
-            localStorage.setItem("webrtc_peer_id", id);
-        } else {
-            localStorage.removeItem("webrtc_peer_id");
-        }
     }
 
     // ─── Public API ───────────────────────────────────────────────────────────
@@ -49,12 +42,21 @@ export class WebRtcService {
         if (options.local) {
             fn(this.id, ...args);
         }
-        this._queue.push({ action, args });
+        this._queue.push({ action, args, options });
     }
 
-    sendMessages(messages) {
+    sendToAll(messages) {
         const payload = { type: "batch", messages };
         this.connections.forEach((peer) => peer.send(payload));
+    }
+
+    sendToGroup(group, messages) {
+        const payload = { type: "batch", messages };
+        this.connections.forEach((peer) => {
+            if (peer.group === group) {
+                peer.send(payload);
+            }
+        });
     }
 
     leave() {
@@ -68,29 +70,50 @@ export class WebRtcService {
         if (this._queue.length === 0) {
             return;
         }
-        const batch = [...this._queue];
+        const batches = this._queue.reduce((acc, msg) => {
+            const options = msg.options || {};
+            const group = options.group || "all";
+            acc[group] = acc[group] || [];
+            acc[group].push({ action: msg.action, args: msg.args });
+            return acc;
+        }, {});
         this._queue = [];
-        this.sendMessages(batch);
+
+        Object.entries(batches).forEach(([group, messages]) => {
+            if (group === "all") {
+                this.sendToAll(messages);
+            } else {
+                this.sendToGroup(group, messages);
+            }
+        });
     }
 
     // ─── Init ─────────────────────────────────────────────────────────────────
 
     async _init() {
         await this._announce();
+        this._populateRegistry();
         return this;
+    }
+
+    _populateRegistry() {
+        Object.entries(webrtcMessageHandlers).forEach(([name, fn]) => {
+            this.register(name, fn);
+        });
     }
 
     async _announce() {
         const result = await this.orm.call("pos.config", "webrtc_announce", [
             this.config.id,
             this.id,
+            this.group,
         ]);
-        this.id = this.storeId = result.uuid;
+        this.id = result.uuid;
 
         this.bus.addChannel(result.bus_channel);
         this.bus.subscribe(`${result.bus_channel}-WEBRTC_PEER_ANNOUNCE`, (payload) => {
             if (payload.peer_id !== this.id) {
-                this._initiateConnection(payload.peer_id);
+                this._initiateConnection(payload.peer_id, payload.peer_group);
             }
         });
         this.bus.subscribe(`${result.bus_channel}-WEBRTC_SIGNAL`, (payload) => {
@@ -100,7 +123,7 @@ export class WebRtcService {
         this._startHeartbeat();
     }
 
-    async _initiateConnection(peerId) {
+    async _initiateConnection(peerId, peerGroup) {
         const pc = new RTCPeerConnection(this.STUN);
         const channel = pc.createDataChannel("webrtc");
         this._setupChannel(channel, peerId);
@@ -108,8 +131,8 @@ export class WebRtcService {
 
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
-        this._signal(peerId, { type: "offer", sdp: pc.localDescription });
-        this._addPeer(peerId, pc, channel);
+        this._signal(peerId, { type: "offer", sdp: pc.localDescription, group: this.group });
+        this._addPeer(peerId, { pc, channel, group: peerGroup });
     }
 
     // ─── Peer connection setup ────────────────────────────────────────────────
@@ -234,7 +257,7 @@ export class WebRtcService {
 
     async _onOffer(payload) {
         const pc = new RTCPeerConnection(this.STUN);
-        const peer = this._addPeer(payload.from, pc, null);
+        const peer = this._addPeer(payload.from, { pc, group: payload.group });
         this._setupPeerConnection(pc, payload.from);
 
         await pc.setRemoteDescription(payload.sdp);
@@ -289,8 +312,8 @@ export class WebRtcService {
 
     // ─── Connection ──────────────────────────────────────────────────────────
 
-    _addPeer(peerId, pc, channel) {
-        const peer = new WebRtcPeer(peerId, pc, channel);
+    _addPeer(peerId, data) {
+        const peer = new WebRtcPeer(peerId, data);
         this.connections.set(peerId, peer);
         return peer;
     }

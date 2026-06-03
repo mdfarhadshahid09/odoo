@@ -1325,7 +1325,7 @@ class PosConfig(models.Model):
     def _is_quantities_set(self):
         return self.use_closing_entry_by_product
 
-    def webrtc_announce(self, peer_id):
+    def webrtc_announce(self, peer_id, peer_group):
         self.ensure_one()
         if not self.env.user.has_group("point_of_sale.group_pos_user"):
             raise AccessError()
@@ -1337,11 +1337,12 @@ class PosConfig(models.Model):
         if not session:
             raise AccessError()
 
-        self._notify("WEBRTC_PEER_ANNOUNCE", {"peer_id": peer_id})
+        self._notify("WEBRTC_PEER_ANNOUNCE", {"peer_id": peer_id, "peer_group": peer_group})
 
         return {
             "uuid": peer_id,
             "bus_channel": self.access_token,
+            "peer_group": peer_group,
         }
 
     def webrtc_signal(self, msg):

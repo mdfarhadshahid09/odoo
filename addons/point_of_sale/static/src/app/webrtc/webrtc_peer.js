@@ -1,8 +1,9 @@
 export class WebRtcPeer {
-    constructor(id, pc, channel = null) {
+    constructor(id, data) {
         this.id = id;
-        this.pc = pc;
-        this.channel = channel;
+        this.pc = data.pc || null;
+        this.channel = data.channel || null;
+        this.group = data.group || null;
         this.pendingCandidates = [];
         this.lastPong = Date.now();
     }
