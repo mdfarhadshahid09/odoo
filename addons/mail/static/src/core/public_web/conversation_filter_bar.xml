@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+
+<t t-name="mail.ConversationFilterBar">
+    <div class="o_ConversationFilterBar d-flex flex-shrink-0 align-items-center gap-2 px-2 py-2 overflow-x-auto border-bottom">
+        <button t-foreach="this.props.pills" t-as="pill" t-key="pill.id"
+            class="o_ConversationFilterBar_pill btn btn-sm d-inline-flex align-items-center flex-shrink-0 gap-1 px-3 rounded-pill position-relative"
+            t-att-class="{ 'active': this.isActive(pill) }"
+            t-on-click="() => this.props.onSelect(pill.id)"
+            t-att-aria-label="pill.label"
+            t-att-aria-pressed="this.isActive(pill)">
+            <i t-if="pill.icon" t-attf-class="o_ConversationFilterBar_icon {{ pill.icon }}"/>
+            <span class="o_ConversationFilterBar_label" t-out="pill.label"/>
+            <span t-if="pill.counter" class="o_ConversationFilterBar_badge badge o-discuss-badge rounded-pill" t-out="pill.counter"/>
+        </button>
+    </div>
+</t>
+
+</templates>
