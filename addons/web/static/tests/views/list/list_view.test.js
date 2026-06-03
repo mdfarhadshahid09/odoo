@@ -21174,3 +21174,31 @@ test("apply a filter with list_optional_show property containing an unknown fiel
     expect("th[data-name='bar']").toHaveCount(1);
     expect("th[data-name='unknown_field']").toHaveCount(0);
 });
+
+test(`list view with required optional fields should always display those fields`, async () => {
+    await mountView({
+        resModel: "foo",
+        type: "list",
+        arch: `
+            <list>
+                <field name="date"/>
+                <field name="foo" required="1" optional="hide"/>
+                <column>
+                    <field name="bar" required="1" optional="hide"/>
+                    <field name="int_field" optional="hide"/>
+                </column>
+            </list>
+        `,
+    });
+    expect(`th:not(.o_list_record_selector)`).toHaveCount(4, {
+        message: "should have 5 th, 1 for selector, 1 for basic column, 2 for required optional columns and 1 for optional columns",
+    });
+    expect(queryAllTexts(`th:not(.o_list_record_selector):not(.o_list_actions_header)`)).toEqual(["Date", "Foo", "Bar"]);
+    expect(`table .o_optional_columns_dropdown`).toHaveCount(1);
+
+    // optional fields
+    await contains(`table .o_optional_columns_dropdown .dropdown-toggle`).click();
+    expect(`.o-dropdown--menu span.dropdown-item`).toHaveCount(1);
+    expect(`.o-dropdown--menu span.dropdown-item`).toHaveText("Int field");
+    expect(`.o-dropdown--menu span.dropdown-item input:not(:checked)`).toHaveCount(1);
+});

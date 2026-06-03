@@ -338,7 +338,7 @@ export class ListRenderer extends Component {
 
     getActiveColumns() {
         return this.allColumns.filter((col) => {
-            if (col.optional && !this.optionalActiveFields[col.name]) {
+            if (col.optional && !this.isAlwaysRequired(col) && !this.optionalActiveFields[col.name]) {
                 return false;
             }
             if (this.evalColumnInvisible(col.column_invisible)) {
@@ -663,7 +663,7 @@ export class ListRenderer extends Component {
             }
             if (col.type === "column_group") {
                 for (const subField of col.fields) {
-                    if (subField.optional) {
+                    if (subField.optional && !this.isAlwaysRequired(subField)) {
                         optionalFields.push({
                             label: subField.label,
                             name: subField.name,
@@ -671,7 +671,7 @@ export class ListRenderer extends Component {
                         });
                     }
                 }
-            } else if (col.optional) {
+            } else if (col.optional && !this.isAlwaysRequired(col)) {
                 const optionalField = {
                     label: col.label,
                     name: col.name,
@@ -698,13 +698,13 @@ export class ListRenderer extends Component {
     get hasOptionalFields() {
         return (
             this.allColumns.some(
-                (col) => col.optional && !this.evalColumnInvisible(col.column_invisible)
+                (col) => col.optional && !this.isAlwaysRequired(col) && !this.evalColumnInvisible(col.column_invisible)
             ) ||
             this.allColumns.some(
                 (col) =>
                     col.type === "column_group" &&
                     !this.evalColumnInvisible(col.column_invisible) &&
-                    col.fields.some((f) => f.optional)
+                    col.fields.some((f) => f.optional && !this.isAlwaysRequired(f))
             )
         );
     }
@@ -968,6 +968,10 @@ export class ListRenderer extends Component {
      */
     getColumns(_record) {
         return this.columns;
+    }
+
+   isAlwaysRequired(item) {
+        return item.required === "True" || item.required === "1";
     }
 
     isNumericColumn(column) {
@@ -1283,10 +1287,10 @@ export class ListRenderer extends Component {
         const localStorageValue = browser.localStorage.getItem(this.keyOptionalFields);
 
         const optionalColumn = [
-            ...this.allColumns.filter((col) => col.optional),
+            ...this.allColumns.filter((col) => col.optional && !this.isAlwaysRequired(col)),
             ...this.allColumns
                 .filter((col) => col.type === "column_group")
-                .flatMap((col) => col.fields.filter((f) => f.optional)),
+                .flatMap((col) => col.fields.filter((f) => f.optional && !this.isAlwaysRequired(f))),
         ];
 
         if (localStorageValue !== null) {
@@ -2242,7 +2246,7 @@ export class ListRenderer extends Component {
     async toggleOptionalField(fieldName) {
         this.optionalActiveFields[fieldName] = !this.optionalActiveFields[fieldName];
         this.saveOptionalActiveFields(
-            this.allColumns.filter((col) => this.optionalActiveFields[col.name] && col.optional)
+            this.allColumns.filter((col) => this.optionalActiveFields[col.name] && col.optional && !this.isAlwaysRequired(col))
         );
         render(this);
     }
