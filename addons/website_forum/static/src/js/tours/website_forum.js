@@ -28,16 +28,7 @@ registerBackendAndFrontendTour("question_tour", {}, () => [{
     trigger: `.note-editable p:not(:text(<br>))`,
 },
 {
-    trigger: ".o_select_menu_toggler",
     content: _t("Insert tags related to your question."),
-    tooltipPosition: "top",
-    run: "click",
-},
-{
-    content: "Make sure a SelectMenu has been opened",
-    trigger: ".o_select_menu_menu",
-},
-{
     trigger: ".o_select_menu_input",
     run: "edit Test && press Tab",
 },
