@@ -276,39 +276,27 @@
         <field name="country_id" ref="base.au"/>
     </record>
 
-    <record id="l10n_au_work_entry_type_defence" model="hr.work.entry.type">
-        <field name="name">Ancillary and Defence Leave</field>
-        <field name="color">5</field>
-        <field name="code">AU.A</field>
-        <field name="country_id" ref="base.au"/>
-        <field name="count_as">absence</field>
-    </record>
-
+    <!-- Time Off Entries (AU-specific) -->
     <record id="l10n_au_work_entry_type_annual_leave" model="hr.work.entry.type">
         <field name="name">Annual Leave</field>
+        <field name="color">5</field>
         <field name="code">AU.AL</field>
         <field name="country_id" ref="base.au"/>
         <field name="count_as">absence</field>
     </record>
 
-    <record id="l10n_au_work_entry_type_community_service_leave" model="hr.work.entry.type">
-        <field name="name">Community Service Leave</field>
-        <field name="code">AU.CMS</field>
-        <field name="country_id" ref="base.au"/>
-        <field name="count_as">absence</field>
-    </record>
-
-    <record id="l10n_au_work_entry_type_family_domestic_violence_leave" model="hr.work.entry.type">
-        <field name="name">Family and Domestic Violence Leave</field>
-        <field name="code">AU.FD</field>
-        <field name="country_id" ref="base.au"/>
-        <field name="count_as">absence</field>
-    </record>
-    
     <record id="l10n_au_work_entry_type_long_service_leave" model="hr.work.entry.type">
         <field name="name">Long Service Leave</field>
         <field name="color">5</field>
         <field name="code">AU.LS</field>
+        <field name="country_id" ref="base.au"/>
+        <field name="count_as">absence</field>
+    </record>
+
+    <record id="l10n_au_work_entry_type_personal_leave" model="hr.work.entry.type">
+        <field name="name">Personal Leave</field>
+        <field name="color">5</field>
+        <field name="code">AU.PL</field>
         <field name="country_id" ref="base.au"/>
         <field name="count_as">absence</field>
     </record>
@@ -321,6 +309,23 @@
         <field name="count_as">absence</field>
     </record>
 
+    <record id="l10n_au_work_entry_type_compensation" model="hr.work.entry.type">
+        <field name="name">Workers Compensation</field>
+        <field name="color">5</field>
+        <field name="code">AU.W</field>
+        <field name="country_id" ref="base.au"/>
+        <field name="count_as">absence</field>
+    </record>
+
+    <record id="l10n_au_work_entry_type_defence" model="hr.work.entry.type">
+        <field name="name">Ancillary and Defence Leave</field>
+        <field name="color">5</field>
+        <field name="code">AU.A</field>
+        <field name="country_id" ref="base.au"/>
+        <field name="count_as">absence</field>
+    </record>
+
+    <!-- Overtime Entries -->
     <record id="l10n_au_work_entry_type_overtime_regular" model="hr.work.entry.type">
         <field name="name">Overtime: Week Day</field>
         <field name="color">4</field>
@@ -363,15 +368,21 @@
         <field name="country_id" ref="base.au"/>
     </record>
 
-    <record id="l10n_au_work_entry_type_personal_leave" model="hr.work.entry.type">
-        <field name="name">Personal Leave</field>
-        <field name="color">5</field>
-        <field name="code">AU.PL</field>
+    <!-- New entries (added in this revision) -->
+    <record id="l10n_au_work_entry_type_community_service_leave" model="hr.work.entry.type">
+        <field name="name">Community Service Leave</field>
+        <field name="code">AU.CMS</field>
         <field name="country_id" ref="base.au"/>
         <field name="count_as">absence</field>
     </record>
 
-    <!-- Shift Entries (penalty rate shifts, not overtime) -->
+    <record id="l10n_au_work_entry_type_family_domestic_violence_leave" model="hr.work.entry.type">
+        <field name="name">Family and Domestic Violence Leave</field>
+        <field name="code">AU.FD</field>
+        <field name="country_id" ref="base.au"/>
+        <field name="count_as">absence</field>
+    </record>
+
     <record id="l10n_au_work_entry_type_public_holiday_week_day" model="hr.work.entry.type">
         <field name="name">Public Holiday Shift - Week Day</field>
         <field name="code">AU.PH</field>
@@ -412,14 +423,6 @@
     <record id="l10n_au_work_entry_type_time_off_in_lieu" model="hr.work.entry.type">
         <field name="name">Time off in Lieu</field>
         <field name="code">AU.TOL</field>
-        <field name="country_id" ref="base.au"/>
-        <field name="count_as">absence</field>
-    </record>
-
-    <record id="l10n_au_work_entry_type_compensation" model="hr.work.entry.type">
-        <field name="name">Workers Compensation</field>
-        <field name="color">5</field>
-        <field name="code">AU.W</field>
         <field name="country_id" ref="base.au"/>
         <field name="count_as">absence</field>
     </record>
