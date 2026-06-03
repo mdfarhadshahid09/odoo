@@ -1,6 +1,6 @@
 import { Interaction } from '@web/public/interaction';
 import { registry } from '@web/core/registry';
-import { updateShopContent } from "./shop_content_updater";
+import { updateShopContent } from "./shop_product_reload";
 
 export class PriceRange extends Interaction {
     static selector = '#o_wsale_price_range_option';
@@ -21,15 +21,10 @@ export class PriceRange extends Interaction {
         if (parseFloat(range.max) !== range.valueHigh) {
             searchParams.set("max_price", range.valueHigh);
         }
-        const isOffcanvas = !!ev.currentTarget.closest('#o_wsale_offcanvas');
-
-        document.querySelector('.o_wsale_products_grid_table_wrapper')?.classList.add('opacity-50');
-
         await updateShopContent({
             url,
             searchParams,
             services: this.services,
-            isOffcanvas: isOffcanvas,
         });
     }
 }

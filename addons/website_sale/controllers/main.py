@@ -702,8 +702,8 @@ class WebsiteSale(payment_portal.PaymentPortal):
 
         return request.render("website_sale.products", values)
 
-    @route(["/shop/content_updater"], type="jsonrpc", auth="public", website=True)
-    def shop_content_updater(
+    @route(["/shop/product_reload"], type="jsonrpc", auth="public", website=True)
+    def shop_product_reload(
         self, page=0, category=None, search="", min_price=0.0, max_price=0.0, tags="", **post
     ):
         response = self.shop(

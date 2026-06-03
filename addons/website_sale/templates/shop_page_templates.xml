@@ -594,7 +594,10 @@
                 </t>
             </t>
         </section>
-        <div id="o_wsale_pager" t-attf-class="products_pager d-flex justify-content-center {{opt_wsale_design_grid and 'py-4' or 'py-5 pb-4'}}">
+        <div
+            id="o_wsale_pager"
+            t-attf-class="products_pager d-flex justify-content-center {{opt_wsale_design_grid and 'py-4' or 'py-5 pb-4'}}"
+        >
             <t t-call="website.pager"/>
         </div>
     </template>

@@ -5,9 +5,9 @@ export async function updateShopContent({
     url,
     searchParams,
     services,
-    isOffcanvas,
 }) {
     const targetUrl = `${url.pathname}?${searchParams.toString()}`;
+    const isOffcanvas = !!document.querySelector('#o_wsale_offcanvas.show');
     if(!isOffcanvas){
         redirect(targetUrl);
     }
@@ -17,7 +17,7 @@ export async function updateShopContent({
 
     try {
         const paramsObject = Object.fromEntries(searchParams.entries());
-        const data = await rpc(`${url.pathname}/content_updater`, paramsObject);
+        const data = await rpc(`${url.pathname}/product_reload`, paramsObject);
 
         const tempDiv = document.createElement('div');
         tempDiv.innerHTML = data.html;
@@ -58,7 +58,7 @@ export async function updateShopContent({
         return data;
 
     } catch (error) {
-        console.warn('[shop_content_updater] update failed:', error);
+        console.warn('[shop_product_reload] update failed:', error);
 
         redirect(targetUrl);
 
