@@ -20,6 +20,8 @@ const LINK_OPTIONS_CLASSLIST = [
 
 const LINKS_CONTAINER_SELECTOR = ".s_social_media_links";
 
+const DEFAULT_HIDDEN_LINKS = ["social_github", "social_discord"];
+
 export class MassMailingSocialMediaOptionPlugin extends Plugin {
     static id = "massMailingSocialMediaOptionPlugin";
     static shared = [
@@ -149,6 +151,17 @@ export class MassMailingSocialMediaOptionPlugin extends Plugin {
                 params: { platform, href, getIndex: () => currentIndex },
             });
             currentIndex++;
+        }
+
+        for (const platform of DEFAULT_HIDDEN_LINKS) {
+            const link = snippetEl.querySelector(`a[data-platform='${platform}']`);
+            if (link) {
+                const index = Array.from(link.parentElement.children).indexOf(link);
+                this.dependencies.builderActions.getAction("toggleSocialMediaLink").apply({
+                    editingElement: snippetEl,
+                    params: { platform, href: link.href, getIndex: () => index },
+                });
+            }
         }
     }
 
