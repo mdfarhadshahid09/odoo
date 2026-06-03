@@ -6,7 +6,6 @@ import {
     props,
     proxy,
     signal,
-    types as t,
     useEffect,
 } from "@odoo/owl";
 import { useHotkey } from "@web/core/hotkeys/hotkey_hook";

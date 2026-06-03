@@ -1,4 +1,4 @@
-import { Component, onWillUnmount, props, signal, types as t } from "@odoo/owl";
+import { Component, onWillUnmount, props, signal } from "@odoo/owl";
 import { formatFloatTime } from "@web/views/fields/formatters";
 
 export class CallDebriefTimeline extends Component {
