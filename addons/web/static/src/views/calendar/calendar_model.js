@@ -788,11 +788,19 @@ export class CalendarModel extends Model {
         };
     }
     /**
+     * @private
+     */
+    _getUnscheduleContext() {
+        return { ...this.meta.context };
+    }
+    /**
      * @protected
      * @param {Number} eventId
      */
     async unscheduleEvent(eventId) {
-        await this.orm.write(this.meta.resModel, [eventId], this._getUnscheduleData(eventId));
+        await this.orm.write(this.meta.resModel, [eventId], this._getUnscheduleData(eventId), {
+            context: this._getUnscheduleContext(),
+        });
         await this.load();
     }
     /**
