@@ -539,6 +539,15 @@ export class Composer extends Component {
         );
     }
 
+    async unlinkAttachment(attachment) {
+        if (this.message && attachment.in(this.message.attachment_ids)) {
+            this.props.composer.savedAttachmentsToRemove.add(attachment);
+            this.props.composer.attachments.delete(attachment);
+            return;
+        }
+        await this.attachmentUploader.unlink(attachment);
+    }
+
     get hasSuggestions() {
         return Boolean(this.suggestion?.search.results);
     }
@@ -814,8 +823,13 @@ export class Composer extends Component {
     get canProcessMessage() {
         return (
             !isHtmlEmpty(this.props.composer.composerHtml) ||
-            this.props.composer.attachments.length > 0 ||
-            (this.message && this.message.attachment_ids.length > 0)
+            this.props.composer.attachments.length > 0
+        );
+    }
+
+    async removeEditedAttachments() {
+        await Promise.all(
+            this.props.composer.savedAttachmentsToRemove.map((attachment) => attachment.remove())
         );
     }
 
@@ -927,14 +941,18 @@ export class Composer extends Component {
 
     async editMessage() {
         const composer = toRaw(this.props.composer);
+        const attachmentsToSave = this.props.composer.attachments.filter(
+            (attachment) => !attachment.message || attachment.message.notEq(this.message)
+        );
         if (!this.askDeleteFromEdit) {
-            await this.processMessage(async (value) =>
-                composer.message.edit(value, composer.attachments, {
+            await this.processMessage(async (value) => {
+                await this.removeEditedAttachments();
+                await composer.message.edit(value, attachmentsToSave, {
                     mentionedChannels: composer.mentionedChannels,
                     mentionedPartners: composer.mentionedPartners,
                     mentionedRoles: composer.mentionedRoles,
-                })
-            );
+                });
+            });
         } else {
             composer.message.showDeleteConfirm(this);
         }
@@ -943,7 +961,7 @@ export class Composer extends Component {
 
     get askDeleteFromEdit() {
         const composer = toRaw(this.props.composer);
-        return !composer.composerText && composer.message.attachment_ids.length === 0;
+        return !composer.composerText && composer.attachments.length === 0;
     }
 
     onClickInsertCannedResponse(ev) {
