@@ -1,4 +1,4 @@
-import { getCSSVariableValue, getHtmlStyle } from "@html_editor/utils/formatting";
+import { getCSSVariableValue, getHtmlStyle, removeStyle } from "@html_editor/utils/formatting";
 import { mixCssColors } from "@web/core/utils/colors";
 
 export const defaults = {
@@ -52,7 +52,7 @@ export function applyConfiguredEffects(element) {
     if (shadows.length) {
         element.style.setProperty("text-shadow", shadows.join(", "));
     } else {
-        element.style.removeProperty("text-shadow");
+        removeStyle(element, "text-shadow");
     }
     const transforms = [];
     if (json.rotate) {
@@ -76,8 +76,8 @@ export function applyConfiguredEffects(element) {
         element.style.setProperty("transform", transforms.join(" "));
         element.style.setProperty("display", "inline-block");
     } else {
-        element.style.removeProperty("transform");
-        element.style.removeProperty("display");
+        removeStyle(element, "transform");
+        removeStyle(element, "display");
     }
     if (json.outline) {
         element.style.setProperty(
@@ -89,7 +89,7 @@ export function applyConfiguredEffects(element) {
             element.style.setProperty("text-shadow", "0 0 transparent");
         }
     } else {
-        element.style.removeProperty("-webkit-text-stroke");
+        removeStyle(element, "-webkit-text-stroke");
     }
 }
 
