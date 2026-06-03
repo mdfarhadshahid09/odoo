@@ -4,7 +4,7 @@ export class WebRtcPeer {
         this.pc = pc;
         this.channel = channel;
         this.pendingCandidates = [];
-        this.missedPings = 0;
+        this.lastPong = Date.now();
     }
 
     send(message) {

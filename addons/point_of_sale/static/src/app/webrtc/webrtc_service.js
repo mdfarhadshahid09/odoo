@@ -58,6 +58,7 @@ export class WebRtcService {
     }
 
     leave() {
+        this._stopHeartbeat();
         this._closeAllConnections();
     }
 
@@ -95,13 +96,15 @@ export class WebRtcService {
         this.bus.subscribe(`${result.bus_channel}-WEBRTC_SIGNAL`, (payload) => {
             this._handleSignal(payload);
         });
+
+        this._startHeartbeat();
     }
 
     async _initiateConnection(peerId) {
         const pc = new RTCPeerConnection(this.STUN);
         const channel = pc.createDataChannel("webrtc");
         this._setupChannel(channel, peerId);
-        this._setupPcHandlers(pc, peerId);
+        this._setupPeerConnection(pc, peerId);
 
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
@@ -109,9 +112,9 @@ export class WebRtcService {
         this._addPeer(peerId, pc, channel);
     }
 
-    // ─── Channel setup ────────────────────────────────────────────────────────
+    // ─── Peer connection setup ────────────────────────────────────────────────
 
-    _setupPcHandlers(pc, peerId) {
+    _setupPeerConnection(pc, peerId) {
         pc.ondatachannel = ({ channel }) => this._onDataChannel(peerId, channel);
         pc.onicecandidate = ({ candidate }) => this._onIceCandidate(peerId, candidate);
         pc.onconnectionstatechange = () =>
@@ -137,6 +140,8 @@ export class WebRtcService {
             this._closeConnection(peerId);
         }
     }
+
+    // ─── Channel setup ────────────────────────────────────────────────────────
 
     _setupChannel(channel, peerId) {
         channel.onopen = () => this._onChannelOpen(peerId);
@@ -168,6 +173,12 @@ export class WebRtcService {
             case "batch":
                 this._onBatch(from, payload.messages);
                 break;
+            case "ping":
+                this._onPing(from);
+                break;
+            case "pong":
+                this._onPong(from);
+                break;
             default:
                 console.error(`[WebRTC] Unknown message type "${payload.type}" from ${from}`);
         }
@@ -181,6 +192,17 @@ export class WebRtcService {
                 continue;
             }
             fn(from, ...args);
+        }
+    }
+
+    _onPing(from) {
+        this.connections.get(from)?.send({ type: "pong" });
+    }
+
+    _onPong(from) {
+        const peer = this.connections.get(from);
+        if (peer) {
+            peer.lastPong = Date.now();
         }
     }
 
@@ -213,7 +235,7 @@ export class WebRtcService {
     async _onOffer(payload) {
         const pc = new RTCPeerConnection(this.STUN);
         const peer = this._addPeer(payload.from, pc, null);
-        this._setupPcHandlers(pc, payload.from);
+        this._setupPeerConnection(pc, payload.from);
 
         await pc.setRemoteDescription(payload.sdp);
         await peer.flushPendingCandidates();
@@ -232,6 +254,37 @@ export class WebRtcService {
 
     async _onIce(payload) {
         await this.connections.get(payload.from)?.addIceCandidate(payload.candidate);
+    }
+
+    // ─── Heartbeat ────────────────────────────────────────────────────────────
+
+    static HEARTBEAT_INTERVAL = 30_000;
+
+    _startHeartbeat() {
+        this._heartbeatTimer = setInterval(() => {
+            this._cleanupZombies();
+            this._sendPing();
+        }, WebRtcService.HEARTBEAT_INTERVAL);
+    }
+
+    _stopHeartbeat() {
+        clearInterval(this._heartbeatTimer);
+        this._heartbeatTimer = null;
+    }
+
+    _sendPing() {
+        this.connections.forEach((peer) => {
+            peer.send({ type: "ping" });
+        });
+    }
+
+    _cleanupZombies() {
+        const threshold = Date.now() - WebRtcService.HEARTBEAT_INTERVAL;
+        for (const [peerId, peer] of this.connections.entries()) {
+            if (peer.lastPong < threshold) {
+                this._closeConnection(peerId);
+            }
+        }
     }
 
     // ─── Connection ──────────────────────────────────────────────────────────
