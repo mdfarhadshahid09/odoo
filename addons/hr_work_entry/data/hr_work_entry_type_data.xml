@@ -288,21 +288,21 @@
         <field name="name">Annual Leave</field>
         <field name="code">AU.AL</field>
         <field name="country_id" ref="base.au"/>
-        <field name="is_leave" eval="True"/>
+        <field name="count_as">absence</field>
     </record>
 
     <record id="l10n_au_work_entry_type_community_service_leave" model="hr.work.entry.type">
         <field name="name">Community Service Leave</field>
         <field name="code">AU.CMS</field>
         <field name="country_id" ref="base.au"/>
-        <field name="is_leave" eval="True"/>
+        <field name="count_as">absence</field>
     </record>
 
     <record id="l10n_au_work_entry_type_family_domestic_violence_leave" model="hr.work.entry.type">
         <field name="name">Family and Domestic Violence Leave</field>
         <field name="code">AU.FD</field>
         <field name="country_id" ref="base.au"/>
-        <field name="is_leave" eval="True"/>
+        <field name="count_as">absence</field>
     </record>
     
     <record id="l10n_au_work_entry_type_long_service_leave" model="hr.work.entry.type">
@@ -318,9 +318,60 @@
         <field name="color">5</field>
         <field name="code">AU.P</field>
         <field name="country_id" ref="base.au"/>
-        <field name="is_leave" eval="True"/>
+        <field name="count_as">absence</field>
     </record>
 
+    <record id="l10n_au_work_entry_type_overtime_regular" model="hr.work.entry.type">
+        <field name="name">Overtime: Week Day</field>
+        <field name="color">4</field>
+        <field name="code">AU.OT</field>
+        <field name="country_id" ref="base.au"/>
+    </record>
+
+    <record id="l10n_au_work_entry_type_overtime_saturday" model="hr.work.entry.type">
+        <field name="name">Overtime: Saturday</field>
+        <field name="color">4</field>
+        <field name="code">AU.OT.SAT</field>
+        <field name="country_id" ref="base.au"/>
+    </record>
+
+    <record id="l10n_au_work_entry_type_overtime_sunday" model="hr.work.entry.type">
+        <field name="name">Overtime: Sunday</field>
+        <field name="color">4</field>
+        <field name="code">AU.OT.SUN</field>
+        <field name="country_id" ref="base.au"/>
+    </record>
+
+    <record id="l10n_au_work_entry_type_overtime_pto" model="hr.work.entry.type">
+        <field name="name">Overtime: Public Holiday</field>
+        <field name="color">4</field>
+        <field name="code">AU.OT.PH</field>
+        <field name="country_id" ref="base.au"/>
+    </record>
+
+    <record id="l10n_au_work_entry_type_overtime_saturday_pto" model="hr.work.entry.type">
+        <field name="name">Overtime: Saturday &amp; Public Holiday</field>
+        <field name="color">4</field>
+        <field name="code">AU.OT.PH.SAT</field>
+        <field name="country_id" ref="base.au"/>
+    </record>
+
+    <record id="l10n_au_work_entry_type_overtime_sunday_pto" model="hr.work.entry.type">
+        <field name="name">Overtime: Sunday &amp; Public Holiday</field>
+        <field name="color">4</field>
+        <field name="code">AU.OT.PH.SUN</field>
+        <field name="country_id" ref="base.au"/>
+    </record>
+
+    <record id="l10n_au_work_entry_type_personal_leave" model="hr.work.entry.type">
+        <field name="name">Personal Leave</field>
+        <field name="color">5</field>
+        <field name="code">AU.PL</field>
+        <field name="country_id" ref="base.au"/>
+        <field name="count_as">absence</field>
+    </record>
+
+    <!-- Shift Entries (penalty rate shifts, not overtime) -->
     <record id="l10n_au_work_entry_type_public_holiday_week_day" model="hr.work.entry.type">
         <field name="name">Public Holiday Shift - Week Day</field>
         <field name="code">AU.PH</field>
@@ -339,19 +390,11 @@
         <field name="country_id" ref="base.au"/>
     </record>
 
-    <record id="l10n_au_work_entry_type_personal_leave" model="hr.work.entry.type">
-        <field name="name">Personal Leave</field>
-        <field name="color">5</field>
-        <field name="code">AU.PL</field>
-        <field name="country_id" ref="base.au"/>
-        <field name="count_as">absence</field>
-    </record>
-
     <record id="l10n_au_work_entry_type_rostered_days_off" model="hr.work.entry.type">
         <field name="name">Rostered Days Off</field>
         <field name="code">AU.RDO</field>
         <field name="country_id" ref="base.au"/>
-        <field name="is_leave" eval="True"/>
+        <field name="count_as">absence</field>
     </record>
 
     <record id="l10n_au_work_entry_type_saturday_shift" model="hr.work.entry.type">
@@ -365,12 +408,12 @@
         <field name="code">AU.SUN</field>
         <field name="country_id" ref="base.au"/>
     </record>
-    
+
     <record id="l10n_au_work_entry_type_time_off_in_lieu" model="hr.work.entry.type">
         <field name="name">Time off in Lieu</field>
         <field name="code">AU.TOL</field>
         <field name="country_id" ref="base.au"/>
-        <field name="is_leave" eval="True"/>
+        <field name="count_as">absence</field>
     </record>
 
     <record id="l10n_au_work_entry_type_compensation" model="hr.work.entry.type">
@@ -378,9 +421,9 @@
         <field name="color">5</field>
         <field name="code">AU.W</field>
         <field name="country_id" ref="base.au"/>
-        <field name="is_leave" eval="True"/>
-    </record>    
-    
+        <field name="count_as">absence</field>
+    </record>
+
 <!-- BE : Belgium -->
 
     <record id="be_work_entry_type_attendance" model="hr.work.entry.type">
