@@ -173,14 +173,16 @@ export class WebRtcService {
     }
 
     _onChannelOpen(peerId) {
-        console.log(`P2P open with ${peerId}`);
+        const peer = this.connections.get(peerId);
+        if (peer) {
+            peer.wasConnected = true;
+        }
     }
 
     _onChannelClose(peerId) {
         if (this.connections.has(peerId)) {
             this._closeConnection(peerId);
         }
-        console.log(`P2P closed with ${peerId}`);
     }
 
     _onChannelMessage(peerId, data) {
@@ -256,6 +258,8 @@ export class WebRtcService {
     }
 
     async _onOffer(payload) {
+        this._closeConnection(payload.from);
+
         const pc = new RTCPeerConnection(this.STUN);
         const peer = this._addPeer(payload.from, { pc, group: payload.group });
         this._setupPeerConnection(pc, payload.from);
@@ -306,6 +310,9 @@ export class WebRtcService {
         for (const [peerId, peer] of this.connections.entries()) {
             if (peer.lastPong < threshold) {
                 this._closeConnection(peerId);
+                if (peer.wasConnected) {
+                    this._initiateConnection(peerId, peer.group);
+                }
             }
         }
     }

@@ -6,6 +6,7 @@ export class WebRtcPeer {
         this.group = data.group || null;
         this.pendingCandidates = [];
         this.lastPong = Date.now();
+        this.wasConnected = false;
     }
 
     send(message) {
