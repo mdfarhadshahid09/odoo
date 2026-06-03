@@ -14,6 +14,10 @@ import { hasTouch } from "@web/core/browser/feature_detection";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { useNavigation } from "@web/core/navigation/navigation";
+import { constructTreeFromDomain } from "@web/core/tree_editor/construct_tree_from_domain";
+import { generatorIdsToDateRange } from "../utils/dates";
+
+const { DateTime } = luxon;
 
 const parsers = registry.category("parsers");
 
@@ -71,6 +75,8 @@ export class SearchBar extends Component {
 
     setup() {
         this.dialogService = useService("dialog");
+        this.datetimePicker = useService("datetime_picker");
+        this.treeProcessor = useService("tree_processor");
         this.offlineService = useService("offline");
         this.fields = this.env.searchModel.searchViewFields;
         this.searchItemsFields = this.env.searchModel.getSearchItems((f) => f.type === "field");
@@ -620,6 +626,44 @@ export class SearchBar extends Component {
 
     onFacetLabelClick(facet) {
         this.env.searchModel.spawnCustomFilterDialog(facet.domain, facet.groupId);
+    }
+
+    onPrevDateFacetClick(target, facet) {
+        console.log("prev", target, facet);
+    }
+
+    onNextDateFacetClick(target, facet) {
+        console.log("next", target, facet);
+    }
+
+    onDateFacetClick(target, facet) {
+        const searchItem = this.env.searchModel.getSearchItems(
+            (item) => item.type === "dateFilter" && item.groupId === facet.groupId
+        )[0];
+        const generatorIds = searchItem.options.filter((o) => o.isActive).map((o) => o.id);
+        const [start, end] = generatorIdsToDateRange(
+            this.env.searchModel.referenceMoment,
+            searchItem,
+            generatorIds
+        );
+
+        console.log("aaaaaa");
+        const manager = this.datetimePicker.create({
+            target,
+            getInputs: () => [null],
+            pickerProps: {
+                type: "datetime",
+                value: [start, end],
+                showRangeToggler: () => true,
+                onToggleRange: () => {
+                    console.log("toggled range");
+                },
+            },
+            onApply: (value) => {
+                console.log("selected date:", value);
+            },
+        });
+        manager.open(0);
     }
 
     /**

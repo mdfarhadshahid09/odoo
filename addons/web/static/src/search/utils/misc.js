@@ -1,10 +1,12 @@
 export const FACET_ICONS = {
+    dateFilter: "fa fa-calendar",
     filter: "fa fa-filter",
     groupBy: "oi oi-group",
     favorite: "fa fa-star",
 };
 
 export const FACET_COLORS = {
+    dateFilter: "primary",
     filter: "primary",
     groupBy: "action",
     favorite: "warning",
