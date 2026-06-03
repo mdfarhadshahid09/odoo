@@ -7,6 +7,8 @@ from odoo.tests.common import TransactionCase
 from odoo.tools import mute_logger
 from odoo.tests import tagged
 
+from .common import TestOrmPartnerCommon
+
 _FALSE_LEAF, _TRUE_LEAF = (0, '=', 1), (1, '=', 1)
 
 
@@ -48,21 +50,20 @@ class TransactionExpressionCase(TransactionCase):
 
 @tagged('res_partner')
 @tagged('at_install', '-post_install')  # LEGACY at_install
-class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
+class TestExpression(TestOrmPartnerCommon, SavepointCaseWithUserDemo, TransactionExpressionCase):
 
     @classmethod
     def setUpClass(cls):
         super(TestExpression, cls).setUpClass()
         cls._load_partners_set()
-        cls.env['res.currency'].with_context({'active_test': False}).search([('name', 'in', ['EUR', 'USD'])]).write({'active': True})
 
     def test_00_in_not_in_m2m(self):
         # Create 4 partners with no category, or one or two categories (out of two categories).
-        categories = self.env['res.partner.category']
+        categories = self.env['test_orm.partner.category']
         cat_a = categories.create({'name': 'test_expression_category_A'})
         cat_b = categories.create({'name': 'test_expression_category_B'})
 
-        partners = self.env['res.partner']
+        partners = self.env['test_orm.partner']
         a = partners.create({'name': 'test_expression_partner_A', 'category_id': [Command.set([cat_a.id])]})
         b = partners.create({'name': 'test_expression_partner_B', 'category_id': [Command.set([cat_b.id])]})
         ab = partners.create({'name': 'test_expression_partner_AB', 'category_id': [Command.set([cat_a.id, cat_b.id])]})
@@ -123,8 +124,8 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         self.assertNotIn(b, with_categ_a_none, "search for all having cat_a or no categories (2)")
 
     def test_05_not_str_m2m(self):
-        partners = self.env['res.partner']
-        categories = self.env['res.partner.category']
+        partners = self.env['test_orm.partner']
+        categories = self.env['test_orm.partner.category']
 
         cids = {}
         for name in 'A B AB'.split():
@@ -156,7 +157,7 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         test('not like', 'AB', ['0', 'a', 'b', 'a b'])
 
     def test_09_hierarchy_filtered_domain(self):
-        Partner = self.env['res.partner']
+        Partner = self.env['test_orm.partner']
         p = Partner.create({'name': 'dummy'})
 
         # hierarchy without parent
@@ -167,8 +168,8 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         self.assertEqual(p3, p)
 
     def test_10_hierarchy_in_m2m(self):
-        Partner = self.env['res.partner']
-        Category = self.env['res.partner.category']
+        Partner = self.env['test_orm.partner']
+        Category = self.env['test_orm.partner.category']
 
         # search through m2m relation
         partners = self._search(Partner, [('category_id', 'child_of', self.partner_category.id)])
@@ -237,7 +238,7 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
 
     @mute_logger('odoo.models.unlink')
     def test_10_hierarchy_access(self):
-        Partner = self.env['res.partner'].with_user(self.user_demo)
+        Partner = self.env['test_orm.partner'].with_user(self.user_demo)
         top = Partner.create({'name': 'Top'})
         med = Partner.create({'name': 'Medium', 'parent_id': top.id})
         bot = Partner.create({'name': 'Bottom', 'parent_id': med.id})
@@ -247,7 +248,7 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         self.env['ir.rule'].search([]).unlink()
         self.env['ir.rule'].create({
             'name': 'partners rule',
-            'model_id': self.env['ir.model']._get('res.partner').id,
+            'model_id': self.env['ir.model']._get('test_orm.partner').id,
             'domain_force': str([('id', 'in', accessible.ids)]),
         })
 
@@ -258,58 +259,59 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         self.assertEqual(Partner.search([('id', 'parent_of', bot.ids)]), accessible)
 
         # same kind of search from another model
-        Bank = self.env['res.partner.bank'].with_user(self.user_demo)
-        bank_top, bank_med, bank_bot = Bank.create([
-            {'account_number': '1', 'partner_id': top.id},
-            {'account_number': '2', 'partner_id': med.id},
-            {'account_number': '3', 'partner_id': bot.id},
+        User = self.env['test_orm.users'].with_user(self.user_demo)
+        user_top, user_med, user_bot = User.create([
+            {'name': '1', 'partner_id': top.id},
+            {'name': '2', 'partner_id': med.id},
+            {'name': '3', 'partner_id': bot.id},
         ])
 
-        self.assertEqual(Bank.search([('partner_id', 'in', accessible.ids)]), bank_top + bank_bot)
-        self.assertEqual(Bank.search([('partner_id', 'child_of', top.ids)]), bank_top + bank_med + bank_bot)
-        self.assertEqual(Bank.search([('partner_id', 'parent_of', bot.ids)]), bank_top + bank_med + bank_bot)
+        self.assertEqual(User.search([('partner_id', 'in', accessible.ids)]), user_top + user_bot)
+        self.assertEqual(User.search([('partner_id', 'child_of', top.ids)]), user_top + user_med + user_bot)
+        self.assertEqual(User.search([('partner_id', 'parent_of', bot.ids)]), user_top + user_med + user_bot)
 
     def test_10_eq_lt_gt_lte_gte(self):
         # test if less/greater than or equal operators work
-        currency = self.env['res.currency'].search([], limit=1)
+        Mixed = self.env['test_orm.mixed']
+        number_1 = Mixed.create([{'float': 0.01}])
+        number_2 = Mixed.create([{'float': 3.14}])
         # test equal
-        res = self._search(currency, [('rounding', '=', currency.rounding)])
-        self.assertTrue(currency in res)
+        res = self._search(Mixed, [('float', '=', number_1.float)])
+        self.assertTrue(number_1 in res and number_2 not in res)
         # test not equal
-        res = self._search(currency, [('rounding', '!=', currency.rounding)])
-        self.assertTrue(currency not in res)
+        res = self._search(Mixed, [('float', '!=', number_1.float)])
+        self.assertTrue(number_1 not in res and number_2 in res)
         # test greater than
-        res = self._search(currency, [('rounding', '>', currency.rounding)])
-        self.assertTrue(currency not in res)
+        res = self._search(Mixed, [('float', '>', number_1.float)])
+        self.assertTrue(number_1 not in res and number_2 in res)
         # test greater than or equal
-        res = self._search(currency, [('rounding', '>=', currency.rounding)])
-        self.assertTrue(currency in res)
+        res = self._search(Mixed, [('float', '>=', number_1.float)])
+        self.assertTrue(number_1 in res and number_2 in res)
         # test less than
-        res = self._search(currency, [('rounding', '<', currency.rounding)])
-        self.assertTrue(currency not in res)
+        res = self._search(Mixed, [('float', '<', number_2.float)])
+        self.assertTrue(number_1 in res and number_2 not in res)
         # test less than or equal
-        res = self._search(currency, [('rounding', '<=', currency.rounding)])
-        self.assertTrue(currency in res)
+        res = self._search(Mixed, [('float', '<=', number_2.float)])
+        self.assertTrue(number_1 in res and number_2 in res)
 
     def test_10_equivalent_id(self):
         # equivalent queries
-        Currency = self.env['res.currency']
-        non_currency_id = max(Currency.search([]).ids) + 1003
-        res_0 = self._search(Currency, [])
-        res_1 = self._search(Currency, [('name', 'not like', 'probably_unexisting_name')])
+        Partner = self.env['test_orm.partner']
+        non_partner_id = max(self.partners.ids) + 1003
+        res_0 = self._search(Partner, [])
+        res_1 = self._search(Partner, [('name', 'not like', 'probably_unexisting_name')])
         self.assertEqual(res_0, res_1)
-        res_2 = self._search(Currency, [('id', 'not in', [non_currency_id])])
+        res_2 = self._search(Partner, [('id', 'not in', [non_partner_id])])
         self.assertEqual(res_0, res_2)
-        res_3 = self._search(Currency, [('id', 'not in', [])])
+        res_3 = self._search(Partner, [('id', 'not in', [])])
         self.assertEqual(res_0, res_3)
-        res_4 = self._search(Currency, [('id', '!=', False)])
+        res_4 = self._search(Partner, [('id', '!=', False)])
         self.assertEqual(res_0, res_4)
 
         # equivalent queries, integer and string
-        Partner = self.env['res.partner']
         all_partners = self._search(Partner, [])
-        self.assertTrue(len(all_partners) > 1)
-        one = self.env.ref('base.main_partner')
+        self.assertGreater(len(all_partners), 1)
+        one = all_partners[0]
         others = all_partners - one
 
         res_1 = self._search(Partner, [('id', '=', one.id)])
@@ -331,7 +333,7 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         self.assertEqual(one, res_8)
 
     def test_15_m2o(self):
-        Partner = self.env['res.partner']
+        Partner = self.env['test_orm.partner']
 
         # testing equality with False
         partners = Partner._search([('parent_id', '=', False)])
@@ -350,52 +352,52 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         self.assertTrue(partners)
 
         # check if many2one works with empty search list
-        partners = self._search(Partner, [('company_id', 'in', [])])
+        partners = self._search(Partner, [('country_id', 'in', [])])
         self.assertFalse(partners)
 
         # testing the in operator with a list that includes False
         partners = Partner._search([('parent_id', 'in', [False])])
         self.assertTrue(partners)
 
-        # create new company with partners, and partners with no company
-        company2 = self.env['res.company'].create({'name': 'Acme 2'})
+        # create new state with partners, and partners with no state
+        state2 = self.env['test_orm.country.state'].create({'name': 'Acme 2'})
         for i in range(4):
-            Partner.create({'name': 'P of Acme %s' % i, 'company_id': company2.id})
-            Partner.create({'name': 'P of All %s' % i, 'company_id': False})
+            Partner.create({'name': 'P of Acme %s' % i, 'state_id': state2.id})
+            Partner.create({'name': 'P of All %s' % i, 'state_id': False})
 
         # check if many2one works with negative empty list
         all_partners = Partner.search([])
-        res_partners = self._search(Partner, ['|', ('company_id', 'not in', []), ('company_id', '=', False)])
+        res_partners = self._search(Partner, ['|', ('state_id', 'not in', []), ('state_id', '=', False)])
         self.assertEqual(all_partners, res_partners, "not in [] fails")
 
         # check that many2one will pick the correct records with a list
-        partners = self._search(Partner, [('company_id', 'in', [False])])
-        self.assertTrue(len(partners) >= 4, "We should have at least 4 partners with no company")
+        partners = self._search(Partner, [('state_id', 'in', [False])])
+        self.assertTrue(len(partners) >= 4, "We should have at least 4 partners with no state")
 
         # check that many2one will exclude the correct records with a list
-        partners = self._search(Partner, [('company_id', 'not in', [1])])
-        self.assertTrue(len(partners) >= 4, "We should have at least 4 partners not related to company #1")
+        partners = self._search(Partner, [('state_id', 'not in', [1])])
+        self.assertTrue(len(partners) >= 4, "We should have at least 4 partners not related to state #1")
 
         # check that many2one will exclude the correct records with a list and False
-        partners = self._search(Partner, ['|', ('company_id', 'not in', [1]),
-                                        ('company_id', '=', False)])
-        self.assertTrue(len(partners) >= 8, "We should have at least 8 partners not related to company #1")
+        partners = self._search(Partner, ['|', ('state_id', 'not in', [1]),
+                                        ('state_id', '=', False)])
+        self.assertTrue(len(partners) >= 8, "We should have at least 8 partners not related to state #1")
 
         # check that multi-level expressions also work
-        partners = self._search(Partner, [('company_id.partner_id', 'in', [])])
+        partners = self._search(Partner, [('state_id.country_id', 'in', [])])
         self.assertFalse(partners)
 
         # check multi-level expressions with magic columns
         partners = self._search(Partner, [('create_uid.active', '=', True)])
 
         # check that multi-level expressions with negative op work
-        all_partners = self._search(Partner, [('company_id', '!=', False)])
+        all_partners = self._search(Partner, [('state_id', '!=', False)])
 
         # check with empty list
-        res_partners = self._search(Partner, [('company_id.partner_id', 'not in', [])])
+        res_partners = self._search(Partner, [('state_id.country_id', 'not in', [])])
         self.assertEqual(all_partners, res_partners, "not in [] fails")
 
-        # Test the '(not) like/in' behavior. res.partner and its parent_id
+        # Test the '(not) like/in' behavior. test_orm.partner and its parent_id
         # column are used because parent_id is a many2one, allowing to test the
         # Null value, and there are actually some null and non-null values in
         # the demo data.
@@ -407,9 +409,9 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         with_website = all_partners.filtered(lambda p: p.website)
 
         # We treat null values differently than in SQL. For instance in SQL:
-        #   SELECT id FROM res_partner WHERE parent_id NOT IN (0)
+        #   SELECT id FROM test_orm_partner WHERE parent_id NOT IN (0)
         # will return only the records with non-null parent_id.
-        #   SELECT id FROM res_partner WHERE parent_id IN (0)
+        #   SELECT id FROM test_orm_partner WHERE parent_id IN (0)
         # will return expectedly nothing (our ids always begin at 1).
         # This means the union of those two results will give only some
         # records, but not all present in database.
@@ -473,12 +475,17 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         res_17 = self._search(Partner, [('website', '!=', False)])
         self.assertEqual(res_17, with_website)
 
-        # check behavior for required many2one fields: currency_id is required
-        companies = self.env['res.company'].search([])
-        res_101 = self._search(companies, [('currency_id', 'not ilike', '')]) # get no companies
+    def test_required_many2one_field(self):
+        # Check behavior for required many2one fields: country_id is required
+        Model = self.env['test_orm.domain_expression.country.state']
+        for i in range(4):
+            Model.create({'name': 'State Acme %s' % i, 'country_id': self.country_be.id})
+
+        states = self.env['test_orm.domain_expression.country.state'].search([])
+        res_101 = self._search(states, [('country_id', 'not ilike', '')])  # Get no states.
         self.assertFalse(res_101)
-        res_102 = self._search(companies, [('currency_id', 'ilike', '')]) # get all companies
-        self.assertEqual(res_102, companies)
+        res_102 = self._search(states, [('country_id', 'ilike', '')])  # Get all states.
+        self.assertEqual(res_102, states)
 
     def test_in_operator(self):
         """ check that we can use the 'in' operator for plain fields """
@@ -488,8 +495,9 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
 
     def test_in_boolean(self):
         """ Check the 'in' operator for boolean fields. """
-        Partner = self.env['res.partner']
+        Partner = self.env['test_orm.partner']
         self.assertIn('active', Partner._fields, "I need a model with field 'active'")
+        self.partners[0].active = False
         count_true = Partner.search_count([('active', '=', True)])
         self.assertTrue(count_true, "I need an active partner")
         count_false = Partner.search_count([('active', '=', False)])
@@ -505,7 +513,7 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         self.assertEqual(count, count_true + count_false)
 
     def test_15_m2m_false(self):
-        Partner = self.env['res.partner']
+        Partner = self.env['test_orm.partner']
 
         # test many2many operator with empty search list
         partners = self._search(Partner, [('category_id', 'in', [])])
@@ -523,7 +531,7 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
             self.assertTrue(partner.category_id)
 
     def test_15_o2m(self):
-        Partner = self.env['res.partner']
+        Partner = self.env['test_orm.partner']
 
         # test one2many operator with empty search list
         partners = self._search(Partner, [('child_ids', 'in', [])])
@@ -535,227 +543,223 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
             self.assertFalse(partner.child_ids)
 
         # verify domain evaluation for one2many != False and one2many == False
-        categories = self.env['res.partner.category'].search([])
-        parents = self._search(categories, [('child_ids', '!=', False)])
-        self.assertEqual(parents, categories.filtered(lambda c: c.child_ids))
-        leaves = self._search(categories, [('child_ids', '=', False)])
-        self.assertEqual(leaves, categories.filtered(lambda c: not c.child_ids))
+        partners = self.env['test_orm.partner'].search([])
+        parents = self._search(partners, [('child_ids', '!=', False)])
+        self.assertEqual(parents, partners.filtered(lambda c: c.child_ids))
+        leaves = self._search(partners, [('child_ids', '=', False)])
+        self.assertEqual(leaves, partners.filtered(lambda c: not c.child_ids))
         assert parents and leaves, "did we test something?"
 
         # check `in` condition containing False or/and an id
         leaves_with_parent = leaves.sorted('parent_id.id')  # Prioritize leaves with parents
-        leaves_or_parent = self._search(categories, [('child_ids', 'in', [leaves_with_parent[0].id, False])])
+        leaves_or_parent = self._search(partners, [('child_ids', 'in', [leaves_with_parent[0].id, False])])
         self.assertEqual(leaves_or_parent, leaves | leaves_with_parent[0].parent_id)
 
         # filtering on nonexistent value across x2many should return nothing
-        partners = self._search(Partner, [('child_ids.city', '=', 'foo')])
+        partners = self._search(Partner, [('child_ids.email', '=', 'foo')])
         self.assertFalse(partners)
 
     def test_15_o2m_subselect(self):
-        Partner = self.env['res.partner']
-        industry_1, industry_2, industry_3 = self.env['res.partner.industry'].create([
-            {'name': 'Ind1'}, {'name': 'Ind2'}, {'name': 'Ind3'},
+        Partner = self.env['test_orm.partner']
+        state_us_1, state_us_2, state_us_3 = self.env['test_orm.country.state'].create([
+            {'name': 'Alabama'},
+            {'name': 'Alaska'},
+            {'name': 'Arizona'},
+        ])
+        partners = Partner.create([
+            {
+                'name': 'Partner A',
+                'child_ids': [
+                    Command.create({'name': 'Child A1', 'state_id': state_us_1.id}),
+                    Command.create({'name': 'Child A2', 'state_id': state_us_2.id}),
+                    Command.create({'name': 'Child A2', 'state_id': state_us_3.id}),
+                ],
+            },
+            {
+                'name': 'Partner B',
+                'child_ids': [
+                    Command.create({'name': 'Child B1', 'state_id': state_us_1.id}),
+                ],
+            },
+            {
+                'name': 'Partner C',
+                'child_ids': [
+                    Command.create({'name': 'Child C2', 'state_id': state_us_2.id}),
+                    Command.create({'name': 'Child C3', 'state_id': state_us_3.id}),
+                ],
+            },
+            {
+                'name': 'Partner D',
+                'state_id': state_us_1.id,
+            },
         ])
 
-        commercial_fields = Partner._commercial_fields()
-        with patch.object(
-            Partner.__class__, '_commercial_fields',
-            lambda self: [c for c in commercial_fields if c != 'industry_id']
-        ), patch.object(Partner.__class__, '_validate_fields'):  # skip industry_id synchronize
-            partners = Partner.create(
-                [
-                    {
-                        "name": "Partner A",
-                        "child_ids": [
-                            (0, 0, {"name": "Child A1", "industry_id": industry_1.id}),
-                            (0, 0, {"name": "Child A2", "industry_id": industry_2.id}),
-                            (0, 0, {"name": "Child A2", "industry_id": industry_3.id}),
-                        ]
-                    },
-                    {
-                        "name": "Partner B",
-                        "child_ids": [
-                            (0, 0, {"name": "Child B1", "industry_id": industry_1.id}),
-                        ]
-                    },
-                    {
-                        "name": "Partner C",
-                        "child_ids": [
-                            (0, 0, {"name": "Child C2", "industry_id": industry_2.id}),
-                            (0, 0, {"name": "Child C3", "industry_id": industry_3.id}),
-                        ]
-                    },
-                    {
-                        "name": "Partner D",
-                        "industry_id": industry_1.id,
-                    }
-                ]
-            )
         partner_a, partner_b, partner_c, __ = partners
-        init_domain = [("id", "in", partners.ids)]
+        init_domain = [('id', 'in', partners.ids)]
 
-        # find partners with children in industry_1
-        domain = init_domain + [("child_ids.industry_id", "=", industry_1.id)]
+        # find partners with children in state_us_1
+        domain = init_domain + [('child_ids.state_id', '=', state_us_1.id)]
         result = self._search(Partner, domain, init_domain)
         self.assertEqual(result, partner_a + partner_b)
 
-        # find partners with children in other industries than industry_1
-        domain = init_domain + [("child_ids.industry_id", "!=", industry_1.id)]
+        # find partners with children in other states than state_us_1
+        domain = init_domain + [('child_ids.state_id', '!=', state_us_1.id)]
         result = self._search(Partner, domain, init_domain)
         self.assertEqual(result, partner_a + partner_c)
 
     def test_15_equivalent_one2many_1(self):
-        Company = self.env['res.company']
-        company3 = Company.create({'name': 'Acme 3'})
-        company4 = Company.create({'name': 'Acme 4', 'parent_id': company3.id})
+        Partner = self.env['test_orm.partner']
+        partner3 = Partner.create({'name': 'Acme 3'})
+        partner4 = Partner.create({'name': 'Acme 4', 'parent_id': partner3.id})
 
         # one2many towards same model
-        res_1 = self._search(Company, [('child_ids', 'in', company3.child_ids.ids)]) # any company having a child of company3 as child
-        self.assertEqual(res_1, company3)
-        res_2 = self._search(Company, [('child_ids', 'in', company3.child_ids[0].ids)]) # any company having the first child of company3 as child
-        self.assertEqual(res_2, company3)
+        res_1 = self._search(Partner, [('child_ids', 'in', partner3.child_ids.ids)]) # any partner having a child of partner3 as child
+        self.assertEqual(res_1, partner3)
+        res_2 = self._search(Partner, [('child_ids', 'in', partner3.child_ids[0].ids)]) # any partner having the first child of partner3 as child
+        self.assertEqual(res_2, partner3)
 
         # child_of x returns x and its children (direct or not).
-        expected = company3 + company4
-        res_1 = self._search(Company, [('id', 'child_of', [company3.id])])
+        expected = partner3 + partner4
+        res_1 = self._search(Partner, [('id', 'child_of', [partner3.id])])
         self.assertEqual(res_1, expected)
-        res_2 = self._search(Company, [('id', 'child_of', company3.id)])
+        res_2 = self._search(Partner, [('id', 'child_of', partner3.id)])
         self.assertEqual(res_2, expected)
-        res_3 = self._search(Company, [('id', 'child_of', [company3.name])])
+        res_3 = self._search(Partner, [('id', 'child_of', [partner3.name])])
         self.assertEqual(res_3, expected)
-        res_4 = self._search(Company, [('id', 'child_of', company3.name)])
+        res_4 = self._search(Partner, [('id', 'child_of', partner3.name)])
         self.assertEqual(res_4, expected)
 
         # parent_of x returns x and its parents (direct or not).
-        expected = company3 + company4
-        res_1 = self._search(Company, [('id', 'parent_of', [company4.id])])
+        expected = partner3 + partner4
+        res_1 = self._search(Partner, [('id', 'parent_of', [partner4.id])])
         self.assertEqual(res_1, expected)
-        res_2 = self._search(Company, [('id', 'parent_of', company4.id)])
+        res_2 = self._search(Partner, [('id', 'parent_of', partner4.id)])
         self.assertEqual(res_2, expected)
-        res_3 = self._search(Company, [('id', 'parent_of', [company4.name])])
+        res_3 = self._search(Partner, [('id', 'parent_of', [partner4.name])])
         self.assertEqual(res_3, expected)
-        res_4 = self._search(Company, [('id', 'parent_of', company4.name)])
+        res_4 = self._search(Partner, [('id', 'parent_of', partner4.name)])
         self.assertEqual(res_4, expected)
 
         # try testing real subsets with IN/NOT IN
-        Partner = self.env['res.partner']
-        Users = self.env['res.users']
-        p1, _ = Partner.name_create("Dédé Boitaclou")
-        p2, _ = Partner.name_create("Raoulette Pizza O'poil")
-        u1a = Users.create({'login': 'dbo', 'partner_id': p1}).id
-        u1b = Users.create({'login': 'dbo2', 'partner_id': p1}).id
-        u2 = Users.create({'login': 'rpo', 'partner_id': p2}).id
+        Users = self.env['test_orm.users']
+        p1, p2 = Partner.create([
+            {'name': 'Dédé Boitaclou', 'user_ids': Users.create({'name': 'Dédé Boitaclou'})},
+            {'name': "Raoulette Pizza O'poil", 'user_ids': Users.create({'name': "Raoulette Pizza O'poil"})},
+        ]).ids
+        u1a = Users.create({'name': 'dbo', 'partner_id': p1}).id
+        u1b = Users.create({'name': 'dbo2', 'partner_id': p1}).id
+        u2 = Users.create({'name': 'rpo', 'partner_id': p2}).id
 
-        res = self._search(Partner, [('user_ids', 'in', u1a)])
-        self.assertEqual([p1], res.ids, "o2m IN accept single int on right side")
-        res = self._search(Partner, [('user_ids', '=', 'Dédé Boitaclou')])
-        self.assertEqual([p1], res.ids, "o2m NOT IN matches none on the right side")
-        res = self._search(Partner, [('user_ids', 'in', [10000])])
-        self.assertEqual([], res.ids, "o2m NOT IN matches none on the right side")
-        res = self._search(Partner, [('user_ids', 'in', [u1a,u2])])
-        self.assertEqual([p1,p2], res.ids, "o2m IN matches any on the right side")
+        expected = self._search(Partner, [('user_ids', 'in', u1a)])
+        self.assertEqual([p1], expected.ids, "o2m IN accept single int on right side")
+        expected = self._search(Partner, [('user_ids', '=', 'Dédé Boitaclou')])
+        self.assertEqual([p1], expected.ids, "o2m NOT IN matches none on the right side")
+        expected = self._search(Partner, [('user_ids', 'in', [10000])])
+        self.assertEqual([], expected.ids, "o2m NOT IN matches none on the right side")
+        expected = self._search(Partner, [('user_ids', 'in', [u1a,u2])])
+        self.assertEqual([p1,p2], expected.ids, "o2m IN matches any on the right side")
         all_ids = self._search(Partner, []).ids
-        res = self._search(Partner, [('user_ids', 'not in', u1a)])
-        self.assertEqual(set(all_ids) - set([p1]), set(res.ids), "o2m NOT IN matches none on the right side")
-        res = self._search(Partner, [('user_ids', '!=', 'Dédé Boitaclou')])
-        self.assertEqual(set(all_ids) - set([p1]), set(res.ids), "o2m NOT IN matches none on the right side")
-        res = self._search(Partner, [('user_ids', 'not in', [u1b, u2])])
-        self.assertEqual(set(all_ids) - set([p1,p2]), set(res.ids), "o2m NOT IN matches none on the right side")
+        expected = self._search(Partner, [('user_ids', 'not in', u1a)])
+        self.assertEqual(set(all_ids) - set([p1]), set(expected.ids), "o2m NOT IN matches none on the right side")
+        expected = self._search(Partner, [('user_ids', '!=', 'Dédé Boitaclou')])
+        self.assertEqual(set(all_ids) - set([p1]), set(expected.ids), "o2m NOT IN matches none on the right side")
+        expected = self._search(Partner, [('user_ids', 'not in', [u1b, u2])])
+        self.assertEqual(set(all_ids) - set([p1,p2]), set(expected.ids), "o2m NOT IN matches none on the right side")
 
     def test_15_equivalent_one2many_2(self):
-        Currency = self.env['res.currency']
-        CurrencyRate = self.env['res.currency.rate']
+        Country = self.env['test_orm.domain_expression.country']
+        State = self.env['test_orm.domain_expression.country.state']
 
-        CurrencyRate.create([
-            {
-                'currency_id': self.env.ref('base.EUR').id,
-                'name': '2000-01-01',
-                'rate': 1.0,
-            }, {
-                'currency_id': self.env.ref('base.USD').id,
-                'name': '2000-01-01',
-                'rate': 1.2834,
-            }, {
-                'currency_id': self.env.ref('base.USD').id,
-                'name': '2000-01-02',
-                'rate': 1.5289,
-            }
+        country_be, country_fr = Country.create([
+            {'name': 'Belgium'},
+            {'name': 'France'},
         ])
 
-        # create a currency and a currency rate
-        currency = Currency.create({'name': 'ZZZ', 'symbol': 'ZZZ', 'rounding': 1.0})
-        currency_rate = CurrencyRate.create({'name': '2010-01-01', 'currency_id': currency.id, 'rate': 1.0})
-        non_currency_id = currency_rate.id + 1000
-        default_currency = Currency.env.ref('base.USD')
+        State.create([
+            {
+                'name': 'Antwerp',
+                'country_id': country_be.id,
+            }, {
+                'name': 'Normandie',
+                'country_id': country_fr.id,
+            }, {
+                'name': 'Bretagne',
+                'country_id': country_fr.id,
+            },
+        ])
 
-        # search the currency via its rates one2many (the one2many must point back at the currency)
-        currency_rate1 = self._search(CurrencyRate, [('currency_id', 'not like', 'probably_unexisting_name')])
-        currency_rate2 = self._search(CurrencyRate, [('id', 'not in', [non_currency_id])])
-        self.assertEqual(currency_rate1, currency_rate2)
-        currency_rate3 = self._search(CurrencyRate, [('id', 'not in', [])])
-        self.assertEqual(currency_rate1, currency_rate3)
+        # create a country and a state
+        state = State.create({
+            'name': 'Catalonia',
+            'country_id': Country.create({'name': 'Spain'}).id,
+        })
+        non_country_id = state.id + 1000
+
+        # search the country via its rates one2many (the one2many must point back at the country)
+        country_rate1 = self._search(State, [('country_id', 'not like', 'probably_unexisting_name')])
+        country_rate2 = self._search(State, [('id', 'not in', [non_country_id])])
+        self.assertEqual(country_rate1, country_rate2)
+        country_rate3 = self._search(State, [('id', 'not in', [])])
+        self.assertEqual(country_rate1, country_rate3)
 
         # one2many towards another model
-        res_3 = self._search(Currency, [('rate_ids', 'in', default_currency.rate_ids.ids)]) # currencies having a rate of main currency
-        self.assertEqual(res_3, default_currency)
-        res_4 = self._search(Currency, [('rate_ids', 'in', default_currency.rate_ids[0].ids)]) # currencies having first rate of main currency
-        self.assertEqual(res_4, default_currency)
-        res_5 = self._search(Currency, [('rate_ids', 'in', default_currency.rate_ids[0].id)]) # currencies having first rate of main currency
-        self.assertEqual(res_5, default_currency)
-        # res_6 = Currency.search([('rate_ids', 'in', [default_currency.rate_ids[0].name])])
-        # res_7 = Currency.search([('rate_ids', '=', default_currency.rate_ids[0].name)])
-        # res_8 = Currency.search([('rate_ids', 'like', default_currency.rate_ids[0].name)])
+        res_3 = self._search(Country, [('state_ids', 'in', country_fr.state_ids.ids)]) # currencies having a rate of main currency
+        self.assertEqual(res_3, country_fr)
+        res_4 = self._search(Country, [('state_ids', 'in', country_fr.state_ids[0].ids)]) # currencies having first rate of main currency
+        self.assertEqual(res_4, country_fr)
+        res_5 = self._search(Country, [('state_ids', 'in', country_fr.state_ids[0].id)]) # currencies having first rate of main currency
+        self.assertEqual(res_5, country_fr)
 
-        res_9 = self._search(Currency, [('rate_ids', 'like', 'probably_unexisting_name')])
+        res_9 = self._search(Country, [('state_ids', 'like', 'probably_unexisting_name')])
         self.assertFalse(res_9)
         with self.assertRaises(ValueError):
-            Currency.search([('rate_ids', 'unexisting_op', 'probably_unexisting_name')])
+            Country.search([('state_ids', 'unexisting_op', 'probably_unexisting_name')])
 
         # get the currencies referenced by some currency rates using a weird negative domain
-        res_10 = self._search(Currency, [('rate_ids', 'not like', 'probably_unexisting_name')])
-        res_11 = self._search(Currency, [('rate_ids', 'not in', [non_currency_id])])
+        res_10 = self._search(Country, [('state_ids', 'not like', 'probably_unexisting_name')])
+        res_11 = self._search(Country, [('state_ids', 'not in', [non_country_id])])
         self.assertEqual(res_10, res_11)
-        res_12 = self._search(Currency, [('rate_ids', '!=', False)])
+        res_12 = self._search(Country, [('state_ids', '!=', False)])
         self.assertEqual(res_10, res_12)
-        res_13 = self._search(Currency, [('rate_ids', 'not in', [])])
+        res_13 = self._search(Country, [('state_ids', 'not in', [])])
         self.assertEqual(res_10, res_13)
 
     def test_15_hierarchy_ilike(self):
-        Company = self.env['res.company']
-        company1 = Company.create({'name': 'Hierarchy Parent'})
-        Company.create({'name': 'Child', 'parent_id': company1.id})
-        base_domain = Domain('id', 'child_of', company1.id)
-        companies = self._search(Company, base_domain)
+        Partner = self.env['test_orm.partner']
+        partner1 = Partner.create({'name': 'Hierarchy Parent'})
+        Partner.create({'name': 'Child', 'parent_id': partner1.id})
+        base_domain = Domain('id', 'child_of', partner1.id)
+        partners = self._search(Partner, base_domain)
 
-        self.assertEqual(companies, self._search(Company, base_domain & Domain('id', 'child_of', 'Parent')))
-        self.assertEqual(companies, self._search(Company, base_domain & Domain('id', 'parent_of', 'Chi')))
+        self.assertEqual(partners, self._search(Partner, base_domain & Domain('id', 'child_of', 'Parent')))
+        self.assertEqual(partners, self._search(Partner, base_domain & Domain('id', 'parent_of', 'Chi')))
 
     def test_20_expression_parse(self):
         # TDE note: those tests have been added when refactoring the expression.parse() method.
         # They come in addition to the already existing tests; maybe some tests
         # will be a bit redundant
-        Users = self.env['res.users']
+        Partner = self.env['test_orm.partner']
 
-        # Create users
-        a = Users.create({'name': 'test_A', 'login': 'test_A'})
-        b1 = Users.create({'name': 'test_B', 'login': 'test_B'})
-        b2 = Users.create({'name': 'test_B2', 'login': 'test_B2', 'parent_id': b1.partner_id.id})
+        # Create partners
+        a = Partner.create({'name': 'test_A'})
+        b1 = Partner.create({'name': 'test_B'})
+        b2 = Partner.create({'name': 'test_B2', 'parent_id': b1.id})
 
         # Test1: simple inheritance
-        users = self._search(Users, [('name', 'like', 'test')])
-        self.assertEqual(users, a + b1 + b2, 'searching through inheritance failed')
-        users = self._search(Users, [('name', '=', 'test_B')])
-        self.assertEqual(users, b1, 'searching through inheritance failed')
+        partners = self._search(Partner, [('name', 'like', 'test')])
+        self.assertEqual(partners, a + b1 + b2, 'searching through inheritance failed')
+        partners = self._search(Partner, [('name', '=', 'test_B')])
+        self.assertEqual(partners, b1, 'searching through inheritance failed')
 
         # Test2: inheritance + relational fields
-        users = self._search(Users, [('child_ids.name', 'like', 'test_B')])
-        self.assertEqual(users, b1, 'searching through inheritance failed')
+        partners = self._search(Partner, [('child_ids.name', 'like', 'test_B')])
+        self.assertEqual(partners, b1, 'searching through inheritance failed')
 
         # Special =? operator mean "is equal if right is set, otherwise always True"
-        users = self._search(Users, [('name', 'like', 'test'), ('parent_id', '=?', False)])
-        self.assertEqual(users, a + b1 + b2, '(x =? False) failed')
-        users = self._search(Users, [('name', 'like', 'test'), ('parent_id', '=?', b1.partner_id.id)])
-        self.assertEqual(users, b2, '(x =? id) failed')
+        partners = self._search(Partner, [('name', 'like', 'test'), ('parent_id', '=?', False)])
+        self.assertEqual(partners, a + b1 + b2, '(x =? False) failed')
+        partners = self._search(Partner, [('name', 'like', 'test'), ('parent_id', '=?', b1.id)])
+        self.assertEqual(partners, b2, '(x =? id) failed')
 
     def test_30_normalize_domain(self):
         self.assertEqual(
@@ -1028,7 +1032,7 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         if not self.registry.has_unaccent:
             raise unittest.SkipTest("unaccent not enabled")
 
-        Model = self.env['res.partner.category']
+        Model = self.env['test_orm.partner.category']
         helen = Model.create({'name': 'Hélène'})
         self.assertEqual(helen, self._search(Model, [('name', 'ilike', 'Helene')]))
         self.assertEqual(helen, self._search(Model, [('name', 'ilike', 'hélène')]))
@@ -1067,21 +1071,27 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
 
     def test_like_wildcards(self):
         # check that =like/=ilike expressions are working on an untranslated field
-        Partner = self.env['res.partner']
+        Partner = self.env['test_orm.partner']
         partners = self._search(Partner, [('name', '=like', 'I_ner_W_rk_')])
         self.assertTrue(all(partner.name == 'Inner Works' for partner in partners), "Must match only 'Inner Works'")
         partners = self._search(Partner, [('name', '=ilike', 'G%')])
         self.assertTrue(len(partners) >= 1, "Must match one partner (Gemini Furniture)")
 
         # check that =like/=ilike expressions are working on translated field
-        Country = self.env['res.country']
-        countries = self._search(Country, [('name', '=like', 'Ind__')])
-        self.assertTrue(len(countries) == 1, "Must match India only")
-        countries = self._search(Country, [('name', '=ilike', 'z%')])
-        self.assertTrue(len(countries) == 2, "Must match only countries with names starting with Z (currently 2)")
+        Country = self.env['test_orm.country']
+        Country.create([
+            {'name': 'Belgium'},
+            {'name': 'India'},
+            {'name': 'Zambia'},
+            {'name': 'Zimbabwe'},
+        ])
+        countries = self._search(Country, [('name', '=like', 'Ind__')])  # India
+        self.assertEqual(len(countries), 1, "Must match India only")
+        countries = self._search(Country, [('name', '=ilike', 'z%')])  # Zambia, Zimbabwe
+        self.assertEqual(len(countries), 2, "Must match only countries with names starting with Z (currently 2)")
 
     def test_like_filtered(self):
-        Model = self.env['res.partner.category']
+        Model = self.env['test_orm.partner.category']
         record = Model.create({'name': '[default] _*%'})
         record_pct = Model.create({'name': '5%'})
 
@@ -1095,7 +1105,7 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         self.assertIn(record_pct, self._search(Model, [('name', '=like', r'%\%')]))
 
     def test_like_cast(self):
-        Model = self.env['res.partner.category']
+        Model = self.env['test_orm.partner.category']
         record = Model.create({'name': 'XY', 'color': 42})
 
         self.assertIn(record, self._search(Model, [('name', 'like', 'X')]))
@@ -1128,7 +1138,7 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
             self._search(Model, [('name', '=', 'X'), ('color', '=like', 4)])
 
     def test_like_complement_m2o_access(self):
-        Model = self.env['res.partner']
+        Model = self.env['test_orm.partner']
         parent1, parent2 = Model.create([{'name': 'Parent 1'}, {'name': 'Parent 2'}])
         child1, child2 = Model.create([
             {'name': 'Child 1', 'parent_id': parent1.id},
@@ -1141,7 +1151,7 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         self.env['ir.rule'].search([]).unlink()
         self.env['ir.rule'].create([{
             'name': 'partners rule',
-            'model_id': self.env['ir.model']._get('res.partner').id,
+            'model_id': self.env['ir.model']._get('test_orm.partner').id,
             'domain_force': str([('id', 'not in', parent1.ids)]),
         }])
 
@@ -1164,8 +1174,13 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         self.assertEqual(found, partners - (parent1 + child2))
 
     def test_translate_search(self):
-        Country = self.env['res.country']
-        belgium = self.env.ref('base.be')
+        Country = self.env['test_orm.domain_expression.country']
+        belgium = Country.create({'name': 'Belgium'})
+        Country.create([
+            {'name': 'France'},
+            {'name': 'Spain'},
+            {'name': 'Portugal'},
+        ])
         domains = [
             [('name', '=', 'Belgium')],
             [('name', 'ilike', 'Belgi')],
@@ -1183,51 +1198,50 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
     @mute_logger('odoo.sql_db')
     def test_invalid(self):
         """ verify that invalid expressions are refused, even for magic fields """
-        Country = self.env['res.country']
+        Partner = self.env['test_orm.partner']
 
         with self.assertRaisesRegex(ValueError, r"^Invalid field.*'abcdefg'"):
-            Country.search([('abcdefg', 'in', ['foo'])])
+            Partner.search([('abcdefg', 'in', ['foo'])])
 
         with self.assertRaisesRegex(ValueError, r"^Invalid field.*\"Et plouf\"'"):
-            Country.search([('name."Et plouf"', 'ilike', 'foo')])
+            Partner.search([('name."Et plouf"', 'ilike', 'foo')])
 
         with self.assertRaisesRegex(ValueError, r"^Invalid field.*\"Et plouf\"'"):
-            Country.search([('name."Et plouf"', 'in', ['foo'])])
+            Partner.search([('name."Et plouf"', 'in', ['foo'])])
 
         with self.assertRaisesRegex(ValueError, r"'does_not_exist'"):
-            Country.search([]).filtered_domain([('does_not_exist', '=', 'foo')])
+            Partner.search([]).filtered_domain([('does_not_exist', '=', 'foo')])
 
         with self.assertRaisesRegex(ValueError, r"^Invalid operator.*\('create_date', '>>', 'foo'\)$"):
-            Country.search([('create_date', '>>', 'foo')])
+            Partner.search([('create_date', '>>', 'foo')])
 
         with self.assertRaisesRegex(ValueError, r"^Invalid operator"):
-            Country.search([]).filtered_domain([('create_date', '>>', 'foo')])
+            Partner.search([]).filtered_domain([('create_date', '>>', 'foo')])
 
         with self.assertRaisesRegex(ValueError, r"Invalid isoformat string"):
-            Country.search([('create_date', '=', "1970-01-01'); --")])
+            Partner.search([('create_date', '=', "1970-01-01'); --")])
 
     def test_active(self):
         # testing for many2many field with category office and active=False
-        Partner = self.env['res.partner']
+        Partner = self.env['test_orm.partner']
         vals = {
             'name': 'OpenERP Test',
             'active': False,
             'category_id': [Command.set([self.partner_category.id])],
-            'child_ids': [Command.create({'name': 'address of OpenERP Test', 'country_id': self.ref("base.be")})],
+            'child_ids': [Command.create({'name': 'address of OpenERP Test', 'country_id': self.country_be.id})],
         }
         Partner.create(vals)
         partner = self._search(Partner, [('category_id', 'ilike', 'sellers'), ('active', '=', False)], [('active', '=', False)])
         self.assertTrue(partner, "Record not Found with category sellers and active False.")
 
         # testing for one2many field with country Belgium and active=False
-        partner = self._search(Partner, [('child_ids.country_id','=','Belgium'),('active','=',False)], [('active', '=', False)])
+        partner = self._search(Partner, [('child_ids.country_id', '=', 'Belgium'), ('active', '=', False)], [('active', '=', False)])
         self.assertTrue(partner, "Record not Found with country Belgium and active False.")
 
     def test_lp1071710(self):
         """ Check that we can exclude translated fields (bug lp:1071710) """
         # first install french language
         self.env['res.lang']._activate_lang('fr_FR')
-        self.env['res.partner'].search([('name', '=', 'Pepper Street')]).country_id = self.env.ref('base.be')
         # actual test
         Country = self.env['res.country'].with_context(lang='fr_FR')
         be = self.env.ref('base.be')
@@ -1238,6 +1252,7 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
 
         # indirect search via m2o
         Partner = self.env['res.partner']
+        Partner.search([('name', '=', 'Pepper Street')]).country_id = self.env.ref('base.be')
         acme_corp = self._search(Partner, [('name', '=', 'Pepper Street')])
 
         not_be = self._search(Partner, [('country_id', '!=', 'Belgium')])
@@ -1370,8 +1385,13 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         self.assertEqual(~(cond3_neg | cond2), cond3 & ~cond2)
 
     def test_filtered_domain_order(self):
+        self.env["test_orm.country"].create([
+            {"name": "Brazil"},
+            {"name": "China"},
+            {"name": "Ireland"},
+        ])
         domain = [('name', 'ilike', 'a')]
-        countries = self.env['res.country'].search(domain)
+        countries = self.env['test_orm.country'].search(domain)
         self.assertGreater(len(countries), 1)
         # same ids, same order
         self.assertEqual(countries.filtered_domain(domain)._ids, countries._ids)
@@ -1380,7 +1400,12 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         self.assertEqual(countries.filtered_domain(domain)._ids, countries._ids)
 
     def test_filtered_domain_order2(self):
-        countries = self.env['res.country'].search([])
+        self.env["test_orm.country"].create([
+            {"name": "Brazil"},
+            {"name": "China"},
+            {"name": "Ireland"},
+        ])
+        countries = self.env['test_orm.country'].search([])
         # match the first two countries, in order
         expected = countries[:2]
         id1, id2 = expected._ids
@@ -1390,7 +1415,7 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         self.assertEqual(countries.filtered_domain(domain)._ids, expected._ids)
 
     def test_filtered_domain_any_operator(self):
-        Partner = self.env['res.partner']
+        Partner = self.env['test_orm.partner']
 
         all_partner = self._search(Partner, [])
         partner = self.partners[0]
@@ -1409,18 +1434,36 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
         self.assertEqual(other_partners, all_partner - partner)
 
         # check if we perform the check in batch
-        PartnerClass = self.env.registry['res.partner']
+        PartnerClass = self.env.registry['test_orm.partner']
         with patch.object(PartnerClass, 'filtered_domain', autospec=True, side_effect=PartnerClass.filtered_domain) as patched:
             all_partner.filtered_domain([('child_ids', 'any', [('name', '=', partner.name)])])
             self.assertEqual(patched.call_count, 2, "should be called here and only once for the any operator")
 
     def test_filtered_domain_any_bypass_access(self):
-        Partner = self.env['res.partner'].with_user(self.env.ref('base.user_admin'))
-        private_child = self.partners.child_ids[0]
+        Partner = self.env['test_orm.domain_expression.partner'].with_user(self.env.ref('base.user_admin'))
+        partners = self.env['test_orm.domain_expression.partner'].create([
+            {
+                'name': 'Inner Works',
+                'child_ids': [
+                    Command.create({'name': 'Sheila Ruiz'}),
+                    Command.create({'name': 'Wyatt Howard'}),
+                    Command.create({'name': 'Austin Kennedy'}),
+                ],
+            },
+            {
+                'name': 'Pepper Street',
+                'child_ids': [
+                    Command.create({'name': 'Liam King'}),
+                    Command.create({'name': 'Craig Richardson'}),
+                    Command.create({'name': 'Adam Cox'}),
+                ],
+            },
+        ])
+        private_child = partners[0].child_ids[0]
         self.env['ir.rule'].search([]).unlink()
         self.env['ir.rule'].create([{
             'name': 'partners rule',
-            'model_id': self.env['ir.model']._get('res.partner').id,
+            'model_id': self.env['ir.model']._get('test_orm.domain_expression.partner').id,
             'domain_force': str([('id', '!=', private_child.id)]),
         }])
 
@@ -1430,16 +1473,21 @@ class TestExpression(SavepointCaseWithUserDemo, TransactionExpressionCase):
 
         Partner.invalidate_model()
         self.assertEqual(partner.filtered_domain(domain), partner, "We should be able to check inaccessible child name")
-        Partner.invalidate_model()
-        self.assertFalse(partner.filtered_domain(Domain('child_ids', 'any', domain.value)), "We should not find the record anymore (child is inaccessible)")
 
         Partner.invalidate_model()
-        domain = Domain('commercial_partner_id', 'any!', Domain('child_ids', 'any', domain.value))
+        domain = Domain('child_ids', 'any', Domain('name', '=', private_child.name))
+        self.assertFalse(partner.filtered_domain(domain), "We should not find the record anymore (child is inaccessible)")
+        self.assertTrue(partner.sudo().filtered_domain(domain))
+
+        Partner.invalidate_model()
+        domain = Domain('commercial_partner_id', 'any!', Domain('child_ids', 'any', Domain('name', '=', private_child.name)))
         self.assertFalse(partner.filtered_domain(domain), "Filtering the child and getting the parent without access should return no records")
-        Partner.invalidate_model()
-        domain = Domain('child_ids', 'any!', Domain('parent_id', 'any', Domain('child_ids', 'any!', domain.value)))
-        self.assertFalse(partner.filtered_domain(domain), "We should not find the record anymore (parent_id is inaccessible)")
+        self.assertTrue(partner.sudo().filtered_domain(domain))
 
+        Partner.invalidate_model()
+        domain = Domain('child_ids', 'any!', Domain('parent_id', 'any', Domain('child_ids', 'any', Domain('name', '=', private_child.name))))
+        self.assertFalse(partner.filtered_domain(domain), "We should not find the record anymore (parent_id is inaccessible)")
+        self.assertTrue(partner.sudo().filtered_domain(domain))
 
 @tagged('res_partner')
 class TestExpression2(TransactionExpressionCase):
@@ -1634,27 +1682,28 @@ class TestBypassAccess(TransactionExpressionCase):
             "bypass_search_access on: ('child_ids.state_id.country_id.code', 'like', '..') incorrect result")
 
     def test_nullfields(self):
-        obj1 = self.env['res.partner'].create({'name': 'c0'})
-        obj2 = self.env['res.partner'].create({'name': 'c1', 'city': 'Ljósálfaheimr'})
-        obj3 = self.env['res.partner'].create({'name': 'c2', 'city': 'York'})
-        obj4 = self.env['res.partner'].create({'name': 'c3', 'city': 'Springfield'})
+        Partner = self.env['test_orm.partner']
+        obj1 = Partner.create({'name': 'c0'})
+        obj2 = Partner.create({'name': 'c1', 'website': 'Ljósálfaheimr'})
+        obj3 = Partner.create({'name': 'c2', 'website': 'York'})
+        obj4 = Partner.create({'name': 'c3', 'website': 'Springfield'})
 
         self.assertEqual(
-            self.env['res.partner'].search([
+            Partner.search([
                 ('id', 'in', (obj1 | obj2 | obj3 | obj4).ids),
-                ('city', '!=', 'York'),
+                ('website', '!=', 'York'),
             ]),
             (obj1 | obj2 | obj4),
-            "Should have returned all partners whose city is not York"
+            "Should have returned all partners whose website is not York"
         )
 
         self.assertEqual(
-            self.env['res.partner'].search([
+            Partner.search([
                 ('id', 'in', (obj1 | obj2 | obj3 | obj4).ids),
-                ('city', 'not ilike', 'field'),
+                ('website', 'not ilike', 'field'),
             ]),
             (obj1 | obj2 | obj3),
-            "Should have returned all partners whose city doesn't contain field"
+            "Should have returned all partners whose website doesn't contain field"
         )
 
 
@@ -1663,23 +1712,23 @@ class TestBypassAccess(TransactionExpressionCase):
 class TestQueries(TransactionCase):
 
     def test_logic(self):
-        Model = self.env['res.partner']
+        Model = self.env['test_orm.partner']
         domain = [
             '&', ('name', 'like', 'foo'),
-                 '|', ('country_id', '=', 1), '!', ('ref', '=', '42'),
+                 '|', ('country_id', '=', 1), '!', ('email', '=', 'john@example.com'),
         ]
         Model.search(domain)
 
         with self.assertQueries(['''
-            SELECT "res_partner"."id"
-            FROM "res_partner"
+            SELECT "test_orm_partner"."id"
+            FROM "test_orm_partner"
             WHERE (
-                "res_partner"."active" IS TRUE
-                AND "res_partner"."name" LIKE %s
+                "test_orm_partner"."active" IS TRUE
+                AND "test_orm_partner"."name" LIKE %s
                 AND (
-                    "res_partner"."country_id" IN %s OR (
-                        "res_partner"."ref" NOT IN %s OR
-                        "res_partner"."ref" IS NULL
+                    "test_orm_partner"."country_id" IN %s OR (
+                        "test_orm_partner"."email" NOT IN %s OR
+                        "test_orm_partner"."email" IS NULL
                     )
                 )
             )
@@ -1688,64 +1737,66 @@ class TestQueries(TransactionCase):
             Model.search(domain)
 
     def test_order(self):
-        Model = self.env['res.partner']
+        self.patch(self.registry['test_orm.partner'], "_order", 'name ASC, id DESC')
+
+        Model = self.env['test_orm.partner']
         domain = [('name', 'like', 'foo')]
         Model.search(domain)
 
         with self.assertQueries(['''
-            SELECT "res_partner"."id"
-            FROM "res_partner"
+            SELECT "test_orm_partner"."id"
+            FROM "test_orm_partner"
             WHERE ...
-            ORDER BY "res_partner"."complete_name" ASC, "res_partner"."id" DESC
+            ORDER BY "test_orm_partner"."name" ASC, "test_orm_partner"."id" DESC
         ''']):
             Model.search(domain)
 
         with self.assertQueries(['''
-            SELECT "res_partner"."id"
-            FROM "res_partner"
+            SELECT "test_orm_partner"."id"
+            FROM "test_orm_partner"
             WHERE ...
-            ORDER BY "res_partner"."id"
+            ORDER BY "test_orm_partner"."id"
         ''']):
             Model.search(domain, order='id')
 
         with self.assertQueries(['''
-            SELECT "res_partner"."id"
-            FROM "res_partner"
+            SELECT "test_orm_partner"."id"
+            FROM "test_orm_partner"
             WHERE ...
-            ORDER BY "res_partner"."company_id"
+            ORDER BY "test_orm_partner"."country_id"
         ''']):
-            Model.search(domain, order='company_id.id')
+            Model.search(domain, order='country_id.id')
 
         with self.assertQueries(['''
-            SELECT "res_partner"."id"
-            FROM "res_partner"
+            SELECT "test_orm_partner"."id"
+            FROM "test_orm_partner"
             WHERE ...
-            ORDER BY "res_partner"."company_id" DESC
+            ORDER BY "test_orm_partner"."country_id" DESC
         ''']):
-            Model.search(domain, order='company_id.id DESC')
+            Model.search(domain, order='country_id.id DESC')
 
         with self.assertRaises(ValueError):
-            Model.search(domain, order='company_id.name')
+            Model.search(domain, order='country_id.name')
 
     def test_count(self):
-        Model = self.env['res.partner']
+        Model = self.env['test_orm.partner']
         Model.search([('name', 'like', 'foo')])
 
         with self.assertQueries(['''
             SELECT COUNT(*)
-            FROM "res_partner"
-            WHERE ("res_partner"."active" IS TRUE AND "res_partner"."name" LIKE %s)
+            FROM "test_orm_partner"
+            WHERE ("test_orm_partner"."active" IS TRUE AND "test_orm_partner"."name" LIKE %s)
         ''']):
             Model.search_count([('name', 'like', 'foo')])
 
     def test_count_limit(self):
-        Model = self.env['res.partner']
+        Model = self.env['test_orm.partner']
         Model.search([('name', 'like', 'foo')])
 
         with self.assertQueries(['''
             SELECT COUNT(*) FROM (
-                SELECT FROM "res_partner"
-                WHERE ("res_partner"."active" IS TRUE AND "res_partner"."name" LIKE %s)
+                SELECT FROM "test_orm_partner"
+                WHERE ("test_orm_partner"."active" IS TRUE AND "test_orm_partner"."name" LIKE %s)
                 LIMIT 1
             ) t
         ''']):
@@ -2684,7 +2735,7 @@ class TestMany2many(TransactionCase):
 @tagged('at_install', '-post_install')  # LEGACY at_install
 class TestAnyfy(TransactionCase):
     def _test_combine_anies(self, domain, expected):
-        model = self.env['res.partner']
+        model = self.env['test_orm.partner']
         anyfied_domain = Domain(domain).optimize(model)
         expected_domain = Domain(expected).map_conditions(lambda c: c.optimize(model))
         return self.assertEqual(anyfied_domain, expected_domain,
@@ -2706,9 +2757,9 @@ class TestAnyfy(TransactionCase):
 
     def test_single_many2one_with_subfield(self):
         self._test_combine_anies([
-            ('company_id.name', '=', 'SGC'),
+            ('country_id.name', '=', 'SGC'),
         ], [
-            ('company_id', 'any', [('name', '=', 'SGC')]),
+            ('country_id', 'any', [('name', '=', 'SGC')]),
         ])
 
     def test_single_one2many_with_subfield(self):
@@ -2721,11 +2772,11 @@ class TestAnyfy(TransactionCase):
     def test_and_multiple_many2one_with_subfield(self):
         self._test_combine_anies([
             '&', '&',
-                ('company_id.name', '=', 'SGC'),
-                ('company_id.name', '=', 'NID'),
-                ('company_id.name', '=', 'Free Jaffa Nation'),
+                ('country_id.name', '=', 'SGC'),
+                ('country_id.name', '=', 'NID'),
+                ('country_id.name', '=', 'Free Jaffa Nation'),
         ], [
-            ('company_id', 'any', [
+            ('country_id', 'any', [
                 '&', '&',
                     ('name', '=', 'SGC'),
                     ('name', '=', 'NID'),
@@ -2736,11 +2787,11 @@ class TestAnyfy(TransactionCase):
     def test_or_multiple_many2one_with_subfield(self):
         self._test_combine_anies([
             '|', '|',
-                ('company_id.name', '=', 'SGC'),
-                ('company_id.name', '=', 'NID'),
-                ('company_id.name', '=', 'Free Jaffa Nation'),
+                ('country_id.name', '=', 'SGC'),
+                ('country_id.name', '=', 'NID'),
+                ('country_id.name', '=', 'Free Jaffa Nation'),
         ], [
-            ('company_id', 'any', [
+            ('country_id', 'any', [
                 '|', '|',
                     ('name', '=', 'SGC'),
                     ('name', '=', 'NID'),
@@ -2785,9 +2836,9 @@ class TestAnyfy(TransactionCase):
 
     def test_not_single_many2one_with_subfield(self):
         self._test_combine_anies([
-            '!', ('company_id.name', '=', 'SGC')
+            '!', ('country_id.name', '=', 'SGC')
         ], [
-            ('company_id', 'not any', [('name', '=', 'SGC')])
+            ('country_id', 'not any', [('name', '=', 'SGC')])
         ])
 
     def test_not_single_one2many_with_subfield(self):
@@ -2800,11 +2851,11 @@ class TestAnyfy(TransactionCase):
     def test_not_and_multiple_many2one_field_with_subfield(self):
         self._test_combine_anies([
             '!', '&', '&',
-                ('company_id.name', '=', 'SGC'),
-                ('company_id.name', '=', 'NID'),
-                ('company_id.name', '=', 'Free Jaffa Nation'),
+                ('country_id.name', '=', 'SGC'),
+                ('country_id.name', '=', 'NID'),
+                ('country_id.name', '=', 'Free Jaffa Nation'),
         ], [
-            ('company_id', 'not any', [
+            ('country_id', 'not any', [
                 '&', '&',
                     ('name', '=', 'SGC'),
                     ('name', '=', 'NID'),
@@ -2815,11 +2866,11 @@ class TestAnyfy(TransactionCase):
     def test_not_or_multiple_many2one_field_with_subfield(self):
         self._test_combine_anies([
             '!', '|', '|',
-                ('company_id.name', '=', 'SGC'),
-                ('company_id.name', '=', 'NID'),
-                ('company_id.name', '=', 'Free Jaffa Nation'),
+                ('country_id.name', '=', 'SGC'),
+                ('country_id.name', '=', 'NID'),
+                ('country_id.name', '=', 'Free Jaffa Nation'),
         ], [
-            ('company_id', 'not any', [
+            ('country_id', 'not any', [
                 '|', '|',
                     ('name', '=', 'SGC'),
                     ('name', '=', 'NID'),
