@@ -2477,7 +2477,7 @@ class MrpProduction(models.Model):
             (production.move_raw_ids | production.move_finished_ids).write({'state': 'confirmed'})
             production.action_confirm()
 
-        self.with_context(skip_activity=True)._action_cancel()
+        self.with_context(skip_activity=True).action_cancel()
         # set the new deadline of origin moves (stock to pre prod)
         production.move_raw_ids.move_orig_ids.with_context(date_deadline_propagate_ids=set(production.move_raw_ids.ids)).write({'date_deadline': production.date_start})
         for p in self:
