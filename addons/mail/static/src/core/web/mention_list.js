@@ -43,13 +43,11 @@ export class MentionList extends Component {
     }
 
     get delimiter() {
-        return this.props.type === "Partner" ? "@" : "#";
+        return "@";
     }
 
     get placeholder() {
         switch (this.props.type) {
-            case "discuss.channel":
-                return _t("Search for a channel...");
             case "Partner":
                 return _t("Search for a user...");
             default:
