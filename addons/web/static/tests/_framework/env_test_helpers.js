@@ -1,16 +1,20 @@
-import { after, afterEach, beforeEach, registerDebugInfo } from "@odoo/hoot";
+import { after, afterEach, beforeEach, destroy, registerDebugInfo } from "@odoo/hoot";
 import { animationFrame } from "@odoo/hoot-mock";
+import { App } from "@odoo/owl";
 import { startRouter } from "@web/core/browser/router";
 import { createDebugContext } from "@web/core/debug/debug_context";
 import {
+    appTranslateFn,
     translatedTerms,
     translatedTermsGlobal,
     translationLoaded,
 } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
+import { getTemplate } from "@web/core/templates";
 import { pick } from "@web/core/utils/objects";
 import { patch } from "@web/core/utils/patch";
-import { makeEnv, startServices } from "@web/env";
+import { renderToString } from "@web/core/utils/render";
+import { customDirectives, globalValues, makeEnv, startServices } from "@web/env";
 import { MockServer, makeMockServer, onRpc } from "./mock_server/mock_server";
 
 /**
@@ -21,11 +25,34 @@ import { MockServer, makeMockServer, onRpc } from "./mock_server/mock_server";
  * @typedef {import("@web/core/registry").Registry} Registry
  *
  * @typedef {import("services").ServiceFactories} Services
+ *
+ * @typedef {{
+ *  makeNew?: boolean;
+ * }} MakeOptions
  */
 
 //-----------------------------------------------------------------------------
 // Internals
 //-----------------------------------------------------------------------------
+
+function deleteRemainingApps() {
+    for (const app of appsToDelete) {
+        destroy(app);
+    }
+    appsToDelete.clear();
+    currentApp = null;
+}
+
+/**
+ * @param {App} app
+ */
+function registerAppForDeletion(app) {
+    if (!appsToDelete.size) {
+        after(deleteRemainingApps);
+    }
+    appsToDelete.add(app);
+    return app;
+}
 
 /**
  * TODO: remove when services do not have side effects anymore
@@ -43,13 +70,30 @@ const registerRegistryForCleanup = (registry) => {
     }
 };
 
+const DEFAULT_APP_CONFIG = {
+    customDirectives,
+    getTemplate,
+    globalValues,
+    translateFn: appTranslateFn,
+};
+
+/** @type {Set<App>} */
+const appsToDelete = new Set();
 const registriesContent = new WeakMap();
+/** @type {App | null} */
+let currentApp = null;
 /** @type {OdooEnv | null} */
 let currentEnv = null;
 
 // Registers all registries for cleanup in all tests
 beforeEach(() => registerRegistryForCleanup(registry));
 afterEach(() => restoreRegistry(registry));
+
+patch(renderToString, {
+    get app() {
+        return registerAppForDeletion(super.app);
+    },
+});
 
 //-----------------------------------------------------------------------------
 // Exports
@@ -79,13 +123,15 @@ export function getService(name) {
     return currentEnv.services[name];
 }
 
+export function getTestApp() {
+    return currentApp;
+}
+
 /**
  * Makes a mock environment along with a mock server
  *
  * @param {Partial<OdooEnv>} [partialEnv]
- * @param {{
- *  makeNew?: boolean;
- * }} [options]
+ * @param {MakeOptions} [options]
  */
 export async function makeMockEnv(partialEnv, options) {
     if (currentEnv && !options?.makeNew) {
@@ -131,7 +177,8 @@ export async function makeMockEnv(partialEnv, options) {
         });
     }
 
-    await startServices(env);
+    const app = !currentApp || options?.makeNew ? makeTestApp({}, options) : currentApp;
+    await startServices(env, app);
 
     return env;
 }
@@ -152,6 +199,30 @@ export async function makeDialogMockEnv(partialEnv) {
             ...partialEnv?.dialogData,
         },
     });
+}
+
+/**
+ * @param {import("@odoo/owl").AppConfig} [config]
+ * @param {MakeOptions} [options]
+ */
+export function makeTestApp(config, options) {
+    if (currentApp && !options?.makeNew) {
+        throw new Error(
+            `cannot create mock environment: a mock environment has already been declared`
+        );
+    }
+    const app = registerAppForDeletion(
+        new App({
+            ...DEFAULT_APP_CONFIG,
+            ...config,
+            // The following keys are forced to ensure validation of all tested components
+            dev: false,
+            test: true,
+            warnIfNoStaticProps: true,
+        })
+    );
+    currentApp ||= app;
+    return app;
 }
 
 /**

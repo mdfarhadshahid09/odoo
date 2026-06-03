@@ -1,12 +1,12 @@
-import { useLayoutEffect, useRef } from "@web/owl2/utils";
-import { Component, whenReady } from "@odoo/owl";
+import { Component } from "@odoo/owl";
 import { OdooLogo } from "@point_of_sale/app/components/odoo_logo/odoo_logo";
+import { useTime } from "@point_of_sale/app/hooks/time_hook";
 import { MainComponentsContainer } from "@web/core/main_components_container";
-import { session } from "@web/session";
+import { BadgeTag } from "@web/core/tags_list/badge_tag";
 import { useService } from "@web/core/utils/hooks";
 import { mountComponent } from "@web/env";
-import { BadgeTag } from "@web/core/tags_list/badge_tag";
-import { useTime } from "@point_of_sale/app/hooks/time_hook";
+import { useLayoutEffect, useRef } from "@web/owl2/utils";
+import { session } from "@web/session";
 
 export class CustomerDisplay extends Component {
     static template = "point_of_sale.CustomerDisplay";
@@ -39,4 +39,6 @@ export class CustomerDisplay extends Component {
     }
 }
 
-whenReady(() => mountComponent(CustomerDisplay, document.body));
+mountComponent(CustomerDisplay, () => document.body, {
+    name: "Odoo Point of Sale: Customer Display",
+});

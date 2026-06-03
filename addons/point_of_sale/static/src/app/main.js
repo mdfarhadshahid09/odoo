@@ -1,13 +1,13 @@
+import { mount, proxy, whenReady } from "@odoo/owl";
 import { Loader } from "@point_of_sale/app/components/loader/loader";
-import { getTemplate } from "@web/core/templates";
-import { mount, whenReady, proxy } from "@odoo/owl";
-import { _t, appTranslateFn } from "@web/core/l10n/translation";
+import { Chrome } from "@point_of_sale/app/pos_app";
 import { hasTouch } from "@web/core/browser/feature_detection";
 import { localization } from "@web/core/l10n/localization";
+import { _t, appTranslateFn } from "@web/core/l10n/translation";
+import { getTemplate } from "@web/core/templates";
 import { user } from "@web/core/user";
-import { session } from "@web/session";
 import { mountComponent } from "@web/env";
-import { Chrome } from "@point_of_sale/app/pos_app";
+import { session } from "@web/session";
 
 const loader = proxy({ isShown: true, error: false });
 whenReady(() => {
@@ -26,21 +26,20 @@ whenReady(() => {
         server_version_info: session.server_version_info,
         isEnterprise: session.server_version_info.slice(-1)[0] === "e",
     };
-    await whenReady();
     try {
-        const app = await mountComponent(Chrome, document.body, {
+        const { env } = await mountComponent(Chrome, () => document.body, {
             name: "Odoo Point of Sale",
             props: { disableLoader: () => (loader.isShown = false) },
         });
         window.addEventListener("beforeunload", function (event) {
-            if (app.env.services.pos_data.network.offline) {
+            if (env.services.pos_data.network.offline) {
                 var confirmationMessage = _t(
                     "You are currently offline. Reloading the page may cause you to lose unsaved data."
                 );
                 event.returnValue = confirmationMessage;
                 return confirmationMessage;
             }
-            const pos = app.env.services.pos;
+            const pos = env.services.pos;
             if (pos?.session?.state === "opening_control") {
                 const data = JSON.stringify({
                     jsonrpc: "2.0",
@@ -66,7 +65,7 @@ whenReady(() => {
         if (user.userId === 1) {
             classList.add("o_is_superuser");
         }
-        if (app.env.debug) {
+        if (env.debug) {
             classList.add("o_debug");
         }
         if (hasTouch()) {

@@ -46,6 +46,7 @@ Object.defineProperty(renderToString, "app", {
         }
         return app;
     },
+    configurable: true,
 });
 
 function render(template, context = {}) {

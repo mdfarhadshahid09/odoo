@@ -1,9 +1,8 @@
+import { useApp } from "@odoo/owl";
 import { registry } from "@web/core/registry";
-import { appTranslateFn } from "@web/core/l10n/translation";
-import { Interaction } from "./interaction";
-import { getTemplate } from "@web/core/templates";
-import { PairSet } from "./utils";
 import { Colibri } from "./colibri";
+import { Interaction } from "./interaction";
+import { PairSet } from "./utils";
 
 /**
  * Website Core
@@ -40,7 +39,7 @@ class InteractionService {
         this.env = env;
         this.interactions = [];
         this.roots = [];
-        this.owlApp = null;
+        this.owlApp = useApp();
         this.proms = [];
         this.registry = null;
     }
@@ -58,19 +57,6 @@ class InteractionService {
     }
 
     prepareRoot(el, C, props, position = "beforeend") {
-        if (!this.owlApp) {
-            const { App } = odoo.loader.modules.get("@odoo/owl");
-            const appConfig = {
-                name: "Odoo Website",
-                getTemplate,
-                env: this.env,
-                dev: this.env.debug,
-                translateFn: appTranslateFn,
-                warnIfNoStaticProps: this.env.debug,
-                translatableAttributes: ["data-tooltip"],
-            };
-            this.owlApp = new App(appConfig);
-        }
         const root = this.owlApp.createRoot(C, { props, env: this.env });
         const rootEl = document.createElement("owl-root");
         rootEl.setAttribute("contenteditable", "false");

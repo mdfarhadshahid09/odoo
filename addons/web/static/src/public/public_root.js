@@ -2,13 +2,11 @@ import { cookie } from "@web/core/browser/cookie";
 
 import lazyloader from "@web/public/lazyloader";
 
-import { makeEnv, startServices } from "@web/env";
-import { getTemplate } from "@web/core/templates";
-import { MainComponentsContainer } from "@web/core/main_components_container";
+import { Component } from "@odoo/owl";
 import { browser } from "@web/core/browser/browser";
-import { appTranslateFn } from "@web/core/l10n/translation";
 import { jsToPyLocale, pyToJsLocale } from "@web/core/l10n/utils";
-import { App, Component, whenReady } from "@odoo/owl";
+import { MainComponentsContainer } from "@web/core/main_components_container";
+import { mountComponent } from "@web/env";
 
 const { Settings } = luxon;
 
@@ -28,24 +26,16 @@ const lang = cookie.get("frontend_lang") || getLang(); // FIXME the cookie value
  */
 export async function createPublicRoot() {
     await lazyloader.allScriptsLoaded;
-    await whenReady();
-    const env = makeEnv();
-    await startServices(env);
 
-    env.services["public.interactions"].isReady.then(() => {
-        document.body.setAttribute("is-ready", "true");
-    });
-
-    Component.env = env;
-    const app = new App({
-        getTemplate,
-        dev: env.debug,
-        translateFn: appTranslateFn,
-        translatableAttributes: ["data-tooltip"],
-    });
     const locale = pyToJsLocale(lang) || browser.navigator.language;
     Settings.defaultLocale = locale;
-    const root = await app.createRoot(MainComponentsContainer, { env }).mount(document.body);
-    odoo.__WOWL_DEBUG__ = { root };
-    return root;
+
+    const app = await mountComponent(MainComponentsContainer, () => document.body, {
+        name: "Odoo Website",
+    });
+    Component.env = app.env;
+    app.env.services["public.interactions"].isReady.then(() => {
+        document.body.setAttribute("is-ready", "true");
+    });
+    return app;
 }

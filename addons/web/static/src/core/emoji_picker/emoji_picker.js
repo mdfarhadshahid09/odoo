@@ -1,27 +1,20 @@
 import { markEventHandled } from "@web/core/utils/misc";
-import {
-    useComponent,
-    useExternalListener,
-    useLayoutEffect,
-    useRef,
-    useState,
-} from "@web/owl2/utils";
+import { useExternalListener, useLayoutEffect, useRef, useState } from "@web/owl2/utils";
 
 import {
-    App,
     Component,
     onMounted,
     onPatched,
     onWillPatch,
     onWillStart,
     onWillUnmount,
+    useApp,
     xml,
 } from "@odoo/owl";
 
 import { isMobileOS } from "@web/core/browser/feature_detection";
-import { _t, appTranslateFn } from "@web/core/l10n/translation";
+import { _t } from "@web/core/l10n/translation";
 import { usePopover } from "@web/core/popover/popover_hook";
-import { getTemplate } from "@web/core/templates";
 import { useAutofocus, useService } from "@web/core/utils/hooks";
 import { range } from "@web/core/utils/numbers";
 import { fuzzyLookup } from "@web/core/utils/search";
@@ -483,7 +476,7 @@ export class EmojiPicker extends Component {
  * @param {import("@web/core/popover/popover_service").PopoverServiceAddOptions} [options]
  */
 export function usePicker(PickerComponent, ref, props, options = {}) {
-    const component = useComponent();
+    const app = useApp();
     const targets = [];
     const state = useState({ isOpen: false });
     const ui = useService("ui");
@@ -535,24 +528,15 @@ export function usePicker(PickerComponent, ref, props, options = {}) {
             };
             if (ref?.el) {
                 pickerMobileProps.close = () => remove();
-                const app = new App({
-                    name: "Popout",
-                    getTemplate,
-                    translatableAttributes: ["data-tooltip"],
-                    translateFn: appTranslateFn,
-                });
-                app.createRoot(PickerMobile, {
-                    env: component.env,
-                    props: pickerMobileProps,
-                }).mount(ref.el);
+                const root = app.createRoot(PickerMobile, { props: pickerMobileProps });
+                root.mount(ref.el);
                 remove = () => {
                     state.isOpen = false;
                     props.onClose?.();
-                    app.destroy();
+                    root.destroy();
                 };
             } else {
                 remove = dialog.add(PickerMobileInDialog, pickerMobileProps, {
-                    context: component,
                     onClose: () => {
                         state.isOpen = false;
                         props.onClose?.();

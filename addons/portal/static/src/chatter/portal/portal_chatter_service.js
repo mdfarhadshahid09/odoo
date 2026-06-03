@@ -1,10 +1,8 @@
+import { loadCssFromBundle } from "@mail/utils/common/misc";
+import { useApp } from "@odoo/owl";
 import { PortalChatter } from "@portal/chatter/portal/portal_chatter";
-import { App } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { session } from "@web/session";
-import { appTranslateFn } from "@web/core/l10n/translation";
-import { getTemplate } from "@web/core/templates";
-import { loadCssFromBundle } from "@mail/utils/common/misc";
 
 export class PortalChatterService {
     constructor(env, services) {
@@ -12,6 +10,7 @@ export class PortalChatterService {
     }
 
     setup(env, services) {
+        this.app = useApp();
         this.store = services["mail.store"];
         this.busService = services.bus_service;
     }
@@ -33,23 +32,18 @@ export class PortalChatterService {
             twoColumns: chatterEl.getAttribute("data-two_columns") === "true" ? true : false,
             displayRating: chatterEl.getAttribute("data-display_rating") === "True" ? true : false,
         };
-        const root = chatterEl.querySelector("#chatterRoot");
+        const rootEl = chatterEl.querySelector("#chatterRoot");
         if (props.twoColumns) {
-            root.classList.add("p-0");
+            rootEl.classList.add("p-0");
         }
-        this.createShadow(root).then((shadow) => {
-            const app = new App({
-                getTemplate,
-                translatableAttributes: ["data-tooltip"],
-                translateFn: appTranslateFn,
-                dev: env.debug,
-            });
-            app.createRoot(PortalChatter, {
+        this.createShadow(rootEl).then((shadow) => {
+            const root = this.app.createRoot(PortalChatter, {
                 env: Object.assign(Object.create(env), {
-                    rootId: root.getAttribute("id"),
+                    rootId: rootEl.getAttribute("id"),
                 }),
                 props,
-            }).mount(shadow);
+            });
+            root.mount(shadow);
         });
         const thread = this.store["mail.thread"].insert({ model: props.resModel, id: props.resId });
         Object.assign(thread, {

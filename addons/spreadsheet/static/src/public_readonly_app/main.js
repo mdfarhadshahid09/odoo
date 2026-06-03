@@ -1,9 +1,6 @@
-import { App, whenReady } from "@odoo/owl";
-import { PublicReadonlySpreadsheet } from "./public_readonly";
-import { getTemplate } from "@web/core/templates";
-import { makeEnv, startServices } from "@web/env";
+import { mountComponent } from "@web/env";
 import { session } from "@web/session";
-import { appTranslateFn } from "@web/core/l10n/translation";
+import { PublicReadonlySpreadsheet } from "./public_readonly";
 
 (async function boot() {
     odoo.info = {
@@ -13,22 +10,14 @@ import { appTranslateFn } from "@web/core/l10n/translation";
         isEnterprise: session.server_version_info.slice(-1)[0] === "e",
     };
     odoo.isReady = false;
-    const env = makeEnv();
-    env.isFrozenSpreadsheet = () => true;
-    await startServices(env);
-    await whenReady();
-    const app = new App({
-        getTemplate,
-        translateFn: appTranslateFn,
-        dev: env.debug,
-        warnIfNoStaticProps: env.debug,
-        translatableAttributes: ["data-tooltip"],
-    });
-    const root = app.createRoot(PublicReadonlySpreadsheet, {
-        env,
-        props: session.spreadsheet_public_props,
-    });
-    const component = await root.mount(document.getElementById("spreadsheet-mount-anchor"));
-    odoo.__WOWL_DEBUG__ = { root: component };
-    odoo.isReady = true;
+
+    await mountComponent(
+        PublicReadonlySpreadsheet,
+        () => document.getElementById("spreadsheet-mount-anchor"),
+        {
+            name: "Odoo Public Spreadsheet",
+            env: { isFrozenSpreadsheet: () => true },
+            props: session.spreadsheet_public_props,
+        }
+    );
 })();
