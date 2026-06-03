@@ -296,38 +296,29 @@ class ProjectCustomerPortal(CustomerPortal):
 
         return values
 
-    def _task_get_searchbar_sortings(self, milestones_allowed, project=False):
+    def _task_get_searchbar_sortings(self, project=False):
         values = {
-            'id desc': {'label': _('Newest'), 'order': 'id desc', 'sequence': 10},
             'name': {'label': _('Title'), 'order': 'name', 'sequence': 20},
             'stage_id, project_id': {'label': _('Stage'), 'order': 'stage_id, project_id', 'sequence': 50},
-            'state': {'label': _('Status'), 'order': 'state', 'sequence': 60},
-            'priority desc': {'label': _('Priority'), 'order': 'priority desc', 'sequence': 80},
             'date_deadline asc': {'label': _('Deadline'), 'order': 'date_deadline asc', 'sequence': 90},
             'date_last_stage_update desc': {'label': _('Last Stage Update'), 'order': 'date_last_stage_update desc', 'sequence': 110},
         }
         if not project:
             values['project_id, stage_id'] = {'label': _('Project'), 'order': 'project_id, stage_id', 'sequence': 30}
-        if milestones_allowed:
-            values['milestone_id'] = {'label': _('Milestone'), 'order': 'milestone_id', 'sequence': 70}
         return values
 
-    def _task_get_searchbar_groupby(self, milestones_allowed, project=False):
+    def _task_get_searchbar_groupby(self, project=False):
         values = {
             'none': {'label': _('None'), 'sequence': 10},
             'stage_id': {'label': _('Stage'), 'sequence': 20},
-            'state': {'label': _('Status'), 'sequence': 40},
-            'priority': {'label': _('Priority'), 'sequence': 60},
             'partner_id': {'label': _('Customer'), 'sequence': 70},
             'parent_id': {'label': self.env._('Parent Task'), 'sequence': 90},
         }
         if not project:
             values['project_id'] = {'label': _('Project'), 'sequence': 30}
-        if milestones_allowed:
-            values['milestone_id'] = {'label': _('Milestone'), 'sequence': 50}
         return values
 
-    def _task_get_searchbar_inputs(self, milestones_allowed, project=False):
+    def _task_get_searchbar_inputs(self, project=False):
         values = {
             'name': {'input': 'name', 'label': _(
                 'Search%(left)s Tasks%(right)s',
@@ -336,43 +327,20 @@ class ProjectCustomerPortal(CustomerPortal):
             ), 'sequence': 10},
             'user_ids': {'input': 'user_ids', 'label': _('Search in Assignees'), 'sequence': 20},
             'stage_id': {'input': 'stage_id', 'label': _('Search in Stages'), 'sequence': 30},
-            'status': {'input': 'status', 'label': _('Search in Status'), 'sequence': 40},
-            'priority': {'input': 'priority', 'label': _('Search in Priority'), 'sequence': 60},
             'partner_id': {'input': 'partner_id', 'label': _('Search in Customer'), 'sequence': 80},
             'parent_id': {'input': 'parent_id', 'label': self.env._('Search in Parent Task'), 'sequence': 110},
         }
         if not project:
             values['project_id'] = {'input': 'project_id', 'label': _('Search in Project'), 'sequence': 50}
-        if milestones_allowed:
-            values['milestone_id'] = {'input': 'milestone_id', 'label': _('Search in Milestone'), 'sequence': 70}
-
         return values
 
-    def _task_get_search_domain(self, search_in, search, milestones_allowed, project):
+    def _task_get_search_domain(self, search_in, search, project):
         if not search_in or search_in == 'name':
             return ['|', ('name', 'ilike', search), ('id', 'ilike', search)]
         elif search_in == 'user_ids':
             user_ids = request.env['res.users'].sudo().search([('name', 'ilike', search)])
             return [('user_ids', 'in', user_ids.ids)]
-        elif search_in == 'priority':
-            priority_selections = request.env['ir.model.fields.selection'].sudo().search([
-                ('field_id.model', '=', 'project.task'),
-                ('field_id.name', '=', 'priority'),
-                ('name', 'ilike', search),
-            ])
-            if priority_selections:
-                return [('priority', 'in', priority_selections.mapped('value'))]
-            return Domain.FALSE
-        elif search_in == 'status':
-            state_selections = request.env['ir.model.fields.selection'].sudo().search([
-                ('field_id.model', '=', 'project.task'),
-                ('field_id.name', '=', 'state'),
-                ('name', 'ilike', search),
-            ])
-            if state_selections:
-                return [('state', 'in', state_selections.mapped('value'))]
-            return Domain.FALSE
-        elif search_in in self._task_get_searchbar_inputs(milestones_allowed, project):
+        elif search_in in self._task_get_searchbar_inputs(project):
             return [(search_in, 'ilike', search)]
         else:
             return ['|', ('name', 'ilike', search), ('id', 'ilike', search)]
@@ -386,36 +354,29 @@ class ProjectCustomerPortal(CustomerPortal):
         if not su and Task.has_access('read'):
             domain &= Task._access_domain('read').optimize_full(Task.sudo())
         Task_sudo = Task.sudo()
-        milestone_domain = domain & Domain('allow_milestones', '=', True) & Domain('milestone_id', '!=', False)
-        milestones_allowed = Task_sudo.search_count(milestone_domain, limit=1) == 1
-        searchbar_sortings = dict(sorted(self._task_get_searchbar_sortings(milestones_allowed, project).items(),
+        searchbar_sortings = dict(sorted(self._task_get_searchbar_sortings(project).items(),
                                          key=lambda item: item[1]["sequence"]))
-        searchbar_inputs = dict(sorted(self._task_get_searchbar_inputs(milestones_allowed, project).items(), key=lambda item: item[1]['sequence']))
-        searchbar_groupby = dict(sorted(self._task_get_searchbar_groupby(milestones_allowed, project).items(), key=lambda item: item[1]['sequence']))
+        searchbar_inputs = dict(sorted(self._task_get_searchbar_inputs(project).items(), key=lambda item: item[1]['sequence']))
+        searchbar_groupby = dict(sorted(self._task_get_searchbar_groupby(project).items(), key=lambda item: item[1]['sequence']))
 
         # default sort by value
-        if not sortby or (sortby == 'milestone_id' and not milestones_allowed):
+        if not sortby:
             sortby = next(iter(searchbar_sortings))
 
         # default group by value
-        if not groupby or (groupby == 'milestone_id' and not milestones_allowed):
+        if not groupby:
             groupby = 'project_id'
 
         if date_begin and date_end:
             domain &= Domain('create_date', '>', date_begin) & Domain('create_date', '<=', date_end)
 
-        # search reset if needed
-        if not milestones_allowed and search_in == 'milestone_id':
-            search_in = 'all'
         # search
         if search and search_in:
-            domain &= Domain(self._task_get_search_domain(search_in, search, milestones_allowed, project))
+            domain &= Domain(self._task_get_search_domain(search_in, search, project))
 
         # content according to pager and archive selected
         if groupby == 'none':
             group_field = None
-        elif groupby == 'priority':
-            group_field = 'priority desc'
         else:
             group_field = groupby
         order = '%s, %s' % (group_field, sortby) if group_field else sortby
@@ -424,42 +385,17 @@ class ProjectCustomerPortal(CustomerPortal):
             tasks = Task_sudo.search(domain, order=order, limit=self._items_per_page, offset=pager_offset)
             request.session['my_project_tasks_history' if url.startswith('/my/projects') else 'my_tasks_history'] = tasks.ids[:100]
 
-            tasks_project_allow_milestone = tasks.filtered(lambda t: t.allow_milestones)
-            tasks_no_milestone = tasks - tasks_project_allow_milestone
-
             if groupby != 'none':
-                if groupby == 'milestone_id':
-                    grouped_tasks = [Task_sudo.concat(g) for k, g in groupbyelem(tasks_project_allow_milestone, itemgetter(groupby))]
-
-                    if not grouped_tasks:
-                        if tasks_no_milestone:
-                            grouped_tasks = [tasks_no_milestone]
-                    else:
-                        if grouped_tasks[len(grouped_tasks) - 1][0].milestone_id and tasks_no_milestone:
-                            grouped_tasks.append(tasks_no_milestone)
-                        else:
-                            grouped_tasks[len(grouped_tasks) - 1] |= tasks_no_milestone
-
-                else:
-                    grouped_tasks = [Task_sudo.concat(g) for k, g in groupbyelem(tasks, itemgetter(groupby))]
+                grouped_tasks = [Task_sudo.concat(g) for k, g in groupbyelem(tasks, itemgetter(groupby))]
             else:
                 grouped_tasks = [tasks] if tasks else []
-
-            task_states = dict(Task_sudo._fields['state']._description_selection(request.env))
-            if sortby == 'state':
-                if groupby == 'none' and grouped_tasks:
-                    grouped_tasks[0] = grouped_tasks[0].sorted(lambda tasks: task_states.get(tasks.state))
-                else:
-                    grouped_tasks.sort(key=lambda tasks: task_states.get(tasks[0].state))
             return grouped_tasks
 
         values.update({
             'date': date_begin,
             'date_end': date_end,
             'grouped_tasks': get_grouped_tasks,
-            'allow_milestone': milestones_allowed,
             'multiple_projects': True,
-            'priority_labels': dict(Task_sudo._fields['priority']._description_selection(request.env)),
             'page_name': 'task',
             'default_url': url,
             'task_url': 'tasks',
