@@ -11,7 +11,21 @@ class AccountChartTemplate(models.AbstractModel):
         return {
             'property_account_receivable_id': 'lu_2011_account_4011',
             'property_account_payable_id': 'lu_2011_account_44111',
+<<<<<<< 921b982c4ca28058a935581392af620844940c5a
             'property_stock_valuation_account_id': 'lu_2020_account_60761',
+||||||| 0f2f222a431627a672daf10c86ec2578a27f97bb
+            'property_account_expense_categ_id': 'lu_2011_account_6061',
+            'property_account_income_categ_id': 'lu_2020_account_703001',
+            'property_stock_account_input_categ_id': 'lu_2011_account_321',
+            'property_stock_account_output_categ_id': 'lu_2011_account_321',
+            'property_stock_valuation_account_id': 'lu_2020_account_60761',
+=======
+            'property_account_expense_categ_id': 'lu_2011_account_6061',
+            'property_account_income_categ_id': 'lu_2020_account_703001',
+            'property_stock_account_input_categ_id': 'lu_2011_account_321',
+            'property_stock_account_output_categ_id': 'lu_2011_account_321',
+            'property_stock_valuation_account_id': 'lu_2011_account_301',
+>>>>>>> 030c79bac2b53589415f1e6462df7a1959e2b629
             'code_digits': '6',
         }
 
