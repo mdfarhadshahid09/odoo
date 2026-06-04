@@ -89,3 +89,7 @@ class MailCallArtifact(models.Model):
         """Return the parent call record (discuss.call.history, voip.call, etc.)"""
         self.ensure_one()
         return self.discuss_call_history_id
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_cleanup_media_attachment(self):
+        self.media_id.sudo().unlink()
