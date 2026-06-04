@@ -377,6 +377,59 @@ class TestProgramWithCodeOperations(TestSaleCouponCommon):
         self.assertEqual(order.amount_total, 50, "50% discount should be applied")
         self.assertEqual(coupon.points, 5, "50% discount reward should use 5 points")
 
+    def test_re_apply_coupon_with_remaining_points(self):
+        """A coupon can be entered again while it still has points for another reward."""
+        program = self.code_promotion_program_with_discount
+        program.update({
+            "rule_ids": [Command.clear()],
+            "reward_ids": [
+                Command.update(
+                    program.reward_ids.id,
+                    {
+                        "discount_applicability": "specific",
+                        "discount_product_ids": [Command.set([self.product_C.id])],
+                    },
+                )
+            ],
+        })
+        program.write({
+            "reward_ids": [
+                Command.create({
+                    "discount": 20,
+                    "discount_mode": "percent",
+                    "discount_applicability": "specific",
+                    "discount_product_ids": [Command.set([self.product_A.id])],
+                    "required_points": 1,
+                })
+            ]
+        })
+        discount10, discount20 = program.reward_ids
+
+        self.env["loyalty.generate.wizard"].with_context(active_id=program.id).create({
+            "coupon_qty": 1,
+            "points_granted": 2,
+        }).generate_coupons()
+        coupon = program.coupon_ids
+
+        order = self.empty_order
+        order.order_line = [
+            Command.create({"product_id": self.product_C.id}),
+            Command.create({"product_id": self.product_A.id}),
+        ]
+
+        claimable_rewards = order._try_apply_code(coupon.code)
+        self.assertEqual(claimable_rewards[coupon], program.reward_ids)
+        order._apply_program_reward(discount10, coupon)
+
+        claimable_rewards = order._try_apply_code(coupon.code)
+        self.assertEqual(claimable_rewards[coupon], discount20)
+        order._apply_program_reward(discount20, coupon)
+
+        reward_lines = order.order_line.filtered("is_reward_line")
+        self.assertEqual(set(reward_lines.reward_id.ids), set(program.reward_ids.ids))
+        self.assertEqual(sum(reward_lines.mapped("points_cost")), 2)
+        self.assertEqual(order._get_real_points_for_coupon(coupon), 0)
+
     def test_re_apply_not_claimed_coupon_code(self):
         promo_code_program = self.env["loyalty.program"].create({
             "name": "promo code program",
