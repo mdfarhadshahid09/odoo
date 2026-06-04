@@ -23,7 +23,7 @@ export class AttendeeCalendarFilterSection extends CalendarFilterSection {
     async loadSource(request) {
         const resModel = this.props.model.fields[this.section.fieldName].relation;
         const activeIds = this.section.filters.map((f) => f.value);
-        const domain = [["id", "not in", activeIds], ["user_id", "=", user.userId]];
+        const domain = [["id", "not in", activeIds], ["user_has_read_access", "=", true]];
         const records = await this.orm.call(resModel, "name_search", [], {
             name: request,
             operator: "ilike",
@@ -74,13 +74,7 @@ export class AttendeeCalendarFilterSection extends CalendarFilterSection {
             context: {
                 form_view_ref: "calendar.calendar_calendar_view_form_dialog",
             },
-            onRecordSaved: async (result) => {
-                await this.orm.create('calendar.calendar.filter', [{
-                    user_id: this.env.uid,
-                    calendar_id: result.resId,
-                    active: true,
-                    is_checked: true,
-                }]);
+            onRecordSaved: async () => {
                 this.props.model.load()
             },
         });

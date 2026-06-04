@@ -3,27 +3,36 @@
 import datetime
 from zoneinfo import ZoneInfo
 
-from odoo import api, fields, models, modules, _
-from odoo.exceptions import ValidationError
+from odoo import api, Command, fields, models, modules, _
 from odoo.fields import Domain
 
 
 class ResUsers(models.Model):
     _inherit = 'res.users'
 
-    calendar_ids = fields.One2many('calendar.calendar', 'user_id', string='Calendars')
+    calendar_users = fields.One2many('calendar.calendar.user', 'user_id')
+    calendar_ids = fields.Many2many('calendar.calendar', compute='_compute_calendar_ids')
+    writable_calendar_ids = fields.Many2many('calendar.calendar', compute='_compute_writeable_calendar_ids')
+    primary_calendar = fields.Many2one('calendar.calendar', compute='_compute_primary_calendar', store=True)
 
-    @api.constrains('calendar_ids')
-    def _check_calendar_ids(self):
-        for record in self:
-            if len(record.calendar_ids.filtered(lambda c: c.is_primary)) > 1:
-                raise ValidationError(_("A user can only have one primary calendar"))
+    @api.depends('calendar_ids')
+    def _compute_primary_calendar(self):
+        for user in self:
+            user.primary_calendar = user.calendar_users.filtered(
+                lambda l: l.is_primary and l.access_role == 'owner').calendar_id
 
-    def get_primary_calendar(self):
-        return self.calendar_ids.filtered(lambda c: c.is_primary)
+    @api.depends('calendar_users')
+    def _compute_calendar_ids(self):
+        for user in self:
+            user.sudo().calendar_ids = user.calendar_users.mapped('calendar_id')
+
+    @api.depends('calendar_users')
+    def _compute_writeable_calendar_ids(self):
+        for user in self:
+            user.writable_calendar_ids = (user.calendar_users.filtered(lambda l: l.access_role in ('owner', 'writer')).mapped('calendar_id'))
 
     def get_secondary_calendars(self):
-        return self.calendar_ids.filtered(lambda c: not c.is_primary)
+        return self.calendar_users.filtered(lambda l: not (l.is_primary and l.access_role == 'owner')).mapped('calendar_id')
 
     def get_selected_calendars_partner_ids(self, include_user=True):
         """
@@ -50,24 +59,20 @@ class ResUsers(models.Model):
         default_privacy = self.env['ir.config_parameter'].sudo().get_str('calendar.default_privacy', 'public')
         calendar_vals_list = [
             {
-                'user_id': user.id,
                 'name': 'Primary Calendar',
-                'is_primary': True,
                 'calendar_default_privacy': default_privacy,
+                'calendar_users' :[
+                    Command.create({
+                        'user_id': user.id,
+                        'access_role': 'owner',
+                        'is_filter_active': True,
+                        'is_filter_checked': True,
+                    }),
+                ],
             }
             for user in users
         ]
-        calendars = self.env['calendar.calendar'].create(calendar_vals_list)
-        filter_vals_list = [
-            {
-                'user_id': user.id,
-                'calendar_id': calendar.id,
-                'active': True,
-                'is_checked': True,
-            }
-            for user, calendar in zip(users, calendars)
-        ]
-        self.env['calendar.calendar.filter'].create(filter_vals_list)
+        self.env['calendar.calendar'].create(calendar_vals_list)
         return users
 
     def _systray_get_calendar_event_domain(self):
