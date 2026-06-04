@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 import itertools
-from collections import defaultdict
+from collections import defaultdict, deque
 from datetime import timedelta
 from operator import itemgetter
 from re import findall as regex_findall
@@ -2778,3 +2778,63 @@ Please change the quantity done or the rounding precision in your settings.""",
                 'context': ctx,
                 'target': 'new'
             }
+
+    def split_move_lines(self, package_size):
+        """ This function is used when user tries to Put in Pack move lines
+        and limits the package size. It creates N move lines, where N == product_qty // package_size
+        """
+        self.ensure_one()
+        curr_move_lines = deque(self.move_line_ids)
+        num_of_moves = self.product_qty // package_size
+        residual_qty = self.product_qty % package_size
+        move_line_commands = []
+
+        for _ in range(int(num_of_moves)):
+            # rewrite an existing move line if we can
+            if len(curr_move_lines):
+                ml = curr_move_lines.popleft()
+                move_line_commands.append(Command.update(ml.id, {
+                    'quantity': package_size,
+                    'uom_id': self.uom_id,
+                    'result_package_id': None,
+                }))
+            else:
+                # create a new move line if no existing ones left
+                move_line_commands.append(Command.create({
+                    'move_id': self.id,
+                    'product_id': self.product_id.id,
+                    'uom_id': self.uom_id.id,
+                    'location_id': self.location_id.id,
+                    'location_dest_id': self.location_dest_id.id,
+                    'picking_id': self.picking_id.id,
+                    'company_id': self.company_id.id,
+                    'quantity': package_size,
+                }))
+
+        # if some package is not full, put there the quantity that is left
+        if residual_qty > 0:
+            if len(curr_move_lines):
+                ml = curr_move_lines.popleft()
+                move_line_commands.append(Command.update(ml.id, {
+                    'quantity': residual_qty,
+                    'uom_id': self.uom_id,
+                    'result_package_id': None,
+                }))
+            else:
+                move_line_commands.append(Command.create({
+                    'move_id': self.id,
+                    'product_id': self.product_id.id,
+                    'uom_id': self.uom_id.id,
+                    'location_id': self.location_id.id,
+                    'location_dest_id': self.location_dest_id.id,
+                    'picking_id': self.picking_id.id,
+                    'company_id': self.company_id.id,
+                    'quantity': residual_qty,
+                }))
+
+        # delete move lines if there are any left
+        for to_delete in curr_move_lines:
+            move_line_commands.append(Command.delete(to_delete.id))
+
+        self.write({'move_line_ids': move_line_commands})
+        return self.move_line_ids
