@@ -147,19 +147,25 @@ export class WebRtcService {
             this._handleSignal(payload);
         });
 
-        // this._startHeartbeat();
+        this._startHeartbeat();
     }
 
     async _initiateConnection(peerId, peerGroup) {
+        if (this.connections.has(peerId)) {
+            this._closeConnection(peerId);
+        }
+
         const pc = new RTCPeerConnection(this.STUN);
         const channel = pc.createDataChannel("webrtc");
+
+        this._addPeer(peerId, { pc, channel, group: peerGroup });
+
         this._setupChannel(channel, peerId);
         this._setupPeerConnection(pc, peerId);
 
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
-        this._signal(peerId, { type: "offer", sdp: pc.localDescription, group: this.group });
-        this._addPeer(peerId, { pc, channel, group: peerGroup });
+        await this._signal(peerId, { type: "offer", sdp: pc.localDescription, group: this.group });
     }
 
     // ─── Peer connection setup ────────────────────────────────────────────────
@@ -250,10 +256,12 @@ export class WebRtcService {
     }
 
     _onPing(from) {
+        console.log(`Received ping from ${from}, sending pong...`);
         this.connections.get(from)?.send({ type: "pong" });
     }
 
     _onPong(from) {
+        console.log(`Received pong from ${from}`);
         const peer = this.connections.get(from);
         if (peer) {
             peer.lastPong = Date.now();
@@ -330,6 +338,7 @@ export class WebRtcService {
 
     _sendPing() {
         this.connections.forEach((peer) => {
+            console.log(`Pinging ${peer.id}...`);
             peer.send({ type: "ping" });
         });
     }
