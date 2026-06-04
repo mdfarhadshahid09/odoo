@@ -157,6 +157,11 @@ export class ProductScreen extends Component {
         });
     }
 
+    pause() {
+        // eslint-disable-next-line no-debugger
+        debugger;
+    }
+
     webrtcLog() {
         this.webrtc.pushMessage("hello1", ["world1"], { group: "terminal" });
         this.webrtc.pushMessage("hello2", ["world2"], { group: "terminal", local: true });

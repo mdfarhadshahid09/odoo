@@ -60,7 +60,7 @@ export class WebRtcService {
     }
 
     leave() {
-        this._stopHeartbeat();
+        // this._stopHeartbeat();
         this._closeAllConnections();
     }
 
@@ -70,22 +70,49 @@ export class WebRtcService {
         if (this._queue.length === 0) {
             return;
         }
+
         const batches = this._queue.reduce((acc, msg) => {
             const options = msg.options || {};
             const group = options.group || "all";
             acc[group] = acc[group] || [];
-            acc[group].push({ action: msg.action, args: msg.args });
+            acc[group].push(msg);
             return acc;
         }, {});
+
         this._queue = [];
 
         Object.entries(batches).forEach(([group, messages]) => {
+            const mergedMessages = this._mergeMessages(messages);
+
             if (group === "all") {
-                this.sendToAll(messages);
+                this.sendToAll(mergedMessages);
             } else {
-                this.sendToGroup(group, messages);
+                this.sendToGroup(group, mergedMessages);
             }
         });
+    }
+
+    _mergeMessages(messages) {
+        const syncMessages = [];
+        const otherMessages = [];
+
+        for (const msg of messages) {
+            if (msg.action === "sync") {
+                syncMessages.push(msg);
+            } else {
+                otherMessages.push({ action: msg.action, args: msg.args });
+            }
+        }
+
+        if (!syncMessages.length) {
+            return otherMessages;
+        }
+
+        const syncPayload = syncMessages.reduce((acc, msg) => {
+            acc.push(msg.args[0]);
+            return acc;
+        }, []);
+        return [{ action: "sync", args: [syncPayload] }, ...otherMessages];
     }
 
     // ─── Init ─────────────────────────────────────────────────────────────────
@@ -120,7 +147,7 @@ export class WebRtcService {
             this._handleSignal(payload);
         });
 
-        this._startHeartbeat();
+        // this._startHeartbeat();
     }
 
     async _initiateConnection(peerId, peerGroup) {
@@ -168,18 +195,20 @@ export class WebRtcService {
 
     _setupChannel(channel, peerId) {
         channel.onopen = () => this._onChannelOpen(peerId);
-        channel.onclose = () => this._onChannelClose(peerId);
+        channel.onclose = (args) => this._onChannelClose(peerId, args);
         channel.onmessage = ({ data }) => this._onChannelMessage(peerId, data);
     }
 
     _onChannelOpen(peerId) {
+        console.log(`WebRTC channel with ${peerId} is open`);
         const peer = this.connections.get(peerId);
         if (peer) {
             peer.wasConnected = true;
         }
     }
 
-    _onChannelClose(peerId) {
+    _onChannelClose(peerId, args) {
+        console.log(`WebRTC channel with ${peerId} is closed`, args);
         if (this.connections.has(peerId)) {
             this._closeConnection(peerId);
         }

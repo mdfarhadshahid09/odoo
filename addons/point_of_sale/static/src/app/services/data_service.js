@@ -18,11 +18,12 @@ const CONSOLE_COLOR = "#28ffeb";
 
 export class PosData {
     static modelToLoad = []; // When empty all models are loaded
-    static serviceDependencies = ["orm", "bus_service"];
+    static serviceDependencies = ["orm", "bus_service", "webrtc"];
 
-    async setup(env, { orm, bus_service }) {
+    async setup(env, { orm, bus_service, webrtc }) {
         this.orm = orm;
         this.bus = bus_service;
+        this.webrtc = webrtc;
         this.relations = [];
         this.custom = {};
         this.syncInProgress = false;
@@ -51,9 +52,93 @@ export class PosData {
         await this.initializeDeviceIdentifier();
         await this.intializeDataRelation();
 
+        this.initWebRtcSync();
+
         browser.addEventListener("online", () => this.checkConnectivity());
         browser.addEventListener("offline", () => this.checkConnectivity());
         this.bus.addEventListener("BUS:CONNECT", this.reconnectWebSocket.bind(this));
+    }
+
+    initWebRtcSync() {
+        this.ignoredSyncs = new Set();
+        this._syncQueue = Promise.resolve();
+
+        this.webrtc.register("sync", (from, payload) => {
+            this._syncQueue = this._syncQueue
+                .catch(() => {})
+                .then(() => this._handleSync(from, payload));
+        });
+
+        const watchedEvents = ["update", "create", "delete"];
+        const watchedModels = [...this.opts.dynamicModels, "product.product", "product.template"];
+
+        for (const model of watchedModels) {
+            for (const event of watchedEvents) {
+                this.models[model].addEventListener(event, (params) => {
+                    if (this.ignoredSyncs.has(params.syncId)) {
+                        return;
+                    }
+
+                    const ids = params.ids || [params.id];
+                    const data = ids.map(
+                        (id) => this.models[model].get(id)?.serializeForIndexedDB() || { id }
+                    );
+                    this.webrtc.pushMessage("sync", [{ event, model, data }], {
+                        group: "terminal",
+                    });
+                    this.webrtc.debounceSendMessages();
+                });
+            }
+        }
+    }
+
+    async _handleSync(from, payload) {
+        const syncId = this.models.generateSyncId();
+        this.ignoredSyncs.add(syncId);
+
+        const recordsByModel = {};
+        const deletionsByModel = {};
+
+        try {
+            for (const sync of payload) {
+                const { event, model, data: records } = sync;
+
+                recordsByModel[model] ||= {};
+                deletionsByModel[model] ||= new Set();
+
+                for (const record of records) {
+                    if (event === "create") {
+                        recordsByModel[model][record.id] ||= record;
+                    } else if (event === "update") {
+                        recordsByModel[model][record.id] = record;
+                    } else if (event === "delete") {
+                        delete recordsByModel[model][record.id];
+                        deletionsByModel[model].add(record.id);
+                    }
+                }
+            }
+
+            const data = {};
+            for (const [model, records] of Object.entries(recordsByModel)) {
+                data[model] = Object.values(records);
+            }
+
+            const missing = await this.missingRecursive(data);
+            await this.models.loadConnectedData(missing, []);
+
+            for (const [model, idsSet] of Object.entries(deletionsByModel)) {
+                const ids = [...idsSet];
+                const records = this.models[model].readMany(ids).filter(Boolean);
+                if (records.length) {
+                    this.models[model].deleteMany(records, { silent: true });
+                }
+            }
+        } finally {
+            this.models.clearSyncId();
+            queueMicrotask(() => {
+                this.ignoredSyncs.delete(syncId);
+            });
+        }
     }
 
     async initializeDeviceIdentifier() {
