@@ -17,7 +17,6 @@ class AccountInvoiceReport(models.Model):
     company_id = fields.Many2one('res.company', string='Company', readonly=True)
     company_currency_id = fields.Many2one('res.currency', string='Company Currency', readonly=True)
     partner_id = fields.Many2one('res.partner', string='Partner', readonly=True)
-    commercial_partner_id = fields.Many2one('res.partner', string='Main Partner')
     country_id = fields.Many2one('res.country', string="Country")
     invoice_user_id = fields.Many2one('res.users', string='Salesperson', readonly=True)
     move_type = fields.Selection([
@@ -43,12 +42,37 @@ class AccountInvoiceReport(models.Model):
     invoice_date_due = fields.Date(string='Due Date', readonly=True)
     account_id = fields.Many2one('account.account', string='Revenue/Expense Account', readonly=True)
     price_subtotal_currency = fields.Float(string='Untaxed Amount in Currency', readonly=True)
-    price_subtotal = fields.Float(string='Untaxed Amount', readonly=True)
-    price_total = fields.Float(string='Total', readonly=True)
+    price_subtotal = fields.Monetary(
+        string='Untaxed Amount',
+        readonly=True,
+        currency_field='company_currency_id',
+        aggregator='sum_currency',
+    )
+    price_total = fields.Monetary(
+        string='Total',
+        readonly=True,
+        currency_field='company_currency_id',
+        aggregator='sum_currency',
+    )
     price_total_currency = fields.Float(string='Total in Currency', readonly=True)
-    price_average = fields.Float(string='Average Price', readonly=True, aggregator="avg")
-    price_margin = fields.Float(string='Margin', readonly=True)
-    inventory_value = fields.Float(string='Inventory Value', readonly=True)
+    price_average = fields.Monetary(
+        string='Average Price',
+        readonly=True,
+        currency_field='company_currency_id',
+        aggregator="avg",
+    )
+    price_margin = fields.Monetary(
+        string='Margin',
+        readonly=True,
+        currency_field='company_currency_id',
+        aggregator='sum_currency',
+    )
+    inventory_value = fields.Monetary(
+        string='Inventory Value',
+        readonly=True,
+        currency_field='company_currency_id',
+        aggregator='sum_currency',
+    )
     currency_id = fields.Many2one('res.currency', string='Currency', readonly=True)
 
     _depends = {
@@ -64,7 +88,6 @@ class AccountInvoiceReport(models.Model):
         'product.product': ['product_tmpl_id', 'standard_price'],
         'product.template': ['categ_id'],
         'uom.uom': ['factor', 'name'],
-        'res.currency.rate': ['currency_id', 'name'],
         'res.partner': ['country_id'],
     }
 
@@ -84,8 +107,6 @@ class AccountInvoiceReport(models.Model):
                 line.journal_id,
                 line.company_id,
                 line.company_currency_id,
-                line.partner_id AS commercial_partner_id,
-                account.account_type AS user_type,
                 move.state,
                 move.move_type,
                 move.partner_id,
@@ -100,7 +121,7 @@ class AccountInvoiceReport(models.Model):
                                                                             AS quantity,
                 line.price_subtotal * (CASE WHEN move.move_type IN ('in_invoice','out_refund','in_receipt') THEN -1 ELSE 1 END)
                                                                             AS price_subtotal_currency,
-                -line.balance * account_currency_table.rate                         AS price_subtotal,
+                -line.balance                                               AS price_subtotal,
                 line.price_total * (CASE WHEN move.move_type IN ('in_invoice','out_refund','in_receipt') THEN -1 ELSE 1 END)
                 / move.invoice_currency_rate
                                                                             AS price_total,
@@ -111,16 +132,16 @@ class AccountInvoiceReport(models.Model):
                    (line.balance / NULLIF(line.quantity, 0.0)) * (CASE WHEN move.move_type IN ('in_invoice','out_refund','in_receipt') THEN -1 ELSE 1 END)
                    -- convert to template uom
                    / NULLIF(COALESCE(uom_line.factor, 1), 0.0) * COALESCE(uom_template.factor, 1),
-                   0.0) * account_currency_table.rate                               AS price_average,
+                   0.0)                                                     AS price_average,
                 CASE
                     WHEN move.move_type NOT IN ('out_invoice', 'out_receipt', 'out_refund') THEN 0.0
-                    WHEN move.move_type = 'out_refund' THEN account_currency_table.rate * (-line.balance + (line.quantity * COALESCE(uom_line.factor, 1) / NULLIF(COALESCE(uom_template.factor, 1), 0.0)) * COALESCE(product.standard_price -> line.company_id::text, to_jsonb(0.0))::float)
-                    ELSE account_currency_table.rate * (-line.balance - (line.quantity * COALESCE(uom_line.factor, 1) / NULLIF(COALESCE(uom_template.factor, 1), 0.0)) * COALESCE(product.standard_price -> line.company_id::text, to_jsonb(0.0))::float)
+                    WHEN move.move_type = 'out_refund' THEN -line.balance + (line.quantity * COALESCE(uom_line.factor, 1) / NULLIF(COALESCE(uom_template.factor, 1), 0.0)) * COALESCE(product.standard_price -> line.company_id::text, to_jsonb(0.0))::float
+                    ELSE -line.balance - (line.quantity * COALESCE(uom_line.factor, 1) / NULLIF(COALESCE(uom_template.factor, 1), 0.0)) * COALESCE(product.standard_price -> line.company_id::text, to_jsonb(0.0))::float
                 END
                                                                             AS price_margin,
-                account_currency_table.rate * line.quantity * COALESCE(uom_line.factor, 1) / NULLIF(COALESCE(uom_template.factor, 1), 0.0) * (CASE WHEN move.move_type IN ('out_invoice','in_refund','out_receipt') THEN -1 ELSE 1 END)
+                line.quantity * COALESCE(uom_line.factor, 1) / NULLIF(COALESCE(uom_template.factor, 1), 0.0) * (CASE WHEN move.move_type IN ('out_invoice','in_refund','out_receipt') THEN -1 ELSE 1 END)
                     * COALESCE(product.standard_price -> line.company_id::text, to_jsonb(0.0))::float                    AS inventory_value,
-                COALESCE(partner.country_id, commercial_partner.country_id) AS country_id,
+                partner.country_id                                          AS country_id,
                 line.currency_id                                            AS currency_id
             ''',
         )
@@ -132,15 +153,11 @@ class AccountInvoiceReport(models.Model):
             FROM account_move_line line
                 LEFT JOIN res_partner partner ON partner.id = line.partner_id
                 LEFT JOIN product_product product ON product.id = line.product_id
-                LEFT JOIN account_account account ON account.id = line.account_id
                 LEFT JOIN product_template template ON template.id = product.product_tmpl_id
                 LEFT JOIN uom_uom uom_line ON uom_line.id = line.product_uom_id
                 LEFT JOIN uom_uom uom_template ON uom_template.id = template.uom_id
                 INNER JOIN account_move move ON move.id = line.move_id
-                LEFT JOIN res_partner commercial_partner ON commercial_partner.id = move.commercial_partner_id
-                JOIN %(currency_table)s ON account_currency_table.company_id = line.company_id
             ''',
-            currency_table=self.env['res.currency']._get_simple_currency_table(self.env.companies),
         )
 
     @api.model
@@ -158,7 +175,9 @@ class AccountInvoiceReport(models.Model):
         if aggregate_spec != 'price_average:avg':
             return super()._read_group_select(table, aggregate_spec)
         return SQL(
-            'COALESCE(SUM(%s) / NULLIF(SUM(%s), 0.0), 0)', table.price_subtotal, table.quantity,
+            'COALESCE(%s / NULLIF(SUM(%s), 0.0), 0)',
+            super()._read_group_select(table, 'price_subtotal:sum_currency'),
+            table.quantity,
         )
 
 
