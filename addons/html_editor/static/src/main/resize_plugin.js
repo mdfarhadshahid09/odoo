@@ -5,6 +5,13 @@ import { getElementHoveredEdge } from "@html_editor/utils/perspective_utils";
 export class ResizePlugin extends Plugin {
     static id = "resize";
     static dependencies = ["history"];
+    resources = {
+        should_skip_stage_selection_predicates: () => {
+            if (this.isResizingElement) {
+                return true;
+            }
+        },
+    };
 
     setup() {
         // Set up mouse event listeners for resize interactions.

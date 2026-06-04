@@ -290,6 +290,98 @@ describe("table resize", () => {
         });
 
         test.tags("desktop");
+        test("expand table first column by dragging right edge outward without initial colgroup", async () => {
+            const { el } = await setupEditor(
+                unformat(`
+                    <table class="table table-bordered o_table" style="width: 1200px;">
+                        <tbody>
+                            <tr>
+                                <td><p><br></p></td>
+                                <td><p><br></p></td>
+                            </tr>
+                            <tr>
+                                <td><p><br></p></td>
+                                <td><p><br></p></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                `)
+            );
+
+            const table = el.querySelector("table");
+
+            const secondRow = table.rows[1];
+            const targetCell = secondRow.cells[0];
+
+            const targetRect = targetCell.getBoundingClientRect();
+            const startX = targetRect.right;
+            const startY = targetRect.top + targetRect.height / 2;
+
+            // There is no colgroup initially.
+            let columns = table.querySelectorAll("col");
+            expect(columns.length).toBe(0);
+
+            const columnWidthBefore = parseFloat(getComputedStyle(targetCell).width);
+            const tableWidthBefore = table.offsetWidth;
+            const dragDelta = columnWidthBefore / 2;
+
+            // Trigger resize
+            manuallyDispatchProgrammaticEvent(targetCell, "mousemove", {
+                clientX: startX,
+                clientY: startY,
+            });
+            await animationFrame();
+
+            manuallyDispatchProgrammaticEvent(targetCell, "mousedown", {
+                clientX: startX,
+                clientY: startY,
+            });
+            await animationFrame();
+
+            columns = table.querySelectorAll("col");
+            expect(columns.length).toBe(2);
+
+            const column1 = columns[0];
+            const column2 = columns[1];
+
+            manuallyDispatchProgrammaticEvent(document, "mousemove", {
+                clientX: startX + dragDelta,
+                clientY: startY,
+            });
+            await animationFrame();
+
+            // Dispatch pointerup before mouseup to ensure selection staging
+            // is skipped without triggering the staged mutations warning.
+            manuallyDispatchProgrammaticEvent(targetCell, "pointerup", {
+                clientX: startX + dragDelta,
+                clientY: startY,
+            });
+            manuallyDispatchProgrammaticEvent(document, "mouseup", {
+                clientX: startX + dragDelta,
+                clientY: startY,
+            });
+            await animationFrame();
+
+            // Table width remains unchanged
+            expect(table.offsetWidth).toBe(tableWidthBefore);
+
+            // Column widths updated correctly
+            const column1After = parseFloat(column1.style.width);
+            const column2After = parseFloat(column2.style.width);
+
+            expect(Math.abs(column1After - (columnWidthBefore + dragDelta)) <= TOLERANCE).toBe(
+                true
+            );
+            expect(Math.abs(column2After - (columnWidthBefore - dragDelta)) <= TOLERANCE).toBe(
+                true
+            );
+
+            // Width should be applied to <col> elements, not <td> elements
+            columns.forEach((col) => expect(col.style.width).not.toBe(""));
+            table.querySelectorAll("td").forEach((td) => expect(td.style.width).toBe(""));
+        });
+
+        test.tags("desktop");
         test("shrink table first column by dragging left edge inward & table width decreases", async () => {
             const { el } = await setupEditor(
                 unformat(`
