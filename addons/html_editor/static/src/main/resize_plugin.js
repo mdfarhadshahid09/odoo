@@ -142,12 +142,19 @@ export class ResizePlugin extends Plugin {
             this.document.removeEventListener("mousemove", handleResize);
             this.document.removeEventListener("mouseup", endResizeOperation);
             this.document.removeEventListener("mouseleave", endResizeOperation);
+            this.document.removeEventListener("keydown", handleKeyDown);
+        };
+        // While resizing, prevent default key events to avoid unwanted behavior.
+        const handleKeyDown = (ev) => {
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
         };
 
         // Set up global event listeners for resize operation.
         this.document.addEventListener("mousemove", handleResize);
         this.document.addEventListener("mouseup", endResizeOperation);
         this.document.addEventListener("mouseleave", endResizeOperation);
+        this.document.addEventListener("keydown", handleKeyDown);
     }
 
     /**
