@@ -48,7 +48,7 @@ class GoogleCalendarAccountReset(models.TransientModel):
             events.unlink()
 
         if self.calendar_delete_policy == 'delete_odoo':
-            calendars = self.user_id.calendar_ids.filtered(lambda c: c.google_id and not c.is_primary)
+            calendars = self.user_id.calendar_ids.filtered(lambda c: c.google_id and not c.is_primary and c.owner == self.user_id)
             calendars.google_id = False
             calendars.unlink()
 

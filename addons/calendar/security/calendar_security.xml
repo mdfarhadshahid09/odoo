@@ -31,17 +31,14 @@
             <field name="model_id" ref="calendar.model_calendar_calendar"/>
             <field name="domain_force">[('user_has_read_access', '=', True)]</field>
             <field name="groups" eval="[(4, ref('base.group_user'))]"/>
-            <field name="perm_write" eval="False"/>
-            <field name="perm_create" eval="False"/>
-            <field name="perm_unlink" eval="False"/>
         </record>
 
-        <record id="rule_calendar_users_write" model="ir.rule">
-            <field name="name">Calendar: users: write based on access</field>
+        <record id="rule_calendar_users_create" model="ir.rule">
+            <field name="name">Calendar: create</field>
             <field name="model_id" ref="calendar.model_calendar_calendar"/>
-            <field name="domain_force">[('user_has_write_access', '=', True)]</field>
+            <field name="domain_force">[(1, '=', 1)]</field>
             <field name="groups" eval="[(4, ref('base.group_user'))]"/>
-            <field name="perm_read" eval="False"/>
+            <field name="perm_create" eval="True"/>
         </record>
 
     </data>

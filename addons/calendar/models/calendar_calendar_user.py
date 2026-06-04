@@ -1,4 +1,5 @@
-from odoo import api, fields, models
+from odoo import api, fields, models, _
+from odoo.exceptions import AccessError
 
 
 class CalendarCalendarUser(models.Model):
@@ -21,7 +22,17 @@ class CalendarCalendarUser(models.Model):
     ])
 
     # Filter values
-    # TODO: Figure out how to do this in a better way, a user should be able to change the calendar in their filters
-    filter_color = fields.Integer(related='calendar_id.color')
+    filter_color = fields.Integer(string='Color', default=1)
     is_filter_active = fields.Boolean('Active', default=True)
     is_filter_checked = fields.Boolean('Checked', default=True)
+
+    def write(self, vals):
+        blacklisted_vals = {k: v for k, v in vals.items() if k not in self._get_writeable_fields()}
+        if blacklisted_vals and not self.env.su:
+            raise AccessError(_("These fields cannot be modified: %(fields)s") % {"fields": ", ".join(blacklisted_vals.keys())})
+
+        return super().write(vals)
+
+    @api.model
+    def _get_writeable_fields(self):
+        return {'is_filter_active', 'is_filter_checked', 'filter_color'}

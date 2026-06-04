@@ -9,7 +9,7 @@
             <group>
                 <field name="name" readonly="not user_has_write_access" placeholder="Calendar name"/>
                 <field name="calendar_default_privacy" readonly="not user_has_write_access" string="Default visibility"/>
-                <field name="color" readonly="not user_has_write_access" widget="color_picker"/>
+                <field name="color" widget="color_picker"/>
             </group>
         </form>
     </field>

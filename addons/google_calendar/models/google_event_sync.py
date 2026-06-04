@@ -39,10 +39,20 @@ class GoogleEventSync(models.AbstractModel):
         result = super().write(vals)
         if self.env.user._get_google_sync_status() != "sync_paused":
             for record in self:
-                if record.need_sync and record.google_id and not record.calendar_id.is_readonly:
-                    record.with_user(record._get_event_user())._google_patch(google_service, record.calendar_id, record.google_id, record._google_values(), timeout=3)
+                if record.need_sync and record.google_id and not record.calendar_id.user_has_write_access:
+                    record.with_user(record._get_event_user())._google_patch(
+                        google_service,
+                        record.calendar_id.get_google_path(),
+                        record.google_id,
+                        record._google_values(),
+                        timeout=3
+                    )
                     if 'calendar_id' in vals and record.last_google_calendar_sync_id:
-                        record.with_user(record._get_event_user())._google_move(google_service, record, record.last_google_calendar_sync_id, record.calendar_id)
+                        record.with_user(record._get_event_user())._google_move(
+                            google_service,
+                            record.last_google_calendar_sync_id,
+                            record.calendar_id.get_google_path()
+                        )
 
         return result
 
@@ -55,15 +65,12 @@ class GoogleEventSync(models.AbstractModel):
             # calendar id to be able to move it in Google later.
             # Do not update the last synced calendar if already set - It should only be cleared once we move it in Google
             if not self.last_google_calendar_sync_id:
-                if self.calendar_id.is_primary:
-                    self.last_google_calendar_sync_id = 'primary'
-                else:
-                    self.last_google_calendar_sync_id = self.calendar_id.google_id
+                self.last_google_calendar_sync_id = self.calendar_id.get_google_path()
         else:
             # If the event is moved to another user's calendar, we should delete the event from the original owner's Google
             # calendar and let the new owner synchronize it to ensure the owner is correct on Google. This also prevents
             # potential access right issues if we tried to simply move the event to someone else's calendar.
-            self.with_user(self._get_event_user())._google_delete(google_service, self.calendar_id, self.google_id)
+            self.with_user(self._get_event_user())._google_delete(google_service, self.calendar_id.get_google_path(), self.google_id)
             self.write({'google_id': False, 'last_google_calendar_sync_id': False, 'need_sync': True})
 
     @api.model_create_multi
@@ -82,7 +89,12 @@ class GoogleEventSync(models.AbstractModel):
         if self.env.user._get_google_sync_status() == "sync_active":
             for record in records:
                 if record.need_sync and record.active:
-                    record.with_user(record._get_event_user())._google_insert(google_service, record.calendar_id, record._google_values(), timeout=3)
+                    record.with_user(record._get_event_user())._google_insert(
+                        google_service,
+                        record.calendar_id.get_google_path(),
+                        record._google_values(),
+                        timeout=3
+                    )
         return records
 
     def _handle_allday_recurrences_edge_case(self, records, vals_list):
@@ -118,15 +130,24 @@ class GoogleEventSync(models.AbstractModel):
         new_records = records_to_sync - updated_records
         for record in cancelled_records:
             if record.google_id and record.need_sync:
-                record.with_user(record._get_event_user())._google_delete(google_service, record.calendar_id, record.google_id)
+                record.with_user(record._get_event_user())._google_delete(google_service, record.calendar_id.get_google_path(), record.google_id)
         for record in new_records:
-            record.with_user(record._get_event_owner())._google_insert(google_service, record.calendar_id, record._google_values())
+            record.with_user(record._get_event_owner())._google_insert(google_service, record.calendar_id.get_google_path(), record._google_values())
         for record in updated_records:
             # If we moved the event to a different calendar since the last sync, move it in Google
             if (record._get_event_owner() == self.env.user and record.last_google_calendar_sync_id
                     and record.last_google_calendar_sync_id != record.calendar_id.google_id):
-                record.with_user(record._get_event_owner())._google_move(google_service, record, record.last_google_calendar_sync_id, record.calendar_id)
-            record.with_user(record._get_event_user())._google_patch(google_service, record.calendar_id, record.google_id, record._google_values())
+                record.with_user(record._get_event_owner())._google_move(
+                    google_service,
+                    record.last_google_calendar_sync_id,
+                    record.calendar_id.get_google_path()
+                )
+            record.with_user(record._get_event_user())._google_patch(
+                google_service,
+                record.calendar_id.get_google_path(),
+                record.google_id,
+                record._google_values()
+            )
 
     def _cancel(self):
         self.with_context(dont_notify=True).write({'google_id': False})
@@ -255,7 +276,7 @@ class GoogleEventSync(models.AbstractModel):
             if token:
                 is_recurrence = self.env.context.get('is_recurrence', False)
                 google_service.google_service = google_service.google_service.with_context(is_recurrence=is_recurrence)
-                google_service.delete(google_id, token=token, calendar=calendar, timeout=timeout)
+                google_service.delete(google_id, calendar, token=token, timeout=timeout)
                 # When the record has been deleted on our side, we need to delete it on google but we don't want
                 # to raise an error because the record don't exists anymore.
                 self.exists().with_context(dont_notify=True).need_sync = False
@@ -269,7 +290,7 @@ class GoogleEventSync(models.AbstractModel):
                 try:
                     send_updates = not self._is_event_over()
                     google_service.google_service = google_service.google_service.with_context(send_updates=send_updates)
-                    google_service.patch(google_id, values, token=token, calendar=calendar, timeout=timeout)
+                    google_service.patch(google_id, values, calendar, token=token, timeout=timeout)
                 except HTTPError as e:
                     if e.response.status_code in (400, 403):
                         self._google_error_handling(e)
@@ -277,22 +298,28 @@ class GoogleEventSync(models.AbstractModel):
                     self.exists().with_context(dont_notify=True).need_sync = False
 
     @after_commit
-    def _google_move(self, google_service: GoogleCalendarService, event, source_calendar_id, destination_calendar, timeout=TIMEOUT):
+    def _google_move(self, google_service: GoogleCalendarService, source_calendar, destination_calendar, timeout=TIMEOUT):
+        """
+        Move the event to a different calendar in Google.
+
+        param GoogleCalendarService google_service: GoogleCalendarService instance
+        param str source_calendar: the path of the calendar where the event is currently located ('primary' or calendar google_id)
+        param str destination_calendar: the path of the calendar where the event should be moved ('primary' or calendar google_id)
+        """
         if self.env.user._get_google_sync_status() != "sync_active":
             return
         with google_calendar_token(self.env.user.sudo()) as token:
             if not token:
                 return
             try:
-                status, _, _ = google_service.move(event.google_id, source_calendar_id, destination_calendar, self._is_event_over(), token=token, timeout=timeout)
-                event.last_google_calendar_sync_id = 'primary' if destination_calendar.is_primary else destination_calendar.google_id
+                status, _, _ = google_service.move(self.google_id, source_calendar, destination_calendar, self._is_event_over(), token=token, timeout=timeout)
+                self.last_google_calendar_sync_id = destination_calendar
                 if status == 404:
                     _logger.info(
                         "Google Calendar: Could not move event %s to calendar %s. "
                         "Target calendar does not exist on google. The event will be deleted from google.",
-                        event.id, destination_calendar.name)
-                    self._google_delete(google_service, source_calendar_id, event.google_id,
-                                        timeout=timeout)
+                        self.id, destination_calendar)
+                    self._google_delete(google_service, source_calendar, self.google_id, timeout=timeout)
             except HTTPError as e:
                 if e.response.status_code in (400, 403):
                     self._google_error_handling(e)
@@ -313,7 +340,7 @@ class GoogleEventSync(models.AbstractModel):
                 try:
                     send_updates = self.env.context.get('send_updates', True) and not self._is_event_over()
                     google_service.google_service = google_service.google_service.with_context(send_updates=send_updates)
-                    google_values = google_service.insert(values, token=token, calendar=calendar, timeout=timeout, need_video_call=self._need_video_call())
+                    google_values = google_service.insert(values, calendar, token=token, timeout=timeout, need_video_call=self._need_video_call())
                     self.with_context(dont_notify=True).write(self._get_post_sync_values(values, google_values))
                 except HTTPError as e:
                     if e.response.status_code in (400, 403):

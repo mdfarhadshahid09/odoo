@@ -53,7 +53,7 @@ class TestSyncCalendarsGoogle2Odoo(TestSyncGoogle):
         self.organizer_user.calendar_ids.with_user(self.organizer_user)._sync_calendars_google2odoo(google_calendars)
 
         self.assertTrue(
-            self.organizer_user.get_primary_calendar().exists(),
+            self.organizer_user.primary_calendar.exists(),
             "Primary calendar must never be deleted even when flagged deleted on Google"
         )
 

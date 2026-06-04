@@ -61,7 +61,7 @@ class ResUsers(models.Model):
             {
                 'name': 'Primary Calendar',
                 'calendar_default_privacy': default_privacy,
-                'calendar_users' :[
+                'calendar_users': [
                     Command.create({
                         'user_id': user.id,
                         'access_role': 'owner',

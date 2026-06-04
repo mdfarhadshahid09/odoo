@@ -30,7 +30,7 @@ class CalendarCalendar(models.Model):
 
         return defaults
 
-    color = fields.Integer(string='Color', default=1)
+    color = fields.Integer(string='Color', compute='_compute_color', inverse='_inverse_color')
     event_ids = fields.One2many('calendar.event', 'calendar_id', "Events")
     recurrence_ids = fields.One2many('calendar.recurrence', 'calendar_id', "Recurrences")
     is_primary = fields.Boolean('Primary Calendar', compute="_compute_is_primary")
@@ -70,6 +70,24 @@ class CalendarCalendar(models.Model):
     def _compute_owner(self):
         for calendar in self:
             calendar.owner = calendar.calendar_users.filtered(lambda l: l.access_role == 'owner').user_id
+
+    @api.depends_context('uid')
+    def _compute_color(self):
+        for record in self:
+            user_calendar = self.env['calendar.calendar.user'].search([
+                ('calendar_id', 'in', record.ids),
+                ('user_id', '=', self.env.uid),
+            ], limit=1)
+            record.color = user_calendar.filter_color if user_calendar else 0
+
+    def _inverse_color(self):
+        for record in self:
+            user_cal = self.env['calendar.calendar.user'].search([
+                ('calendar_id', 'in', record.ids),
+                ('user_id', '=', self.env.uid),
+            ], limit=1)
+            if user_cal:
+                user_cal.filter_color = record.color
 
     @api.depends('calendar_users')
     def _compute_is_primary(self):

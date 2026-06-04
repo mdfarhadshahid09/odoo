@@ -139,7 +139,7 @@ class CalendarEvent(models.Model):
         upper_bound = fields.Datetime.add(fields.Datetime.now(), days=day_range)
         return Domain([
             ('partner_ids.user_ids', 'in', self.env.user.id),
-            ('calendar_id', 'in', self.env.user.calendar_ids),
+            ('calendar_id', 'in', self.env.user.calendar_ids.ids),
             ('stop', '>', lower_bound),
             ('start', '<', upper_bound),
             # Do not sync events that follow the recurrence, they are already synced at recurrence creation
@@ -165,7 +165,7 @@ class CalendarEvent(models.Model):
         name = google_event.summary or related_event and related_event.name or _("(No title)")
         values = {
             'calendar_id': calendar.id,
-            'last_google_calendar_sync_id': 'primary' if calendar.is_primary else calendar.google_id,
+            'last_google_calendar_sync_id': calendar.get_google_path(),
             'name': name,
             'description': google_event.description and tools.html_sanitize(google_event.description),
             'location': google_event.location,
@@ -300,7 +300,7 @@ class CalendarEvent(models.Model):
         google_service = GoogleCalendarService(self.env['google.service'])
         archive_future_events = recurrence_update_setting == 'future_events' and self == self.recurrence_id.base_event_id
         if recurrence_update_setting == 'all_events' or archive_future_events:
-            self.recurrence_id.with_context(is_recurrence=True)._google_delete(google_service, self.calendar_id, self.recurrence_id.google_id)
+            self.recurrence_id.with_context(is_recurrence=True)._google_delete(google_service, self.calendar_id.get_google_path(), self.recurrence_id.google_id)
             # Increase performance handling 'future_events' edge case as it was an 'all_events' update.
             if archive_future_events:
                 recurrence_update_setting = 'all_events'

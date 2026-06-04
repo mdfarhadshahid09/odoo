@@ -35,7 +35,7 @@ class CalendarEvent extends models.Model {
             <calendar js_class="attendee_calendar" date_start="start" date_stop="stop">
                 <field name="name"/>
                 <field name="partner_ids" write_model="calendar.filter" write_field="partner_id"/>
-                <field name="calendar_id" write_model="calendar.calendar.filter" write_field="calendar_id" filters="1" filter_field="is_checked"/>
+                <field name="calendar_id" write_model="calendar.calendar.user" write_field="calendar_id" filters="1" filter_field="is_filter_checked"/>
                 <field name="partner_id" string="Organizer" options="{'icon': 'fa fa-user-o'}"/>
             </calendar>
         `,
@@ -143,7 +143,7 @@ test(`sync google calendar`, async () => {
             <calendar js_class="attendee_calendar" date_start="start" date_stop="stop" attendee="partner_ids" mode="month">
                 <field name="name"/>
                 <field name="partner_ids" write_model="calendar.filter" write_field="partner_id"/>
-                <field name="calendar_id" write_model="calendar.calendar.filter" write_field="calendar_id" filters="1" filter_field="is_checked"/>
+                <field name="calendar_id" write_model="calendar.calendar.user" write_field="calendar_id" filters="1" filter_field="is_filter_checked"/>
                 <field name="partner_id" string="Organizer" options="{'icon': 'fa fa-user-o'}"/>
             </calendar>
         `,
