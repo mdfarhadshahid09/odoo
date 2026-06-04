@@ -7,6 +7,7 @@ import { PresetInfoPopup } from "@pos_self_order/app/components/preset_info_popu
 import { useScrollShadow } from "../../utils/scroll_shadow_hook";
 import { CancelPopup } from "@pos_self_order/app/components/cancel_popup/cancel_popup";
 import { TextInputPopup } from "@point_of_sale/app/components/popups/text_input_popup/text_input_popup";
+import { NumberPopup } from "@pos_self_order/app/components/number_popup/number_popup";
 import { _t } from "@web/core/l10n/translation";
 import { formatProductName } from "../../utils";
 import { makeAwaitable } from "@point_of_sale/app/utils/make_awaitable_dialog";
@@ -41,6 +42,149 @@ export class CartPage extends Component {
         );
     }
 
+    get tipPercentages() {
+        return [10, 15, 20];
+    }
+
+    get orderSubtotalWithoutTip() {
+        const tipProductId = this.selfOrder.getTipProduct()?.id;
+        const order = this.selfOrder.currentOrder;
+        return order.lines
+            .filter((l) => l.product_id?.id !== tipProductId && !l.combo_parent_id)
+            .reduce((sum, l) => sum + l.prices.total_included, 0);
+    }
+
+    tipAmountForPct(pct) {
+        return this.selfOrder.currency.round((this.orderSubtotalWithoutTip * pct) / 100);
+    }
+
+    get tipAmount() {
+        return this.selfOrder.currentOrder.tip_amount || 0;
+    }
+
+    get tipType() {
+        return this.selfOrder.currentOrder.uiState.tip?.type || "fixed";
+    }
+
+    get tipValue() {
+        return this.selfOrder.currentOrder.uiState.tip?.value || 0;
+    }
+
+    async setTip(amount, type = "fixed", value = false) {
+        const order = this.selfOrder.currentOrder;
+        const tipProduct = this.selfOrder.getTipProduct();
+        if (!order || !tipProduct) {
+            return;
+        }
+
+        const rounded = this.selfOrder.currency.round(amount || 0);
+        const tipLine = order.lines.find((l) => l.product_id?.id === tipProduct.id);
+
+        if (!rounded) {
+            if (tipLine) {
+                if (tipLine.isSynced) {
+                    tipLine.qty = 1;
+                    tipLine.setUnitPrice(0);
+                } else {
+                    tipLine.delete();
+                }
+            }
+            order.setTip(false);
+            return;
+        }
+
+        if (tipLine) {
+            tipLine.qty = 1;
+            tipLine.setUnitPrice(rounded);
+        } else {
+            const line = this.selfOrder.models["pos.order.line"].create({
+                order_id: order,
+                product_id: tipProduct,
+                qty: 1,
+                price_type: "manual",
+            });
+            line.setUnitPrice(rounded);
+        }
+        order.setTip(rounded, type, value || rounded);
+    }
+
+    async selectTipPct(pct) {
+        const isSame = this.tipType === "percent" && this.tipValue === pct;
+        if (isSame) {
+            await this.setTip(false);
+        } else {
+            const amount = this.tipAmountForPct(pct);
+            await this.setTip(amount, "percent", pct);
+        }
+    }
+
+    async openTipNumpad() {
+        const payload = await makeAwaitable(this.dialog, NumberPopup, {
+            title: _t("Add a tip"),
+            startingValue: String(this.tipValue || ""),
+            startingType: this.tipType,
+            types: [
+                { name: "fixed", symbol: this.selfOrder.currency.symbol },
+                { name: "percent", symbol: "%" },
+            ],
+        });
+        if (!payload) {
+            return;
+        }
+
+        const value = parseFloat(payload.value) || 0;
+        if (!value) {
+            await this.setTip(false);
+            return;
+        }
+
+        const amount =
+            payload.type === "percent"
+                ? this.tipAmountForPct(value)
+                : this.selfOrder.currency.round(value);
+
+        await this.setTip(amount, payload.type, value);
+    }
+
+    get totalWithTip() {
+        return this.selfOrder.currency.round(this.orderSubtotalWithoutTip + this.tipAmount);
+    }
+
+    get isCustomTip() {
+        if (!this.selfOrder.currentOrder.is_tipped) {
+            return false;
+        }
+        return !(this.tipType === "percent" && this.tipPercentages.includes(this.tipValue));
+    }
+
+    get customTipLabel() {
+        if (!this.isCustomTip) {
+            return _t("Other");
+        }
+        if (this.tipType === "percent") {
+            return `${this.tipValue}%`;
+        }
+        return this.selfOrder.formatMonetary(this.tipValue);
+    }
+
+    get customTipAmountLabel() {
+        if (!this.isCustomTip || this.tipType !== "percent") {
+            return "";
+        }
+        return this.selfOrder.formatMonetary(this.tipAmountForPct(this.tipValue));
+    }
+
+    get showTipSection() {
+        return (
+            this.selfOrder.getTipProduct() &&
+            this.selfOrder.hasPaymentMethod() &&
+            !(
+                this.selfOrder.config.self_ordering_pay_after === "meal" &&
+                Object.keys(this.selfOrder.currentOrder.changes).length > 0
+            )
+        );
+    }
+
     get showCancelButton() {
         return (
             this.selfOrder.config.self_ordering_mode === "mobile" &&
@@ -61,8 +205,11 @@ export class CartPage extends Component {
             Object.keys(order.changes).length > 0
                 ? order.unsentLines
                 : this.selfOrder.currentOrder.lines) || [];
+        const tipProduct = this.selfOrder.getTipProduct();
 
-        return lines.filter((line) => !line.combo_parent_id);
+        return lines.filter(
+            (line) => !line.combo_parent_id && line.product_id?.id !== tipProduct?.id
+        );
     }
 
     get totalPriceAndTax() {

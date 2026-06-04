@@ -243,14 +243,23 @@ class PosOrder(models.Model):
     def recompute_prices(self):
         self.ensure_one()
         company = self.company_id
+        tip_product = self.config_id.tip_product_id
 
         for line in self.lines:
             if len(line.combo_line_ids):
                 self._compute_combo_price(line)
             elif line.product_id == self.preset_id.delivery_product_id:
                 self._compute_line_price(line, price=self.preset_id.delivery_product_price)
-            elif not line.combo_parent_id:
+            elif not line.combo_parent_id and line.product_id != tip_product:
                 self._compute_line_price(line)
+            elif line.product_id == tip_product and line.price_unit < 0:
+                line.price_unit = 0
+
+        if tip_product:
+            tip_lines = self.lines.filtered(
+                lambda l: l.product_id == tip_product and l.price_unit == 0
+            )
+            tip_lines.unlink()
 
         order_lines = self.lines
         base_lines = [line._prepare_base_line_for_taxes_computation() for line in order_lines]
