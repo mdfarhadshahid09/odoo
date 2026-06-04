@@ -1,26 +1,12 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-import re
-from stdnum.fr import siret
+from odoo import models, fields, api
+from odoo.exceptions import UserError
 
-from odoo import models, fields, api, _
-from odoo.exceptions import ValidationError
-from odoo.addons.account_edi_ubl_cii.models.account_edi_common import EAS_MAPPING
-from odoo.addons.account.models.company import PEPPOL_DEFAULT_COUNTRIES
-from odoo.addons.account.tools.partner_identifiers import ISO_IDENTIFIERS_METADATA
-
-
-PEPPOL_ENDPOINT_INVALIDCHARS_RE = re.compile(r'[^a-zA-Z\d\-._~]')
-PEPPOL_ENDPOINT_INVALID_CHARS_RE_BY_EAS = {
-    '0208': re.compile(r'[^0-9]'),
-    '9925': re.compile(r'[^beBE0-9]'),
-}
-
-
-def sanitize_peppol_endpoint(peppol_endpoint, eas=None):
-    if not peppol_endpoint:
-        return peppol_endpoint
-    sanitizer = PEPPOL_ENDPOINT_INVALID_CHARS_RE_BY_EAS.get(eas, PEPPOL_ENDPOINT_INVALIDCHARS_RE)
-    return sanitizer.sub('', peppol_endpoint)
+from odoo.addons.base.tools.partner_identifiers import (
+    pick_preferred_identifier,
+)
+from odoo.addons.account_edi_ubl_cii.tools.partner_identifiers import ISO_IDENTIFIERS_METADATA
+from odoo.addons.account_edi_ubl_cii.tools.ubl_cii_formats import XML_FORMATS_METADATA
 
 
 class ResPartner(models.Model):
@@ -38,20 +24,9 @@ class ResPartner(models.Model):
         ],
     )
     is_ubl_format = fields.Boolean(compute='_compute_is_ubl_format')
-    is_peppol_edi_format = fields.Boolean(compute='_compute_is_peppol_edi_format')  # TODO remove in master
-    peppol_endpoint = fields.Char(
-        string="Peppol Endpoint",
-        help="Unique identifier used by the BIS Billing 3.0 and its derivatives, also known as 'Endpoint ID'.",
-        compute="_compute_peppol_endpoint",
-        store=True,
-        readonly=False,
-        tracking=True,
-    )
-    peppol_eas = fields.Selection(
-        string="Peppol ID",
-        help="""Code used to identify the Endpoint for BIS Billing 3.0 and its derivatives.
-             List available at https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/""",
-        compute="_compute_peppol_eas",
+    routing_scheme = fields.Selection(
+        string="Routing ID",
+        compute="_compute_routing_scheme_endpoint",
         store=True,
         readonly=False,
         tracking=True,
@@ -146,17 +121,99 @@ class ResPartner(models.Model):
             ('AS', "AS2 exchange"),
             ('AU', "File Transfer Protocol"),
             ('EM', "Electronic mail"),
-        ]
+        ],
     )
-    available_peppol_eas = fields.Json(compute='_compute_available_peppol_eas')
+    routing_endpoint = fields.Char(
+        string="Routing Endpoint",
+        compute="_compute_routing_scheme_endpoint",
+        store=True,
+        readonly=False,
+        tracking=True,
+    )
+    routing_identifier = fields.Char(
+        string="EDI Routing Address",
+        compute='_compute_routing_identifier',
+        inverse='_inverse_routing_identifier',
+    )
 
-    @api.constrains('peppol_endpoint')
-    def _check_peppol_fields(self):
+    @api.onchange('routing_identifier')
+    def _onchange_routing_identifier_company_warning(self):
+        """Warn when manually editing the routing endpoint of a partner that represents a company:
+        for companies the endpoint is normally set at Peppol/Nemhandel registration time."""
+        if self.routing_identifier and self.env['res.company'].sudo().search_count(
+            [('partner_id', '=', self._origin.id)], limit=1,
+        ):
+            return {
+                'warning': {
+                    'title': self.env._("Company routing endpoint"),
+                    'message': self.env._(
+                        "This partner represents a company. Its UBL endpoint is normally set "
+                        "automatically when registering to Peppol or Nemhandel; editing it "
+                        "manually may break the e-invoicing routing."
+                    ),
+                },
+            }
+
+    @api.depends_context('company')
+    @api.depends('invoice_edi_format')
+    def _compute_is_ubl_format(self):
         for partner in self:
-            if partner.peppol_endpoint and partner.peppol_eas:
-                error = self._build_error_peppol_endpoint(partner.peppol_eas, partner.peppol_endpoint)
-                if error:
-                    raise ValidationError(error)
+            partner.is_ubl_format = partner.invoice_edi_format in self._get_ubl_cii_formats()
+
+    @api.depends('commercial_partner_id', 'commercial_partner_id.vat',
+                 'commercial_partner_id.additional_identifiers', 'commercial_partner_id.country_id')
+    def _compute_routing_scheme_endpoint(self):
+        for partner in self:
+            identifier_vals = partner._get_preferred_routing_identifier_vals(force_recompute=True)
+            partner.routing_scheme = identifier_vals.get('scheme') or False
+            partner.routing_endpoint = identifier_vals.get('value') or False
+
+    @api.depends('routing_scheme', 'routing_endpoint')
+    def _compute_routing_identifier(self):
+        for partner in self:
+            partner.routing_identifier = (
+                f'{partner.routing_scheme}:{partner.routing_endpoint}'
+                if partner.routing_scheme and partner.routing_endpoint
+                else False
+            )
+
+    def _inverse_routing_identifier(self):
+        for partner in self:
+            routing_identifier = partner.routing_identifier or ''
+            scheme, sep, endpoint = routing_identifier.partition(':')
+            if routing_identifier and not sep:
+                raise UserError(self.env._("Routing identifier should be in the format 'SCHEME:ENDPOINT'."))
+            if scheme and endpoint:
+                partner.routing_scheme = scheme
+                partner.routing_endpoint = endpoint
+            else:
+                partner.routing_scheme = False
+                partner.routing_endpoint = False
+
+    def _get_all_identifiers(self, enrich=False):
+        # EXTENDS 'account'
+        all_identifiers = super()._get_all_identifiers(enrich)
+        if enrich and self.routing_identifier and (metadata := ISO_IDENTIFIERS_METADATA.get(self.routing_scheme)) and metadata['key'] not in all_identifiers:
+            all_identifiers[metadata['key']] = self.routing_endpoint
+        return all_identifiers
+
+    def _get_preferred_routing_identifier_vals(self, force_recompute=False):
+        self.ensure_one()
+        """Returns a dict {'scheme': scheme, 'value': value, ...metadata} of the preferred identifier for the given partner.
+        - When `partner.routing_identifier` is set, return it.
+        - Otherwise picks the lowest-sequence identifier carrying an ISO scheme from
+          `_get_all_identifiers(enrich=True)`.
+        - Returns empty dict when nothing routable is available.
+        """
+        partner = self.commercial_partner_id
+        if not force_recompute and partner.routing_scheme and partner.routing_endpoint and partner.routing_scheme in ISO_IDENTIFIERS_METADATA:
+            return {'scheme': partner.routing_scheme, 'value': partner.routing_endpoint}
+        identifier_vals = pick_preferred_identifier(
+            partner._get_all_identifiers(enrich=True),
+            filter_func=lambda k, v, m: m.get('scheme') in ISO_IDENTIFIERS_METADATA and v,
+            sort_key=lambda k, v, m: (m.get('sequence', 100), k),
+        )
+        return identifier_vals or {}
 
     @api.model
     def _get_ubl_cii_formats(self):
@@ -164,20 +221,7 @@ class ResPartner(models.Model):
 
     @api.model
     def _get_ubl_cii_formats_info(self):
-        return {
-            'ubl_bis3': {
-                'countries': list(PEPPOL_DEFAULT_COUNTRIES),
-                'on_peppol': True,
-                'sequence': 200,
-                'embed_attachments': True,
-            },
-            'xrechnung': {'countries': ['DE'], 'sequence': 200, 'on_peppol': True},
-            'ubl_a_nz': {'countries': ['NZ', 'AU'], 'on_peppol': False},  # Not yet available through Odoo's Access Point, although it's a Peppol valid format
-            'nlcius': {'countries': ['NL'], 'on_peppol': True},
-            'ubl_sg': {'countries': ['SG'], 'on_peppol': False},  # Same.
-            'facturx': {'countries': ['FR'], 'on_peppol': False},
-            'zugferd': {'countries': ['DE'], 'on_peppol': False},
-        }
+        return XML_FORMATS_METADATA
 
     @api.model
     def _get_ubl_cii_formats_by_country(self):
@@ -200,11 +244,11 @@ class ResPartner(models.Model):
             # return the format with the smallest sequence
             if len(formats_by_country) == 1:
                 return formats_by_country[0]
-            else:
-                if self.peppol_eas == '0204':
-                    return 'xrechnung'
-                formats_info = self._get_ubl_cii_formats_info()
-                return min(formats_by_country, key=lambda e: formats_info[e].get('sequence', 100))  # we use a sequence of 100 by default
+            # Prefer xrechnung when the partner has a Leitweg-ID (B2G in Germany).
+            if self.commercial_partner_id._get_additional_identifier('DE_LTW'):
+                return 'xrechnung'
+            formats_info = self._get_ubl_cii_formats_info()
+            return min(formats_by_country, key=lambda e: formats_info[e].get('sequence', 100))  # we use a sequence of 100 by default
         return False
 
     def _get_ubl_cii_edi_format(self):
@@ -223,129 +267,15 @@ class ResPartner(models.Model):
     @api.model
     def _get_peppol_formats(self):
         formats_info = self._get_ubl_cii_formats_info()
-        return [format_key for format_key, format_vals in formats_info.items() if format_vals.get('on_peppol')]
-
-    def _peppol_eas_endpoint_depends(self):
-        # field dependencies of methods _compute_peppol_endpoint() and _compute_peppol_eas()
-        # because we need to extend depends in l10n modules
-        return ['country_code', 'vat', 'additional_identifiers', 'company_registry']
-
-    @api.depends_context('company')
-    @api.depends('invoice_edi_format')
-    def _compute_is_ubl_format(self):
-        for partner in self:
-            partner.is_ubl_format = partner.invoice_edi_format in self._get_ubl_cii_formats()
-
-    @api.depends_context('company')
-    @api.depends('invoice_edi_format')
-    def _compute_is_peppol_edi_format(self):
-        for partner in self:
-            partner.is_peppol_edi_format = partner.invoice_edi_format in self._get_peppol_formats()
-
-    def _get_peppol_endpoint_value(self, country_code, field, eas):
-        self.ensure_one()
-        # Field `peppol_endpoint` can be used as placeholer for custom logic (by extending this function)
-        if field == 'peppol_endpoint':
-            return None
-
-        if field == 'additional_identifiers':
-            metadata = ISO_IDENTIFIERS_METADATA.get(eas)
-            if not metadata:
-                raise NotImplementedError()
-            value = self._get_additional_identifier(metadata['key'])
-        else:
-            value = field in self._fields and self[field]
-
-        if (
-            country_code == 'BE'
-            and field == 'company_registry'
-            and not value
-            and self.vat
-        ):
-            value = self.vat
-            if value.isalnum():
-                value = value.removeprefix(country_code)
-
-        return sanitize_peppol_endpoint(value, eas)
-
-    @api.depends('peppol_eas')
-    def _compute_peppol_endpoint(self):
-        """ If the EAS changes and a valid endpoint is available, set it. Otherwise, keep the existing value."""
-        for partner in self:
-            partner.peppol_endpoint = sanitize_peppol_endpoint(partner.peppol_endpoint, partner.peppol_eas)
-            country_code = partner._deduce_country_code()
-            if country_code in EAS_MAPPING:
-                field = EAS_MAPPING[country_code].get(partner.peppol_eas)
-                value = partner._get_peppol_endpoint_value(country_code, field, partner.peppol_eas)
-                if field and value and not partner._build_error_peppol_endpoint(partner.peppol_eas, value):
-                    partner.peppol_endpoint = value
-
-    @api.depends(lambda self: self._peppol_eas_endpoint_depends())
-    def _compute_peppol_eas(self):
-        """
-        If the country_code changes, recompute the EAS only if there is a country_code, it exists in the
-        EAS_MAPPING, and the current EAS is not consistent with the new country_code.
-        """
-        for partner in self:
-            partner.peppol_eas = partner.peppol_eas
-            country_code = partner._deduce_country_code()
-            if country_code in EAS_MAPPING:
-                eas_to_field = EAS_MAPPING[country_code]
-                if partner.peppol_eas not in eas_to_field.keys():
-                    new_eas = next(iter(EAS_MAPPING[country_code].keys()))
-                    # Iterate on the possible EAS until a valid one is found
-                    for eas, field in eas_to_field.items():
-                        if field and field in partner._fields:
-                            value = partner._get_peppol_endpoint_value(country_code, field, eas)
-                            if value and not partner._build_error_peppol_endpoint(eas, value):
-                                new_eas = eas
-                                break
-                    partner.peppol_eas = new_eas
-
-    @api.depends_context('company')
-    @api.depends('company_id')
-    def _compute_available_peppol_eas(self):
-        # TO OVERRIDE
-        self.available_peppol_eas = list(dict(self._fields['peppol_eas'].selection))
-
-    def _build_error_peppol_endpoint(self, eas, endpoint):
-        """ This function contains all the rules regarding the peppol_endpoint."""
-        if eas == '0208' and not re.match(r"^\d{10}$", endpoint):
-            return _("The Peppol endpoint is not valid. The expected format is: 0239843188")
-        if eas == '0009' and not siret.is_valid(endpoint):
-            return _("The Peppol endpoint is not valid. The expected format is: 73282932000074")
-        if eas == '0007' and not re.match(r"^\d{10}$", endpoint):
-            return _("The Peppol endpoint is not valid. "
-                     "It should contain exactly 10 digits (Company Registry number)."
-                     "The expected format is: 1234567890")
-        if PEPPOL_ENDPOINT_INVALIDCHARS_RE.search(endpoint) or not 1 <= len(endpoint) <= 50:
-            return _("The Peppol endpoint (%s) is not valid. It should contain only letters and digit.", endpoint)
+        return [
+            format_key
+            for format_key, format_vals in formats_info.items()
+            if 'peppol' in (format_vals.get('supported_networks') or [])
+        ]
 
     @api.model
     def _get_edi_builder(self, invoice_edi_format):
-        if invoice_edi_format == 'xrechnung':
-            return self.env['account.edi.xml.ubl_de']
-        # Same template for the two formats (France and Germany)
-        if invoice_edi_format in ('facturx', 'zugferd'):
-            return self.env['account.edi.xml.cii']
-        if invoice_edi_format == 'ubl_a_nz':
-            return self.env['account.edi.xml.ubl_a_nz']
-        if invoice_edi_format == 'nlcius':
-            return self.env['account.edi.xml.ubl_nl']
-        if invoice_edi_format == 'ubl_bis3':
-            return self.env['account.edi.xml.ubl_bis3']
-        if invoice_edi_format == 'ubl_sg':
-            return self.env['account.edi.xml.ubl_sg']
-
-    @api.model
-    def _import_retrieve_customer_from_eas_endpoint(self, customer_values):
-        peppol_eas = customer_values.get('peppol_eas')
-        peppol_endpoint = customer_values.get('peppol_endpoint')
-        if not peppol_eas or not peppol_endpoint:
-            return
-
-        return {
-            'criteria': [{
-                'domain': [('peppol_eas', '=', peppol_eas), ('peppol_endpoint', '=', peppol_endpoint)],
-            }],
-        }
+        meta = self._get_ubl_cii_formats_info().get(invoice_edi_format) or {}
+        if builder_class := meta.get('builder_class'):
+            return self.env[builder_class]
+        return None

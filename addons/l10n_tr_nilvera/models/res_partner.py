@@ -150,15 +150,3 @@ class ResPartner(models.Model):
             return 'ubl_tr'
         else:
             return res
-
-    def _get_edi_builder(self, invoice_edi_format):
-        # EXTENDS 'account_edi_ubl_cii'
-        if invoice_edi_format == 'ubl_tr':
-            return self.env['account.edi.xml.ubl.tr']
-        return super()._get_edi_builder(invoice_edi_format)
-
-    def _get_ubl_cii_formats_info(self):
-        # EXTENDS 'account_edi_ubl_cii'
-        formats_info = super()._get_ubl_cii_formats_info()
-        formats_info['ubl_tr'] = {'countries': ['TR']}
-        return formats_info

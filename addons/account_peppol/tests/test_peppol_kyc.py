@@ -59,8 +59,7 @@ class TestPeppolKYC(HttpCase):
             self._mock_can_connect_method(with_auth=True) as mocked_can_connect,
         ):
             wizard = self.env['peppol.registration'].create({
-                'peppol_eas': '0208',
-                'peppol_endpoint': '0239843188',
+                'peppol_eas': '0208', 'peppol_endpoint': '0239843188',
                 'phone_number': '+32483123456',
                 'contact_email': 'yourcompany@example.com',
             })

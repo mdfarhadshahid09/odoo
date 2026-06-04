@@ -80,8 +80,6 @@ class ResCompany(models.Model):
         comodel_name='account_edi_proxy_client.user',
         compute='_compute_account_peppol_edi_user',
     )
-    peppol_eas = fields.Selection(related='partner_id.peppol_eas', readonly=False)
-    peppol_endpoint = fields.Char(related='partner_id.peppol_endpoint', readonly=False)
     peppol_purchase_journal_id = fields.Many2one(
         comodel_name='account.journal',
         string='Peppol Purchase Journal',
@@ -94,9 +92,6 @@ class ResCompany(models.Model):
     peppol_external_provider = fields.Char(tracking=True)
     peppol_can_send = fields.Boolean(compute='_compute_peppol_can_send')
     peppol_parent_company_id = fields.Many2one(comodel_name='res.company', compute='_compute_peppol_parent_company_id')
-    # IAP-driven metadata with additive keys
-    peppol_metadata = fields.Json(string='Peppol Metadata')
-    peppol_metadata_updated_at = fields.Datetime(string='Peppol meta updated at')
 
     # -------------------------------------------------------------------------
     # HELPER METHODS
@@ -128,7 +123,7 @@ class ResCompany(models.Model):
     def _reset_peppol_configuration(self, soft=False):
         """
         Reset all peppol configuration fields to their default value before registering.
-        The EAS, endpoint, email, and phone number will be recomputed so that branch companies that uses
+        The email and phone number will be recomputed so that branch companies that use
         their parent configuration can have their default values back
         (as these fields will be overwritten for them when they register as parent).
 
@@ -138,15 +133,12 @@ class ResCompany(models.Model):
         self.account_peppol_migration_key = False
         if not soft:
             self.peppol_external_provider = False
-            self.peppol_eas = False
-            self.peppol_endpoint = False
+            self.routing_identifier = False
             self.account_peppol_contact_email = False
             self.account_peppol_phone_number = False
 
             self._compute_account_peppol_contact_email()
             self._compute_account_peppol_phone_number()
-        self.partner_id._compute_peppol_eas()
-        self.partner_id._compute_peppol_endpoint()
 
     @api.model
     def _check_phonenumbers_import(self):
@@ -180,8 +172,11 @@ class ResCompany(models.Model):
     def _check_peppol_endpoint_number(self, warning=False):
         self.ensure_one()
         peppol_dict = PEPPOL_ENDPOINT_WARNINGS if warning else PEPPOL_ENDPOINT_RULES
-
-        return True if (endpoint_rule := peppol_dict.get(self.peppol_eas)) is None else endpoint_rule(self.peppol_endpoint)
+        if not self.routing_identifier or ':' not in self.routing_identifier:
+            return True
+        eas, _sep, value = self.routing_identifier.partition(':')
+        endpoint_rule = peppol_dict.get(eas)
+        return True if endpoint_rule is None else endpoint_rule(value)
 
     # -------------------------------------------------------------------------
     # CONSTRAINTS
@@ -192,14 +187,6 @@ class ResCompany(models.Model):
         for company in self:
             if company.account_peppol_phone_number:
                 company._sanitize_peppol_phone_number()
-
-    @api.constrains('peppol_endpoint')
-    def _check_peppol_endpoint(self):
-        for company in self:
-            if not company.peppol_endpoint:
-                continue
-            if not company._check_peppol_endpoint_number(PEPPOL_ENDPOINT_RULES):
-                raise ValidationError(_("The Peppol endpoint identification number is not correct."))
 
     @api.constrains('peppol_purchase_journal_id')
     def _check_peppol_purchase_journal_id(self):
@@ -218,20 +205,17 @@ class ResCompany(models.Model):
                 lambda u: u.proxy_type in self.env['account_edi_proxy_client.user']._get_peppol_proxy_types()
             )
 
-    @api.depends('peppol_eas', 'peppol_endpoint')
+    @api.depends('routing_identifier')
     def _compute_peppol_parent_company_id(self):
         self.peppol_parent_company_id = False
         for company in self:
             for parent_company in company.parent_ids[::-1][1:]:
                 if (
-                    company.peppol_eas
-                    and company.peppol_endpoint
-                    and company.peppol_eas == parent_company.peppol_eas
-                    and company.peppol_endpoint == parent_company.peppol_endpoint
+                    company.routing_identifier
+                    and company.routing_identifier == parent_company.routing_identifier
                 ) or (
-                    not company.peppol_endpoint
-                    and parent_company.peppol_eas
-                    and parent_company.peppol_endpoint
+                    not company.routing_identifier
+                    and parent_company.routing_identifier
                 ):
                     company.peppol_parent_company_id = parent_company
                     break
@@ -287,14 +271,14 @@ class ResCompany(models.Model):
 
     @api.model
     def _sanitize_peppol_endpoint_in_values(self, values):
-        eas = values.get('peppol_eas')
-        endpoint = values.get('peppol_endpoint')
-        if not eas or not endpoint:
+        routing_identifier = values.get('routing_identifier')
+        if not routing_identifier or ':' not in routing_identifier:
             return
+        eas, _sep, endpoint = routing_identifier.partition(':')
         if sanitizer := PEPPOL_ENDPOINT_SANITIZERS.get(eas):
             new_endpoint = sanitizer(endpoint)
             if new_endpoint:
-                values['peppol_endpoint'] = new_endpoint
+                values['routing_identifier'] = f"{eas}:{new_endpoint}"
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -345,7 +329,8 @@ class ResCompany(models.Model):
         config_param = self.env['ir.config_parameter'].sudo().get_str('account_peppol.edi.mode')
         # by design, we can only have zero or one proxy user per company with type Peppol
         peppol_user = self.sudo().account_edi_proxy_client_ids.filtered(lambda u: u.proxy_type in self.env['account_edi_proxy_client.user']._get_peppol_proxy_types())
-        demo_if_demo_identifier = 'demo' if (temporary_eas or self.peppol_eas) == 'odemo' else False
+        current_eas = (self.routing_identifier or '').partition(':')[0]
+        demo_if_demo_identifier = 'demo' if (temporary_eas or current_eas) == 'odemo' else False
         return demo_if_demo_identifier or peppol_user.edi_mode or config_param or 'prod'
 
     def _get_peppol_webhook_endpoint(self):

@@ -11,8 +11,9 @@ from lxml import etree
 @tagged('post_install', '-at_install')
 class TestSaleOrderEDIGen(TestSaleCommon):
     def test_sale_order_download_edi(self):
+        self.env.company.country_id = self.env.ref('base.be').id
         self.env.company.vat = 'BE0477472701'
-        self.partner_a.vat = 'NL123456782B90'
+        self.partner_a.write({'vat': 'NL123456782B90', 'country_id': self.env.ref('base.nl').id})
 
         so = self.env['sale.order'].create({
             'name': 'My SO',
