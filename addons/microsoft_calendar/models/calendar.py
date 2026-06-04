@@ -359,7 +359,7 @@ class CalendarEvent(models.Model):
             'description': microsoft_event.body and microsoft_event.body['content'],
             'location': microsoft_event.location and microsoft_event.location.get('displayName') or False,
             'user_id': organizer,
-            'calendar_id': organizer_user.get_primary_calendar().id,
+            'calendar_id': organizer_user.primary_calendar.id,
             'privacy': sensitivity_o2m.get(microsoft_event.sensitivity, False),
             'attendee_ids': commands_attendee,
             'allday': microsoft_event.isAllDay,

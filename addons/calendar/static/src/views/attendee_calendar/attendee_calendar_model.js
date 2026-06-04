@@ -331,7 +331,7 @@ export class AttendeeCalendarModel extends CalendarModel {
      * @override - fetch the is_primary field for calendar filters
      */
     fetchFilters(resModel, fieldNames) {
-        return super.fetchFilters(resModel, resModel === 'calendar.calendar.filter' ?
+        return super.fetchFilters(resModel, resModel === 'calendar.calendar.user' ?
             [...fieldNames, 'is_primary'] : fieldNames);
 
     }

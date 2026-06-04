@@ -5,11 +5,11 @@
     <field name="model">calendar.calendar</field>
     <field name="arch" type="xml">
         <form>
-            <div role="alert" class="alert alert-info" invisible="not is_readonly">This calendar's events are readonly</div>
+            <div role="alert" class="alert alert-info" invisible="user_has_write_access">This calendar is readonly</div>
             <group>
-                <field name="name" placeholder="Calendar name"/>
-                <field name="calendar_default_privacy" string="Default visibility"/>
-                <field name="color" widget="color_picker"/>
+                <field name="name" readonly="not user_has_write_access" placeholder="Calendar name"/>
+                <field name="calendar_default_privacy" readonly="not user_has_write_access" string="Default visibility"/>
+                <field name="color" readonly="not user_has_write_access" widget="color_picker"/>
             </group>
         </form>
     </field>
@@ -21,11 +21,7 @@
         <field name="arch" type="xml">
             <list string="Calendars" editable="bottom">
                 <field name="name" readonly="0"/>
-                <field name="user_id" optional="hide"/>
                 <field name="calendar_default_privacy" widget="badges_selection"/>
-                <field name="color" widget="color_picker" optional="hide"/>
-                <field name="is_primary" optional="hide"/>
-                <field name="is_readonly" optional="hide"/>
             </list>
         </field>
     </record>
@@ -35,7 +31,7 @@
         <field name="res_model">calendar.calendar</field>
         <field name="view_mode">list,form</field>
         <field name="view_id" ref="view_calendar_calendar_list"/>
-        <field name="domain">[('user_id', '=', uid)]</field>
+        <field name="domain">[('user_has_read_access', '=', True)]</field>
     </record>
 
     <!-- Calendar Events Types : Views and Actions -->
@@ -442,6 +438,7 @@
                 quick_create_view_id="%(calendar.view_calendar_event_form_quick_create)d"
                 color="calendar_color">
                 <field name="calendar_color" invisible="1"/>
+                <field name="available_calendar_ids" invisible="1"/>
                 <field name="attendees_count" invisible="1"/>
                 <field name="accepted_count" invisible="1"/>
                 <field name="declined_count" invisible="1"/>
@@ -458,8 +455,8 @@
                        filters="1" widget="many2manyattendeeexpandable" write_model="calendar.filters"
                        write_field="partner_id" filter_field="partner_checked" avatar_field="avatar_128"
                        string="Meet with"/>
-                <field name="calendar_id" filters="1" write_model="calendar.calendar.filter" write_field="calendar_id"
-                       filter_field="is_checked" color="color" options="{'icon': 'fa fa-calendar-o'}" invisible="user_id != uid"
+                <field name="calendar_id" filters="1" write_model="calendar.calendar.user" write_field="calendar_id"
+                       filter_field="is_filter_checked" color="filter_color" options="{'icon': 'fa fa-calendar-o'}" invisible="user_id != uid"
                        string="My Calendars"/>
                 <field name="videocall_location" widget="CopyClipboardURL" text="Join Video Call"
                        options="{'icon': 'fa fa-lg fa-video-camera'}" invisible="not videocall_location"/>

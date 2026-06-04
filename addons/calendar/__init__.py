@@ -1,50 +1,48 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-
+from odoo import Command
 from . import controllers
 from . import models
 from . import wizard
 
 
 def post_init_hook(env):
-    # Create primary calendars for active users
-    env.cr.execute("""
-                   INSERT INTO calendar_calendar (name, is_primary, user_id, calendar_default_privacy, color, create_uid,
-                                                  create_date, write_uid, write_date)
-                   SELECT 'Primary Calendar', TRUE, u.id, COALESCE(s.calendar_default_privacy, 'public'), 1, 1, NOW(), 1, NOW()
-                     FROM res_users u
-                LEFT JOIN res_users_settings s ON s.user_id = u.id
-                    WHERE u.active IS TRUE
-                       ON CONFLICT DO NOTHING
-    """)
+    # Create a primary calendar for each user
+    users = env['res.users'].search([('calendar_users', 'not any', [('is_primary', '=', True)])])
+    env['calendar.calendar'].create([
+        {
+            'name': 'Primary Calendar',
+            'calendar_default_privacy': user.res_users_settings_id.calendar_default_privacy or
+                env['ir.config_parameter'].sudo().get_str('calendar.default_privacy', 'public'),
+            'calendar_users': [Command.create({
+                'user_id': user.id,
+                'is_primary': True,
+                'access_role': 'owner',
+                'is_filter_active': True,
+                'is_filter_checked': True,
+            })],
+        }
+        for user in users
+    ])
+    env.flush_all()
 
     # Link existing events to the user's primary calendar
     env.cr.execute("""
                    UPDATE calendar_event event
-                      SET calendar_id = calendar.id
-                     FROM calendar_calendar calendar
-                    WHERE event.user_id = calendar.user_id
-                      AND calendar.is_primary = TRUE
+                      SET calendar_id = calendar_user.calendar_id
+                     FROM calendar_calendar_user calendar_user
+                    WHERE event.user_id = calendar_user.user_id
+                      AND calendar_user.is_primary = TRUE
                       AND event.calendar_id IS NULL
     """)
 
     # Link existing recurrences via their base event
     env.cr.execute("""
                    UPDATE calendar_recurrence recurrence
-                      SET calendar_id = calendar.id
+                      SET calendar_id = calendar_user.calendar_id
                      FROM calendar_event event
-                            JOIN calendar_calendar calendar
-                                 ON calendar.user_id = event.user_id
-                                     AND calendar.is_primary = TRUE
+                            JOIN calendar_calendar_user calendar_user
+                                 ON calendar_user.user_id = event.user_id
+                                     AND calendar_user.is_primary = TRUE
                     WHERE recurrence.base_event_id = event.id
                       AND recurrence.calendar_id IS NULL
-    """)
-
-    # Create a default filter for the primary calendar for each user
-    env.cr.execute("""
-                   INSERT INTO calendar_calendar_filter (user_id, calendar_id, active, is_checked, create_uid,
-                                                         create_date, write_uid, write_date)
-                   SELECT calendar.user_id, calendar.id, TRUE, TRUE, 1, NOW(), 1, NOW()
-                     FROM calendar_calendar calendar
-                    WHERE calendar.is_primary = TRUE
-                       ON CONFLICT DO NOTHING
     """)

@@ -32,8 +32,8 @@ class TestResUsers(TransactionCase):
             username = 'test_%s_%s' % (str(privacy), expected_output)
             new_user = create_user(username, username, username + '@user.com')
             self.assertEqual(
-                new_user.get_primary_calendar().calendar_default_privacy,
+                new_user.primary_calendar.calendar_default_privacy,
                 expected_output,
                 'Calendar default privacy %s should be %s, same as in the Default User Template.'
-                % (new_user.get_primary_calendar().calendar_default_privacy, expected_output)
+                % (new_user.primary_calendar.calendar_default_privacy, expected_output)
             )
