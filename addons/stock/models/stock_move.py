@@ -2789,7 +2789,7 @@ Please change the quantity done or the rounding precision in your settings.""",
         residual_qty = self.product_qty % package_size
         move_line_commands = []
 
-        for _ in range(int(num_of_moves)):
+        for _i in range(int(num_of_moves)):
             # rewrite an existing move line if we can
             if len(curr_move_lines):
                 ml = curr_move_lines.popleft()

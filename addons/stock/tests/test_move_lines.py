@@ -328,7 +328,6 @@ class TestStockMoveLine(TestStockCommon):
             'product_uom_qty': 10.0,
         })
 
-
         package_type = self.env['stock.package.type'].create({
             'name': 'Super Package Type',
         })
