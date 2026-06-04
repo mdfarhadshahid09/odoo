@@ -1,4 +1,5 @@
 from . import models
+from . import tools
 
 
 def uninstall_hook(env):

@@ -54,15 +54,5 @@ class ResPartner(models.Model):
         if invalid_code:
             raise ValidationError(self.env._("The Greek contracting authority code format is invalid"))
 
-    def _get_edi_builder(self, invoice_edi_format):
-        if invoice_edi_format == 'ubl_gr':
-            return self.env['account.edi.xml.ubl_gr']
-        return super()._get_edi_builder(invoice_edi_format)
-
     def _get_suggested_invoice_edi_format(self):
         return 'ubl_gr' if self.l10n_gr_edi_contracting_authority_code or self.l10n_gr_edi_contracting_authority_name else super()._get_suggested_invoice_edi_format()
-
-    def _get_ubl_cii_formats_info(self):
-        formats_info = super()._get_ubl_cii_formats_info()
-        formats_info['ubl_gr'] = {'countries': ['GR'], 'on_peppol': True}
-        return formats_info
