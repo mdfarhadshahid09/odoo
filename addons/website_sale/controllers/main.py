@@ -526,20 +526,16 @@ class WebsiteSale(payment_portal.PaymentPortal):
                 lambda c: c.can_access_from_current_website()
             )
             category_entries = (
-                (not search
-                and available_categories)
-                or available_categories.filtered(lambda c: c.id in search_categories.ids)
-            )
+                not search and available_categories
+            ) or available_categories.filtered(lambda c: c.id in search_categories.ids)
             if not category_entries:
                 parent = category.parent_id
                 available_categories = parent.child_id.filtered(
                     lambda c: c.can_access_from_current_website()
                 )
                 category_entries = (
-                    (not search
-                    and available_categories)
-                    or available_categories.filtered(lambda c: c.id in search_categories.ids)
-                )
+                    not search and available_categories
+                ) or available_categories.filtered(lambda c: c.id in search_categories.ids)
             if not search and not self.env.user._is_internal():
                 # We know the user has access to `categs` and `search_categories` because they come
                 # from a regular `search`, but we have not checked access to `category`'s children,
@@ -1085,10 +1081,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
                 self.env["product.pricelist"].sudo().search([("code", "=", promo)], limit=1)
             )
             if not (pricelist_sudo and request.website.is_pricelist_available(pricelist_sudo.id)):
-                return {
-                    "success": False,
-                    "message": self.env._("This promo code is not available."),
-                }
+                return {"success": False, "message": self._promo_code_unavailable_warning()}
 
             self._apply_pricelist(pricelist=pricelist_sudo)
         else:
@@ -1096,6 +1089,9 @@ class WebsiteSale(payment_portal.PaymentPortal):
             self._apply_pricelist(pricelist=None)
 
         return {"success": True}
+
+    def _promo_code_unavailable_warning(self):
+        return self.env._("This promo code is not available.")
 
     def _apply_selectable_pricelist(self, pricelist_id):
         """Change the pricelist if selectable on the website.
