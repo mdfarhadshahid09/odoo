@@ -91,3 +91,22 @@ class TestMailCallArtifact(MailCommon):
                     "start_ms": 0,
                     "end_ms": 1000,
                 })
+
+    def test_discuss_call_unlink_cascades_to_attachments(self):
+        """Verify that deleting call.history purges artifacts and their attachments"""
+        artifact = self.env["mail.call.artifact"].create({
+            "discuss_call_history_id": self.call.id,
+            "start_ms": 10000,
+            "end_ms": 11000,
+        })
+        attachment = self.env["ir.attachment"].create({
+            "name": "recording.wav",
+            "res_model": "mail.call.artifact",
+            "res_id": artifact.id,
+            "raw": b"audio",
+        })
+        self.assertTrue(attachment.exists())
+        self.call.unlink()
+        self.assertFalse(self.call.exists())
+        self.assertFalse(artifact.exists(), "The call's artifact should be deleted with the call.")
+        self.assertFalse(attachment.exists(), "The artifact's attachment should be purged with the call.")
