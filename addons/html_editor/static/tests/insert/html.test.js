@@ -69,7 +69,7 @@ describe("collapsed selection", () => {
         await testEditor({
             contentBefore: "<p>a[]e<br></p>",
             stepFunction: insertHTML("<p>b</p><p>c</p><p>d</p>"),
-            contentAfter: "<p>ab</p><p>c</p><p>d[]e</p>",
+            contentAfter: "<p>ab</p><p>c</p><p>d[]e<br></p>",
         });
     });
 
@@ -192,25 +192,42 @@ describe("collapsed selection", () => {
         );
     });
 
-    test("should not unwrap table in unsplittable paragraph find a suitable spot to insert table element", async () => {
-        // P elements' content can only be "phrasing" content
-        // Adding a table within an unsplittable p is not possible
-        // We have to find a better spot to insert the table
+    test("should not unwrap table in unsplittable paragraph (don't insert at all)", async () => {
+        // P elements' content can only be "phrasing" content.
+        // Adding a table within an unsplittable p is not possible.
+        // Since we can't insert it there, we just don't do anything.
         // https://developer.mozilla.org/en-US/docs/Web/HTML/Element/p
         // https://developer.mozilla.org/en-US/docs/Web/HTML/Content_categories#phrasing_content
         const { editor } = await setupEditor(`<p class="oe_unbreakable">cont[]ent</p>`, {});
         insertHTML("<table><tbody><tr><td/></tr></tbody></table>")(editor);
         await tick();
         expect(getContent(editor.editable)).toBe(
-            `<p data-selection-placeholder=""><br></p><p class="oe_unbreakable">content</p><p data-selection-placeholder="" style="margin: -9px 0px 8px;"><br></p><table><tbody><tr><td><br></td></tr></tbody></table><p o-we-hint-text='Type "/" for commands' class="o-we-hint">[]<br></p>`
+            `<p data-selection-placeholder=""><br></p><p class="oe_unbreakable">cont[]ent</p><p data-selection-placeholder="" style="margin: -9px 0px 8px;"><br></p>`
+        );
+    });
+
+    test("should not unwrap table in unsplittable paragraph find a suitable spot to insert table element (at start)", async () => {
+        const { editor } = await setupEditor(`<p class="oe_unbreakable">[]content</p>`, {});
+        insertHTML("<table><tbody><tr><td/></tr></tbody></table>")(editor);
+        await tick();
+        expect(getContent(editor.editable)).toBe(
+            `<p data-selection-placeholder=""><br></p><table><tbody><tr><td><br></td></tr></tbody></table><p data-selection-placeholder=""><br></p><p class="oe_unbreakable">[]content</p><p data-selection-placeholder="" style="margin: -9px 0px 8px;"><br></p>`
+        );
+    });
+
+    test("should not unwrap table in unsplittable paragraph find a suitable spot to insert table element (at end)", async () => {
+        const { editor } = await setupEditor(`<p class="oe_unbreakable">content[]</p>`, {});
+        insertHTML("<table><tbody><tr><td/></tr></tbody></table>")(editor);
+        await tick();
+        expect(getContent(editor.editable)).toBe(
+            `<p data-selection-placeholder=""><br></p><p class="oe_unbreakable">content</p><p data-selection-placeholder="" style="margin: -9px 0px 8px;"><br></p><table><tbody><tr><td>[]<br></td></tr></tbody></table><p data-selection-placeholder=""><br></p>`
         );
     });
 
     test("stops at boundary when inserting unfit content", async () => {
-        // P elements' content can only be "phrasing" content
-        // This test forces to stop at the <p contenteditable="true" />
-        // This test is a bit odd and whitebox but this is because multiple
-        // parameters of the use case are interacting
+        // P elements' content can only be "phrasing" content.
+        // Adding a table within an unsplittable p is not possible.
+        // Since we can't insert it there, we just don't do anything.
         const { editor } = await setupEditor(
             `<div><p class="oe_unbreakable" contenteditable="true"><b class="oe_unbreakable">cont[]ent</b></p></div>`,
             {}
@@ -219,7 +236,7 @@ describe("collapsed selection", () => {
         insertHTML("<table><tbody><tr><td/></tr></tbody></table>")(editor);
         expect(getContent(editor.editable)).toBe(
             '<p data-selection-placeholder=""><br></p>' +
-                `<div><p class="oe_unbreakable" contenteditable="true"><b class="oe_unbreakable">content</b><table><tbody><tr><td>[]<br></td></tr></tbody></table></p></div>` +
+                `<div><p class="oe_unbreakable" contenteditable="true"><b class="oe_unbreakable">cont[]ent</b></p></div>` +
                 '<p data-selection-placeholder=""><br></p>'
         );
     });
@@ -382,11 +399,13 @@ describe("collapsed selection", () => {
             static id = "customPlugin";
             static dependencies = ["dom", "selection"];
             resources = {
-                before_insert_processors: (container) => {
+                fragment_to_insert_processors: (fragment) => {
+                    fragment.replaceChildren(parseHTML(this.document, `<p>surprise</p>`));
+                    return fragment;
+                },
+                on_will_insert_handlers: () => {
                     const second = this.editable.querySelector(".second");
                     this.dependencies.selection.setCursorStart(second);
-                    container.replaceChildren(parseHTML(this.document, `<p>surprise</p>`));
-                    return container;
                 },
             };
         }

@@ -200,7 +200,7 @@ export class FormatPlugin extends Plugin {
         on_beforeinput_handlers: withSequence(20, this.onBeforeInput.bind(this)),
         on_selectionchange_handlers: this.removeEmptyInlineElement.bind(this),
         on_will_set_tag_handlers: this.removeFontSizeFormat.bind(this),
-        before_insert_processors: this.unwrapEmptyFormat.bind(this),
+        on_will_insert_handlers: this.unwrapEmptyFormat.bind(this),
 
         /** Processors */
         clean_for_save_processors: this.cleanForSave.bind(this),
@@ -233,10 +233,10 @@ export class FormatPlugin extends Plugin {
         }
     }
 
-    unwrapEmptyFormat(insertedNode) {
+    unwrapEmptyFormat(nodesToInsert) {
         const anchorNode = this.dependencies.selection.getEditableSelection().anchorNode;
-        if (!allWhitespaceRegex.test(insertedNode.textContent)) {
-            return insertedNode;
+        if (!nodesToInsert.some((node) => allWhitespaceRegex.test(node.textContent))) {
+            return;
         }
         const emptyZWS = closestElement(anchorNode, "[data-oe-zws-empty-inline]");
         if (
@@ -244,13 +244,12 @@ export class FormatPlugin extends Plugin {
             !emptyZWS.parentElement.isContentEditable ||
             this.dependencies.delete.isUnremovable(emptyZWS)
         ) {
-            return insertedNode;
+            return;
         }
         const cursors = this.dependencies.selection.preserveSelection();
         cursors.update(callbacksForCursorUpdate.remove(emptyZWS));
         emptyZWS.remove();
         cursors.restore();
-        return insertedNode;
     }
 
     removeAllFormats() {

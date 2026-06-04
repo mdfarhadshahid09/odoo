@@ -931,6 +931,16 @@ export function isContentEditableAncestor(node) {
     return node.isContentEditable && node.matches("[contenteditable]");
 }
 
+export function isEditionBoundary(node, editable) {
+    if (!node) {
+        return false;
+    }
+    if (node === editable) {
+        return true;
+    }
+    return isContentEditableAncestor(node);
+}
+
 const QWEB_STYLE_ATTRS = ["t-att-class", "t-attf-class", "t-att-style", "t-attf-style"];
 
 /**
