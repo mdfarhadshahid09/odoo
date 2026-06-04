@@ -21,7 +21,9 @@ export class AttendeeCalendarFilterSection extends CalendarFilterSection {
     * Add a create calendar option to the selection
     */
     async loadSource(request) {
+        console.log("loadSource", this.props.model)
         const resModel = this.props.model.fields[this.section.fieldName].relation;
+        const writeModel = this.props.model.meta.filtersInfo[this.section.fieldName].writeResModel
         const activeIds = this.section.filters.map((f) => f.value);
         const domain = [["id", "not in", activeIds], ["user_has_read_access", "=", true]];
         const records = await this.orm.call(resModel, "name_search", [], {
@@ -36,8 +38,9 @@ export class AttendeeCalendarFilterSection extends CalendarFilterSection {
                 id: result[0],
             },
             label: result[1],
-            onSelect: () => {
-                return this.props.model.createFilter(this.section.fieldName, result[0]);
+            onSelect: async () => {
+                await this.orm.write(writeModel, [result[0]], {"is_filter_active": true});
+                await this.props.model.load();
             },
         }));
 

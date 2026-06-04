@@ -1,12 +1,11 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from urllib.parse import quote
 from uuid import uuid4
 import requests
 import json
 import logging
 
-from odoo import fields
+from odoo import fields, Command
 from odoo.addons.google_calendar.utils.google_calendar import GoogleCalendar
 from odoo.addons.google_calendar.utils.google_event import GoogleEvent
 from odoo.addons.google_account.models.google_service import TIMEOUT
@@ -51,7 +50,7 @@ class GoogleCalendarService:
         calendar_id, primary = calendar_data.get('id'), calendar_data.get('primary')
 
         if primary:
-            primary_calendar = self.google_service.env.user.get_primary_calendar()
+            primary_calendar = self.google_service.env.user.primary_calendar
             if primary_calendar:
                 return primary_calendar
         else:
@@ -59,17 +58,16 @@ class GoogleCalendarService:
             if calendar:
                 return calendar
 
-        new_calendar = self.google_service.env['calendar.calendar'].create({
-            'google_id': None if primary else calendar_id,
-            'name': 'Primary Calendar' if primary else calendar_data.get('summary'),
-            'is_primary': primary,
-            'is_readonly': calendar_data.get('accessRole') != 'owner',
-            'user_id': self.google_service.env.user.id,
-            'color': calendar_data.get('color', 1),
+        return self.google_service.env['calendar.calendar'].create({
+            'google_id': calendar_id,
+            'name': calendar_data.get('summary'),
+            'calendar_users': [Command.create({
+                'user_id': self.google_service.env.user.id,
+                'access_role': calendar_data.get('accessRole') or 'freeBusyReader',
+                'is_filter_active': True,
+                'is_filter_checked': True,
+            })],
         })
-        # Add newly synced calendar to the filters
-        self.google_service.env['calendar.calendar.filter'].create(new_calendar._filter_values())
-        return new_calendar
 
     @requires_auth_token
     def insert_calendar(self, values, token, timeout=TIMEOUT):
@@ -80,20 +78,20 @@ class GoogleCalendarService:
 
     @requires_auth_token
     def patch_calendar(self, calendar, values, token, timeout=TIMEOUT):
-        url = "/calendar/v3/calendars/%s" % self.get_calendar_path(calendar)
+        url = "/calendar/v3/calendars/%s" % calendar
         headers = {'Content-type': 'application/json', 'Authorization': 'Bearer %s' % token}
         self.google_service._do_request(url, json.dumps(values), headers=headers, method='PATCH', timeout=timeout)
 
     @requires_auth_token
     def delete_calendar(self, calendar, token, timeout=TIMEOUT):
-        url = "/calendar/v3/calendars/%s" % self.get_calendar_path(calendar)
+        url = "/calendar/v3/calendars/%s" % calendar
         headers = {'Content-type': 'application/json'}
         params = {'access_token': token}
         self.google_service._do_request(url, params=params, headers=headers, method='DELETE', timeout=timeout)
 
     @requires_auth_token
     def get_events(self, sync_token=None, token=None, event_id=None, calendar=None, search_params=None, timeout=TIMEOUT):
-        url = f"/calendar/v3/calendars/{self.get_calendar_path(calendar)}/events"
+        url = f"/calendar/v3/calendars/{calendar.get_google_path()}/events"
         headers = {'Content-type': 'application/json'}
         params = {'access_token': token}
         if search_params:
@@ -153,10 +151,10 @@ class GoogleCalendarService:
         return items, data
 
     @requires_auth_token
-    def insert(self, values, token=None, calendar=None, timeout=TIMEOUT, need_video_call=True):
+    def insert(self, values, calendar, token=None, timeout=TIMEOUT, need_video_call=True):
         send_updates = self.google_service.env.context.get('send_updates', True)
         url = ("/calendar/v3/calendars/%s/events?conferenceDataVersion=%d&sendUpdates=%s" %
-               (self.get_calendar_path(calendar), 1 if need_video_call else 0, "all" if send_updates else "none"))
+               (calendar, 1 if need_video_call else 0, "all" if send_updates else "none"))
         headers = {'Content-type': 'application/json', 'Authorization': 'Bearer %s' % token}
         if not values.get('id'):
             values['id'] = uuid4().hex
@@ -164,26 +162,26 @@ class GoogleCalendarService:
         return google_values
 
     @requires_auth_token
-    def patch(self, event_id, values, token=None, calendar=None, timeout=TIMEOUT):
+    def patch(self, event_id, values, calendar, token=None, timeout=TIMEOUT):
         # Could be optimized for quota usage. From google docs:
         # 'Note that each patch request consumes three quota units; prefer using a get followed by an update.'
         # https://developers.google.com/workspace/calendar/api/v3/reference/events/patch
         send_updates = self.google_service.env.context.get('send_updates', True)
         url = ("/calendar/v3/calendars/%s/events/%s?sendUpdates=%s&conferenceDataVersion=1" %
-               (self.get_calendar_path(calendar), event_id, "all" if send_updates else "none"))
+               (calendar, event_id, "all" if send_updates else "none"))
         headers = {'Content-type': 'application/json', 'Authorization': 'Bearer %s' % token}
         self.google_service._do_request(url, json.dumps(values), headers, method='PATCH', timeout=timeout)
 
     @requires_auth_token
-    def move(self, event_id, source_id, destination, send_updates, token=None, timeout=TIMEOUT):
+    def move(self, event_id, source, destination, send_updates, token=None, timeout=TIMEOUT):
         url = ("/calendar/v3/calendars/%s/events/%s/move?sendUpdates=%s&destination=%s" %
-               (self.get_calendar_path(source_id), event_id, "all" if send_updates else "none", self.get_calendar_path(destination)))
+               (source, event_id, "all" if send_updates else "none", destination))
         headers = {'Content-type': 'application/json', 'Authorization': 'Bearer %s' % token}
         return self.google_service._do_request(url, headers=headers, method='POST', timeout=timeout)
 
     @requires_auth_token
-    def delete(self, event_id, token=None, calendar=None, timeout=TIMEOUT):
-        url = "/calendar/v3/calendars/%s/events/%s?sendUpdates=all" % (self.get_calendar_path(calendar), event_id)
+    def delete(self, event_id, calendar, token=None, timeout=TIMEOUT):
+        url = "/calendar/v3/calendars/%s/events/%s?sendUpdates=all" % (calendar, event_id)
         headers = {'Content-type': 'application/json'}
         params = {'access_token': token}
         # Delete all events from recurrence in a single request to Google and triggering a single mail.
@@ -199,11 +197,6 @@ class GoogleCalendarService:
             if e.response.status_code not in (410, 403):
                 raise
             _logger.info("Google event %s was already deleted", event_id)
-
-    def get_calendar_path(self, calendar):
-        if isinstance(calendar, str):
-            return quote(calendar, safe='')
-        return 'primary' if not calendar or calendar.is_primary else quote(calendar.google_id, safe='')
 
     #################################
     ##  MANAGE CONNEXION TO GMAIL  ##

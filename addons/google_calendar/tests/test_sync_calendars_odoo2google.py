@@ -28,11 +28,11 @@ class TestSyncCalendarsGoogle2Odoo(TestSyncGoogle):
     @patch_api
     def test_o2g_existing_synced_calendar_calls_patch(self):
         """Editing synchronized calendar must call _google_calendar_patch."""
-        self.organizer_user.get_primary_calendar()._sync_calendars_odoo2google(self.google_service)
-        self.organizer_user.get_primary_calendar().name = 'New Name'
+        self.organizer_user.primary_calendar._sync_calendars_odoo2google(self.google_service)
+        self.organizer_user.primary_calendar.name = 'New Name'
         self.assertGoogleCalendarPatched(
-            self.organizer_user.get_primary_calendar().id,
-            self.organizer_user.get_primary_calendar()._google_values()
+            self.organizer_user.primary_calendar.id,
+            self.organizer_user.primary_calendar._google_values()
         )
 
     @patch_api
@@ -49,7 +49,7 @@ class TestSyncCalendarsGoogle2Odoo(TestSyncGoogle):
         # Move the event and assert that the move was called
         event.calendar_id = self.secondary_calendar
         self.assertGoogleEventMoved(google_id, "primary", self.secondary_calendar.google_id)
-        event.calendar_id = self.organizer_user.get_primary_calendar()
+        event.calendar_id = self.organizer_user.primary_calendar
         self.assertGoogleEventMoved(google_id, self.secondary_calendar.google_id, "primary")
 
     @patch_api
@@ -118,7 +118,7 @@ class TestSyncCalendarsGoogle2Odoo(TestSyncGoogle):
         event.user_id = self.attendee_user
         self.assertGoogleEventDeleted(google_id)
         self.assertFalse(event.google_id)
-        self.assertEqual(event.calendar_id, self.attendee_user.get_primary_calendar())
+        self.assertEqual(event.calendar_id, self.attendee_user.primary_calendar)
 
         # Event should be inserted again
         event._sync_odoo2google(self.google_service)

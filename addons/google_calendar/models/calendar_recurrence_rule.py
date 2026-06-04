@@ -42,7 +42,7 @@ class CalendarRecurrence(models.Model):
                     'active': False,
                     'need_sync': True,
                 }]
-                event.with_user(event._get_event_user())._google_delete(google_service, event.calendar_id, event.google_id)
+                event.with_user(event._get_event_user())._google_delete(google_service, event.calendar_id.get_google_path(), event.google_id)
                 event.google_id = False
         self.env['calendar.event'].with_context(skip_contact_description=True).create(vals)
 

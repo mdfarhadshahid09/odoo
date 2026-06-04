@@ -73,11 +73,6 @@ class ResUsers(models.Model):
 
             return calendars
 
-    def _get_calendars_to_sync(self):
-        sync_domain = (Domain([('is_readonly', '=', False), ('user_id', '=', self.id)]) & (Domain('need_sync', '=', True)
-                     | Domain([('google_id', '=', False), ('is_primary', '=', False)])))
-        return self.env['calendar.calendar'].search(sync_domain)
-
     def _sync_google_calendars(self, calendar_service: GoogleCalendarService):
         # Google -> Odoo
         google_calendar_values = self._sync_calendars_request(calendar_service)
@@ -86,7 +81,8 @@ class ResUsers(models.Model):
 
         # Odoo -> Google
         # Local calendars, which have not yet been synchronized with Google or need to be updated
-        self._get_calendars_to_sync().with_user(self)._sync_calendars_odoo2google(calendar_service)
+        calendars_to_sync = self.writable_calendar_ids.filtered(lambda c: c.need_sync or (not c.google_id and not c.is_primary))
+        calendars_to_sync.with_user(self)._sync_calendars_odoo2google(calendar_service)
 
     def _is_cancelled(self, event, active_events):
         return event.cancelled() and event.id not in active_events
@@ -164,7 +160,7 @@ class ResUsers(models.Model):
 
         # Odoo -> Google
         for calendar in self.calendar_ids:
-            if calendar.is_readonly:
+            if not calendar.user_has_write_access:
                 continue
             full_sync = events_per_calendar.get(calendar.id, {}).get('full_sync', False)
             send_updates = not full_sync

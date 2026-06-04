@@ -6,6 +6,7 @@ from datetime import datetime
 from freezegun import freeze_time
 from unittest.mock import patch
 
+from odoo import Command
 from odoo.addons.google_calendar.models.calendar_calendar import CalendarCalendar
 from odoo.addons.google_calendar.utils.google_calendar_service import GoogleCalendarService
 from odoo.addons.google_account.models.google_service import GoogleService
@@ -83,12 +84,11 @@ class TestSyncGoogle(HttpCase):
                 if token:
                     self._gsync_patch_values[google_id].append((values, kwargs))
 
-        def _mock_move(model, service, event, source_calendar_id, destination_calendar, **kwargs):
+        def _mock_move(model, service, source_calendar, destination_calendar, **kwargs):
             with (google_calendar_token(user_id or model.env.user.sudo()) as token):
                 if token:
-                    destination_id = 'primary' if destination_calendar.is_primary else destination_calendar.google_id
-                    model.last_google_calendar_sync_id = destination_id
-                    self._gsync_moved_ids.append((event.google_id, source_calendar_id, destination_id))
+                    model.last_google_calendar_sync_id = destination_calendar
+                    self._gsync_moved_ids.append((model.google_id, source_calendar, destination_calendar))
 
         def _mock_insert_calendar(model, service, **kwargs):
             with google_calendar_token(user_id or model.env.user.sudo()) as token:
@@ -98,7 +98,7 @@ class TestSyncGoogle(HttpCase):
         def _mock_patch_calendar(model, service, **kwargs):
             with google_calendar_token(user_id or model.env.user.sudo()) as token:
                 if token:
-                    self._gsync_patched_calendar_values[model.id].append(model._google_values())
+                    self._gsync_patched_calendar_values[model.id].append((model._google_values(), kwargs))
 
         with self.env.cr.savepoint(), \
              patch.object(GoogleEventSync, '_google_insert', autospec=True, wraps=GoogleEventSync, side_effect=_mock_insert), \
@@ -218,12 +218,15 @@ class TestSyncGoogle(HttpCase):
             func()
 
     def create_calendar(self, name='Test Calendar', user=False, google_id=False, is_primary=False, need_sync=True, active=True):
-        event_user = user or self.env.user
-        return self.env['calendar.calendar'].with_user(event_user).create({
+        calendar_user = user or self.env.user
+        return self.env['calendar.calendar'].with_user(calendar_user).create({
             'name': name,
             'google_id': google_id or False,
-            'is_primary': is_primary,
             'need_sync': need_sync,
             'active': active,
-            'user_id': event_user.id,
+            'calendar_users': [Command.create({
+                'user_id': calendar_user.id,
+                'access_role': 'owner',
+                'is_primary': is_primary,
+            })]
         })

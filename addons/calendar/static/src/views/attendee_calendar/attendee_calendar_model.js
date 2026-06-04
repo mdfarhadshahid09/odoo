@@ -331,8 +331,30 @@ export class AttendeeCalendarModel extends CalendarModel {
      * @override - fetch the is_primary field for calendar filters
      */
     fetchFilters(resModel, fieldNames) {
-        return super.fetchFilters(resModel, resModel === 'calendar.calendar.user' ?
-            [...fieldNames, 'is_primary'] : fieldNames);
-
+        if (resModel !== 'calendar.calendar.user') {
+            return super.fetchFilters(...arguments);
+        }
+        return this.orm.searchRead(resModel, [["user_id", "=", user.userId], ["is_filter_active", "=", true]], [...fieldNames, 'is_primary']);
+    }
+    /**
+     * @override
+     */
+    async unlinkFilter(fieldName, recordId) {
+        if (fieldName !== 'calendar_id') {
+            return super.unlinkFilter(...arguments);
+        }
+        const info = this.meta.filtersInfo[fieldName];
+        const section = this.data.filterSections[fieldName];
+        if (section) {
+            // remove the filter directly, to provide a direct feedback to the user
+            this.keepLast.add(Promise.resolve());
+            section.filters = section.filters.filter((f) => f.recordId !== recordId);
+        }
+        if (info && info.writeResModel) {
+            // The model holding the filter values also holds other information about user access.
+            // Instead of unlinking the model, we just deactivate the filter.
+            await this.orm.write(info.writeResModel, [recordId], {"is_filter_active": false});
+            await this.debouncedLoad();
+        }
     }
 }

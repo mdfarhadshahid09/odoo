@@ -1,4 +1,5 @@
-from odoo import api, fields, models
+from odoo import api, fields, models, _
+from odoo.exceptions import AccessError
 
 
 class CalendarCalendarUser(models.Model):
@@ -25,3 +26,15 @@ class CalendarCalendarUser(models.Model):
     filter_color = fields.Integer(related='calendar_id.color')
     is_filter_active = fields.Boolean('Active', default=True)
     is_filter_checked = fields.Boolean('Checked', default=True)
+
+    def write(self, vals):
+        blacklisted_vals = {k: v for k, v in vals.items() if k not in self._get_writeable_fields()}
+        if blacklisted_vals and not self.env.su:
+            for record in self:
+                raise AccessError(_("These fields cannot be modified: %s") % ", ".join(blacklisted_vals.keys()))
+
+        return super().write(vals)
+
+    @api.model
+    def _get_writeable_fields(self):
+        return {'is_filter_active', 'is_filter_checked', 'filter_color'}
