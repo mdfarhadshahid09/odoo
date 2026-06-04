@@ -135,6 +135,7 @@ export class CallDebrief extends Component {
     }
 
     async _loadData(props) {
+        const initialResId = props.record.resId;
         this.state.error = "";
         this.state.isPlaying = false;
         this.state.currentSegment = undefined;
@@ -165,8 +166,15 @@ export class CallDebrief extends Component {
         try {
             artifacts = await this.orm.read("mail.call.artifact", artifactIds, fieldsToRead);
         } catch (e) {
+            if (this.props.record.resId !== initialResId) {
+                return;
+            }
             this.state.error = _t("Could not load call recordings");
             console.error(e);
+            return;
+        }
+
+        if (this.props.record.resId !== initialResId) {
             return;
         }
 
@@ -176,6 +184,11 @@ export class CallDebrief extends Component {
 
         const mediaIds = artifacts.flatMap((a) => a.media_id?.[0] ?? []);
         const attachmentData = await this.orm.read("ir.attachment", mediaIds, ["mimetype"]);
+
+        if (this.props.record.resId !== initialResId) {
+            return;
+        }
+
         const mimeMap = Object.fromEntries(attachmentData.map((a) => [a.id, a.mimetype]));
 
         const segments = [];
