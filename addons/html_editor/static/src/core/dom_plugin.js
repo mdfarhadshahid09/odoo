@@ -541,6 +541,18 @@ export class DomPlugin extends Plugin {
                     ) {
                         reference = reference.parentElement;
                         console.log(`=> ref = ${printNode(reference)}`);
+                        if (numberToInsert === 1 && isBlock(reference) && isEmptyBlock(reference)) {
+                            // Will have to be removed later.
+                            reference.before(this.document.createTextNode(""));
+                            const next = reference.previousSibling;
+                            reference.remove();
+                            reference = next;
+                            console.log(
+                                "inserting 1 before an empty block => remove the empty block"
+                            );
+                            console.log(`=> ref = ${printNode(reference)}`);
+                            console.log(`dom: ${printNode(this.editable)}`);
+                        }
                     } else if (
                         nodeSize(node) === 0 &&
                         this.isAtEndOfBlock(reference) &&
@@ -911,6 +923,12 @@ export class DomPlugin extends Plugin {
                 console.log("(ref = split text)");
             }
             return offset === 0 ? node : node.splitText(offset);
+        } else if (!reference) {
+            // Only go deeper once we're working off a previously computed
+            // reference. The first time, just find the actual location where we
+            // want to start inserting.
+            console.log("(ref down one => stop there for the first time)");
+            return node;
         } else if (node.childNodes.length) {
             console.log("(ref go deeper)");
             return this.getInsertionReference(node);
@@ -918,8 +936,9 @@ export class DomPlugin extends Plugin {
             console.log("(ref back)");
             return node;
         } else {
+            console.log("(ref = empty text node before element)");
             // Will have to be removed later.
-            node.append(this.document.createTextNode(""));
+            node.prepend(this.document.createTextNode(""));
             return node.firstChild;
         }
     }
