@@ -1,4 +1,5 @@
 import { useExternalListener, useRef, useSubEnv } from "@web/owl2/utils";
+import { ConversationFilterBar } from "@mail/core/public_web/conversation_filter_bar";
 import { CountryFlag } from "@mail/core/common/country_flag";
 import { Priority } from "@mail/core/common/priority";
 import { ImStatus } from "@mail/core/common/im_status";
@@ -18,6 +19,7 @@ import { DiscussContent } from "./discuss_content";
 
 export class MessagingMenu extends Component {
     static components = {
+        ConversationFilterBar,
         CountryFlag,
         DiscussContent,
         Dropdown,
@@ -27,6 +29,8 @@ export class MessagingMenu extends Component {
     };
     static props = [];
     static template = "mail.MessagingMenu";
+
+    static CONVERSATION_TAB_IDS = ["chat", "channel", "livechat", "whatsapp"];
 
     setup() {
         super.setup();
@@ -38,6 +42,7 @@ export class MessagingMenu extends Component {
         this.state = proxy({
             activeIndex: null,
             adding: false,
+            activeFilterPill: null,
         });
         this.dropdown = useDropdownState();
         this.notificationList = useRef("notification-list");
@@ -151,6 +156,17 @@ export class MessagingMenu extends Component {
         return this.store.menuThreads;
     }
 
+    get filteredThreads() {
+        if (!this.shouldShowConversationPills) {
+            return this.threads;
+        }
+        const pill = this.pills.find((p) => p.id === this.state.activeFilterPill);
+        if (!pill?.filter) {
+            return this.threads;
+        }
+        return this.threads.filter((thread) => pill.filter(thread));
+    }
+
     get visibleStandaloneMessages() {
         const tab = this.store.discuss.activeTab;
         if (tab !== "notification") {
@@ -168,28 +184,74 @@ export class MessagingMenu extends Component {
     get _tabs() {
         return [
             {
-                counter: this.store.discuss.chatCategory.channelsWithCounter.length,
-                icon: "oi oi-users",
-                id: "chat",
-                label: _t("Chats"),
-                sequence: 20,
-            },
-            {
+                icon: "fa fa-comment-o",
+                activeIcon: "fa fa-comment",
+                id: "conversations",
+                label: _t("Conversations"),
+                sequence: 30,
+                counter: this.store.discuss.allCategories.reduce(
+                    (acc, cat) => acc + cat.channelsWithCounter.length,
+                    0
+                ),
                 channelHasUnread: Boolean(this.store.discuss.unreadChannels.length),
-                counter: this.store.discuss.channelCategory.channelsWithCounter.length,
-                icon: "fa fa-hashtag",
-                id: "channel",
-                label: _t("Channels"),
-                sequence: 40,
             },
         ];
     }
 
     get tabs() {
-        return this._tabs.sort((t1, t2) => t1.sequence - t2.sequence);
+        const hiddenInPills = new Set(MessagingMenu.CONVERSATION_TAB_IDS);
+        return this._tabs
+            .filter((t) => !hiddenInPills.has(t.id))
+            .sort((t1, t2) => t1.sequence - t2.sequence);
+    }
+
+    get pills() {
+        const pills = [
+            {
+                id: "all",
+                icon: "fa fa-inbox",
+                label: _t("All"),
+                counter: this.store.discuss.allCategories.reduce(
+                    (acc, cat) => acc + cat.channelsWithCounter.length,
+                    0
+                ),
+            },
+        ];
+        for (const category of this.store.discuss.allCategories) {
+            if (!category.isVisible) {
+                continue;
+            }
+            pills.push({
+                id: category.id,
+                icon: category.icon,
+                label: category.name,
+                counter: category.channelsWithCounter.length,
+                filter: (thread) => thread.channel?.discussAppCategory?.eq(category),
+            });
+        }
+        return pills;
+    }
+
+    get shouldShowConversationPills() {
+        return (
+            this.ui.isSmall &&
+            ["conversations", ...MessagingMenu.CONVERSATION_TAB_IDS].includes(
+                this.store.discuss.activeTab
+            )
+        );
+    }
+
+    onClickPillFilter(pillId) {
+        this.state.activeFilterPill = pillId;
     }
 
     onClickNavTab(tabId) {
+        if (tabId === "conversations") {
+            this.state.activeFilterPill = "all";
+            if (MessagingMenu.CONVERSATION_TAB_IDS.includes(this.store.discuss.activeTab)) {
+                return;
+            }
+        }
         if (this.store.discuss.activeTab === tabId) {
             return;
         }
