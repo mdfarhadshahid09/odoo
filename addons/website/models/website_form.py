@@ -153,10 +153,11 @@ class website_form_model_fields(models.Model):
     @api.ondelete(at_uninstall=False)
     def _check_if_used_in_website_form(self):
         """Prevent field deletion if used in a website form."""
+        self_sudo = self.sudo()
         for field in self:
             for model_name, field_name in self.env['website']._get_html_fields():
                 domain = [(field_name, 'ilike', f'data-model_name="{field.model}"')]
-                records = self.env[model_name].with_context(active_test=False).search(domain)
+                records = self_sudo.env[model_name].with_context(active_test=False).search(domain)
                 for record in records:
                     arch_parsed = html.fromstring(record[field_name])
                     xpath_selector = f'//form[@data-model_name="{field.model}"]//*[@name="{field.name}"]'
