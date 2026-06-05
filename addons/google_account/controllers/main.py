@@ -3,12 +3,10 @@
 
 import json
 import logging
-import requests
 from werkzeug.exceptions import BadRequest
 
 from odoo import http
 from odoo.http import request
-from odoo.addons.google_account.models.google_service import TIMEOUT
 
 _logger = logging.getLogger(__name__)
 
@@ -37,22 +35,13 @@ class GoogleAuth(http.Controller):
             else:
                 raise Warning('No callback field for service <%s>' % service)
 
-            if email := self._get_email_from_google(token=access_token):
-                request.env.user.sudo().google_account_email = email
-
+            self.on_google_auth_success(access_token)
             return request.redirect("%s%s" % (url_return, "?auth_success=True"))
         elif kw.get('error'):
             return request.redirect("%s%s%s" % (url_return, "?error=", kw['error']))
         else:
             return request.redirect("%s%s" % (url_return, "?error=Unknown_error"))
 
-    def _get_email_from_google(self, token=None, timeout=TIMEOUT):
-        headers = {'Content-type': 'application/json'}
-        params = {'access_token': token}
-        url = '/oauth2/v2/userinfo'
-        try:
-            status, mail_info, _ = self.env['google.service']._do_request(url, params, headers, method='GET', timeout=timeout)
-            if status == 200:
-                return mail_info['email']
-        except requests.exceptions.RequestException as e:
-            _logger.error('Error getting google email: %s', e)
+    def on_google_auth_success(self, token):
+        """ Hook, which can be used in overrides to do something when the user has successfully logged in with Google """
+        return

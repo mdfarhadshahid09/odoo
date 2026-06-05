@@ -17,6 +17,7 @@ _logger = logging.getLogger(__name__)
 class ResUsers(models.Model):
     _inherit = 'res.users'
 
+    microsoft_account_email = fields.Char(related='res_users_settings_id.microsoft_account_email', groups='base.group_system')
     microsoft_calendar_sync_token = fields.Char(related='res_users_settings_id.microsoft_calendar_sync_token', groups='base.group_system')
     microsoft_synchronization_stopped = fields.Boolean(related='res_users_settings_id.microsoft_synchronization_stopped', readonly=False, groups='base.group_system')
     microsoft_last_sync_date = fields.Datetime(related='res_users_settings_id.microsoft_last_sync_date', readonly=False, groups='base.group_system')
@@ -126,7 +127,7 @@ class ResUsers(models.Model):
         self.ensure_one()
         self.sudo().microsoft_synchronization_stopped = True
         self.sudo().microsoft_last_sync_date = None
-        self.sudo().microsoft_account_email = False
+        self.res_users_settings_id.sudo().microsoft_account_email = False
 
     def restart_microsoft_synchronization(self):
         self.ensure_one()
