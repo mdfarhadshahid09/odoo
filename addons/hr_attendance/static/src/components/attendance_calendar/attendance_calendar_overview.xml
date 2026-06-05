@@ -2,13 +2,24 @@
 <templates xml:space="preserve">
     <t t-name="hr_attendance.AttendanceCalendarOverview">
         <div class="o_attendance_info_bar">
+            <div t-if="this.state.isCurrentMonth" class="o_attendance_info_card">
+                <strong class="o_attendance_info_label">Today</strong>
+                <div class="o_attendance_info_value text-primary">
+                    <span class="o_attendance_info_number"><t t-out="this.floatTime(this.state.today)"/></span>
+                </div>
+            </div>
+            <div t-if="this.state.isCurrentMonth" class="o_attendance_info_card">
+                <strong class="o_attendance_info_label">Weekly Hours</strong>
+                <div class="o_attendance_info_value text-primary">
+                    <span class="o_attendance_info_number"><t t-out="this.floatTime(this.state.weeklyHours)"/></span>
+                </div>
+            </div>
             <div class="o_attendance_info_card">
-                <strong class="o_attendance_info_label">Worked Time</strong>
+                <strong class="o_attendance_info_label">Monthly Hours</strong>
                 <div class="o_attendance_info_value text-primary">
                     <span class="o_attendance_info_number"><t t-out="this.floatTime(this.state.workedHours)"/></span>
                 </div>
             </div>
-
             <div t-if="this.displayExtraHours" class="o_attendance_info_card">
                 <strong class="o_attendance_info_label">Extra Time</strong>
                 <div class="o_attendance_info_value text-primary">
