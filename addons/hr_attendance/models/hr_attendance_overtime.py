@@ -105,6 +105,10 @@ class HrAttendanceOvertimeLine(models.Model):
             ('employee_id', 'in', self.employee_id.ids),
         ])
 
+    @api.ondelete(at_uninstall=False)
+    def _ondelete_recompute_linked_attendances(self):
+        self._linked_attendances().invalidate_recordset(['linked_overtime_ids'])
+
     def write(self, vals):
         if any(key in vals for key in ['status', 'manual_duration', 'duration']):
             attendances = self._linked_attendances()
