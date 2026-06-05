@@ -42,6 +42,41 @@ import { isHtmlContentSupported } from "@html_editor/core/selection_plugin";
 import { getContent } from "../../tests/_helpers/selection";
 import { isFakeLineBreak } from "@html_editor/utils/dom_state";
 
+const printNode = (node, inContext = true) => {
+    const isEmptyText = (node) =>
+        node.nodeType === Node.TEXT_NODE &&
+        node.textContent.replace(/[\s\u200B\u00A0\uFEFF]/g, "") === "";
+    let content = "";
+    if (node.nodeType === Node.TEXT_NODE) {
+        if (inContext && !node.textContent) {
+            const next = node.nextSibling;
+            const prev = node.previousSibling;
+            if (next && (!isEmptyText(next) || !prev || isEmptyText(prev))) {
+                return `text node before ${printNode(next, false)}`;
+            }
+            if (prev) {
+                return `text node after ${printNode(prev, false)}`;
+            }
+            const parent = node.parentElement;
+            if (parent) {
+                return `text node in ${printNode(parent, false)}`;
+            }
+        }
+        content = `"${node.textContent}"`;
+    } else if (node === this.editable) {
+        content = node.innerHTML;
+    } else {
+        content = node.outerHTML;
+    }
+    return content
+        .replaceAll("\u200B", "\\u200B")
+        .replaceAll("\u00A0", "\\u00A0")
+        .replaceAll("\uFEFF", "\\uFEFF");
+};
+const printNodes = (nodes, asList = false) =>
+    (nodes.length > 0 && asList ? "- " : "") +
+    nodes.map((n) => printNode(n, false)).join(asList ? "\n- " : "");
+
 /**
  * @typedef {Object} DomShared
  * @property { DomPlugin['insert'] } insert
@@ -209,9 +244,24 @@ export class DomPlugin extends Plugin {
             return;
         }
 
+        console.log(
+            "dom:",
+            getContent(this.editable)
+                .replaceAll("\u200B", "\\u200B")
+                .replaceAll("\u00A0", "\\u00A0")
+                .replaceAll("\uFEFF", "\\uFEFF")
+        );
         // Delete any selected content before inserting.
         if (!this.dependencies.selection.getEditableSelection().isCollapsed) {
             this.dependencies.delete.deleteSelection();
+            console.log("deleted the selection");
+            console.log(
+                "dom:",
+                getContent(this.editable)
+                    .replaceAll("\u200B", "\\u200B")
+                    .replaceAll("\u00A0", "\\u00A0")
+                    .replaceAll("\uFEFF", "\\uFEFF")
+            );
         }
 
         // Prepare the content for insertion.
@@ -284,11 +334,14 @@ export class DomPlugin extends Plugin {
         let fragment = this.document.createDocumentFragment();
 
         if (typeof content === "string") {
+            console.log("preparing content for insertion:", content);
             fragment.textContent = content;
         } else {
             if (content.nodeType === Node.ELEMENT_NODE) {
+                console.log(`preparing content for insertion: ${printNode(content)}`);
                 this.processThrough("normalize_processors", content);
             } else {
+                console.log(`preparing content for insertion: ${printNodes(childNodes(content))}`);
                 for (const child of children(content)) {
                     this.processThrough("normalize_processors", child);
                 }
@@ -304,12 +357,25 @@ export class DomPlugin extends Plugin {
         // In case the html inserted is all contained in a single root <p> or
         // <li> tag, we take the all content of the <p> or <li> and avoid
         // inserting the <p> or <li>.
-        if (
-            fragment.childElementCount === 1 &&
-            (this.dependencies.baseContainer.isCandidateForBaseContainer(fragment.firstChild) ||
-                this.shouldUnwrap(fragment.firstChild))
-        ) {
-            fragment.replaceChildren(...childNodes(fragment.firstElementChild));
+        if (fragment.childElementCount === 1) {
+            console.log("fragment has only one child element");
+            const isCandidate = this.dependencies.baseContainer.isCandidateForBaseContainer(
+                fragment.firstChild
+            );
+            if (isCandidate) {
+                console.log("the fragment's first child is candidate for base container");
+            }
+            const shouldUnwrap = this.shouldUnwrap(fragment.firstChild);
+            if (shouldUnwrap) {
+                console.log("the fragment's first child should be unwrapped");
+            }
+            if (isCandidate || shouldUnwrap) {
+                fragment.replaceChildren(...childNodes(fragment.firstElementChild));
+                console.log("=> unwrap the first element child");
+                console.log(`=> fragment: ${printNodes(childNodes(fragment))}`);
+            } else {
+                console.log("do nothing about it");
+            }
         }
 
         // Fill empty edge blocks to insert
@@ -322,9 +388,12 @@ export class DomPlugin extends Plugin {
             !!closestElement(node, "[contenteditable]")?.contentEditable === "false";
         for (const leaf of [firstLeaf(fragment), lastLeaf(fragment)]) {
             if (isBlock(leaf) && !isInNonEditable(leaf)) {
+                console.log(`filling empty leaf: ${printNode(leaf)}`);
                 fillEmpty(leaf);
             }
         }
+
+        console.log("DONE PREPARING");
 
         return childNodes(fragment);
     }
@@ -413,40 +482,6 @@ export class DomPlugin extends Plugin {
      * @returns {Node[]}
      */
     insertPreparedContent(nodesToInsert) {
-        const printNode = (node, inContext = true) => {
-            const isEmptyText = (node) =>
-                node.nodeType === Node.TEXT_NODE &&
-                node.textContent.replace(/[\s\u200B\u00A0\uFEFF]/g, "") === "";
-            let content = "";
-            if (node.nodeType === Node.TEXT_NODE) {
-                if (inContext && !node.textContent) {
-                    const next = node.nextSibling;
-                    const prev = node.previousSibling;
-                    if (next && (!isEmptyText(next) || !prev || isEmptyText(prev))) {
-                        return `text node before ${printNode(next, false)}`;
-                    }
-                    if (prev) {
-                        return `text node after ${printNode(prev, false)}`;
-                    }
-                    const parent = node.parentElement;
-                    if (parent) {
-                        return `text node in ${printNode(parent, false)}`;
-                    }
-                }
-                content = `"${node.textContent}"`;
-            } else if (node === this.editable) {
-                content = node.innerHTML;
-            } else {
-                content = node.outerHTML;
-            }
-            return content
-                .replaceAll("\u200B", "\\u200B")
-                .replaceAll("\u00A0", "\\u00A0")
-                .replaceAll("\uFEFF", "\\uFEFF");
-        };
-        const printNodes = (nodes, asList = false) =>
-            (nodes.length > 0 && asList ? "- " : "") +
-            nodes.map((n) => printNode(n, false)).join(asList ? "\n- " : "");
         const insertedContent = [];
         const numberToInsert = nodesToInsert.length;
         console.log(`nodes to insert:\n${printNodes(nodesToInsert, true)}`);
@@ -648,15 +683,9 @@ export class DomPlugin extends Plugin {
             reference.remove();
         }
         // TODO: properly remove any created empty element by reference.
-        if (
-            isShrunkBlock(reference) ||
-            // The insertContent.some can probably go?
-            (isEmptyBlock(reference) && !insertedContent.some((n) => reference.contains(n)))
-        ) {
+        if (isShrunkBlock(reference)) {
             // We replace the block with the new one.
-            console.log(
-                `reference is ${isShrunkBlock(reference) ? "shrunk" : "empty"} block => remove`
-            );
+            console.log(`reference is shrunk block => remove`);
             reference.remove();
         } else if (
             reference.nodeType === Node.ELEMENT_NODE &&
