@@ -52,93 +52,9 @@ export class PosData {
         await this.initializeDeviceIdentifier();
         await this.intializeDataRelation();
 
-        this.initWebRtcSync();
-
         browser.addEventListener("online", () => this.checkConnectivity());
         browser.addEventListener("offline", () => this.checkConnectivity());
         this.bus.addEventListener("BUS:CONNECT", this.reconnectWebSocket.bind(this));
-    }
-
-    initWebRtcSync() {
-        this.ignoredSyncs = new Set();
-        this._syncQueue = Promise.resolve();
-
-        this.webrtc.register("sync", (from, payload) => {
-            this._syncQueue = this._syncQueue
-                .catch(() => {})
-                .then(() => this._handleSync(from, payload));
-        });
-
-        const watchedEvents = ["update", "create", "delete"];
-        const watchedModels = [...this.opts.dynamicModels, "product.product", "product.template"];
-
-        for (const model of watchedModels) {
-            for (const event of watchedEvents) {
-                this.models[model].addEventListener(event, (params) => {
-                    if (this.ignoredSyncs.has(params.syncId)) {
-                        return;
-                    }
-
-                    const ids = params.ids || [params.id];
-                    const data = ids.map(
-                        (id) => this.models[model].get(id)?.serializeForIndexedDB() || { id }
-                    );
-                    this.webrtc.pushMessage("sync", [{ event, model, data }], {
-                        group: "terminal",
-                    });
-                    this.webrtc.debounceSendMessages();
-                });
-            }
-        }
-    }
-
-    async _handleSync(from, payload) {
-        const syncId = this.models.generateSyncId();
-        this.ignoredSyncs.add(syncId);
-
-        const recordsByModel = {};
-        const deletionsByModel = {};
-
-        try {
-            for (const sync of payload) {
-                const { event, model, data: records } = sync;
-
-                recordsByModel[model] ||= {};
-                deletionsByModel[model] ||= new Set();
-
-                for (const record of records) {
-                    if (event === "create") {
-                        recordsByModel[model][record.id] ||= record;
-                    } else if (event === "update") {
-                        recordsByModel[model][record.id] = record;
-                    } else if (event === "delete") {
-                        delete recordsByModel[model][record.id];
-                        deletionsByModel[model].add(record.id);
-                    }
-                }
-            }
-
-            const data = {};
-            for (const [model, records] of Object.entries(recordsByModel)) {
-                data[model] = Object.values(records);
-            }
-
-            const missing = await this.missingRecursive(data);
-            await this.models.loadConnectedData(missing, []);
-
-            for (const [model, idsSet] of Object.entries(deletionsByModel)) {
-                const ids = [...idsSet];
-                const records = this.models[model].readMany(ids).filter(Boolean);
-                if (records.length) {
-                    this.models[model].deleteMany(records, { silent: true });
-                }
-            }
-        } finally {
-            this.models.clearSyncId();
-            queueMicrotask(() => {
-                this.ignoredSyncs.delete(syncId);
-            });
-        }
     }
 
     async initializeDeviceIdentifier() {
@@ -586,43 +502,124 @@ export class PosData {
     }
 
     initListeners() {
-        for (const dynamicModel of this.opts.dynamicModels) {
-            if (!this.models[dynamicModel]) {
-                continue;
-            }
+        const dynamicModels = this.opts.dynamicModels;
+        const relationModels = Object.keys(this.relations);
+        this.ignoredSyncs = new Set();
+        this._syncQueue = Promise.resolve();
 
-            this.models[dynamicModel].addEventListener(
-                "update",
-                this.debouncedSynchronizeLocalDataInIndexedDB.bind(this)
-            );
+        this.webrtc.register("sync", (from, payload) => {
+            this._syncQueue = this._syncQueue
+                .catch(() => {})
+                .then(() => this._handleSync(from, payload));
+        });
+
+        for (const model of relationModels) {
+            this.webrtcListener(model);
+            if (dynamicModels.includes(model)) {
+                this.dynamicModelListener(model);
+            } else {
+                this.staticModelListener(model);
+            }
         }
+    }
 
-        const ignore = Object.keys(this.opts.databaseTable);
-        for (const model of Object.keys(this.relations)) {
-            if (ignore.includes(model)) {
-                continue;
-            }
-
-            this.models[model].addEventListener("delete", (params) => {
-                this.indexedDB.delete(model, [params.key]);
-            });
-
-            this.models[model].addEventListener("update", (params) => {
-                const record = this.models[model].get(params.id)?.raw;
-                if (!record) {
-                    return; // the record may be deleted
+    webrtcListener(model) {
+        const watchedEvents = ["update", "create", "delete"];
+        for (const event of watchedEvents) {
+            this.models[model].addEventListener(event, (params) => {
+                if (this.ignoredSyncs.has(params.syncId)) {
+                    return;
                 }
-                for (const [key, value] of Object.entries(record)) {
-                    if (value instanceof Base) {
-                        record[key] = value.id;
-                    } else if (Array.isArray(value) && value[0] instanceof Base) {
-                        record[key] = value.map((v) => v.id);
+
+                const ids = params.ids || [params.id];
+                const data = ids.map(
+                    (id) => this.models[model].get(id)?.serializeForIndexedDB() || { id }
+                );
+                this.webrtc.pushMessage("sync", [{ event, model, data }], {
+                    group: "terminal",
+                });
+                this.webrtc.debounceSendMessages();
+            });
+        }
+    }
+
+    async _handleSync(from, payload) {
+        const syncId = this.models.generateSyncId();
+        this.ignoredSyncs.add(syncId);
+
+        const recordsByModel = {};
+        const deletionsByModel = {};
+
+        try {
+            for (const sync of payload) {
+                const { event, model, data: records } = sync;
+
+                recordsByModel[model] ||= {};
+                deletionsByModel[model] ||= new Set();
+
+                for (const record of records) {
+                    if (event === "create") {
+                        recordsByModel[model][record.id] ||= record;
+                    } else if (event === "update") {
+                        recordsByModel[model][record.id] = record;
+                    } else if (event === "delete") {
+                        delete recordsByModel[model][record.id];
+                        deletionsByModel[model].add(record.id);
                     }
                 }
+            }
 
-                this.synchronizeServerDataInIndexedDB({ [model]: [record] });
+            const data = {};
+            for (const [model, records] of Object.entries(recordsByModel)) {
+                data[model] = Object.values(records);
+            }
+
+            const preloadData = await this.preLoadData(data);
+            const missing = await this.missingRecursive(preloadData);
+            this.models.loadConnectedData(missing, []);
+
+            for (const [model, idsSet] of Object.entries(deletionsByModel)) {
+                const ids = [...idsSet];
+                const records = this.models[model].readMany(ids).filter(Boolean);
+                if (records.length) {
+                    this.models[model].deleteMany(records, { silent: true });
+                }
+            }
+        } finally {
+            this.models.clearSyncId();
+            queueMicrotask(() => {
+                this.ignoredSyncs.delete(syncId);
             });
         }
+    }
+
+    dynamicModelListener(model) {
+        this.models[model].addEventListener(
+            "update",
+            this.debouncedSynchronizeLocalDataInIndexedDB.bind(this)
+        );
+    }
+
+    staticModelListener(model) {
+        this.models[model].addEventListener("delete", (params) => {
+            this.indexedDB.delete(model, [params.key]);
+        });
+
+        this.models[model].addEventListener("update", (params) => {
+            const record = this.models[model].get(params.id)?.raw;
+            if (!record) {
+                return; // the record may be deleted
+            }
+            for (const [key, value] of Object.entries(record)) {
+                if (value instanceof Base) {
+                    record[key] = value.id;
+                } else if (Array.isArray(value) && value[0] instanceof Base) {
+                    record[key] = value.map((v) => v.id);
+                }
+            }
+
+            this.synchronizeServerDataInIndexedDB({ [model]: [record] });
+        });
     }
 
     async execute({
