@@ -20,7 +20,6 @@ import {
     isPhrasingContent,
     isProtected,
     isProtecting,
-    isTangible,
     isVisibleTextNode,
     listElementSelector,
 } from "@html_editor/utils/dom_info";
@@ -857,15 +856,10 @@ export class ListPlugin extends Plugin {
             isBlock(nodeToInsert) &&
             !allowsParagraphRelatedElements(reference) &&
             isListItemElement(reference.parentElement) &&
-            isBlock(nodeToInsert) &&
             this.dependencies.split.isUnsplittable(nodeToInsert)
         ) {
             const br = document.createElement("br");
-            if (isEmptyBlock(reference) || !isTangible(reference)) {
-                reference.before(br);
-            } else {
-                reference.after(br);
-            }
+            reference.before(br);
         }
     }
     processNodeToInsert(nodeToInsert, reference) {
