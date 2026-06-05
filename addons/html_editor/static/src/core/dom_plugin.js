@@ -1,6 +1,7 @@
 import { Plugin } from "../plugin";
 import { closestBlock, isBlock } from "../utils/blocks";
 import {
+    cleanTrailingBR,
     fillEmpty,
     fillShrunkPhrasingParent,
     makeContentsInline,
@@ -22,6 +23,9 @@ import {
     isVisible,
     getDeepestEditablePosition,
     isEditionBoundary,
+    isProtecting,
+    isProtected,
+    isUnprotecting,
 } from "../utils/dom_info";
 import {
     childNodes,
@@ -29,6 +33,7 @@ import {
     closestElement,
     descendants,
     firstLeaf,
+    getConnectedParents,
     lastLeaf,
 } from "../utils/dom_traversal";
 import { FONT_SIZE_CLASSES, TEXT_STYLE_CLASSES } from "../utils/formatting";
@@ -40,7 +45,6 @@ import {
 } from "@html_editor/utils/base_container";
 import { isHtmlContentSupported } from "@html_editor/core/selection_plugin";
 import { getContent } from "../../tests/_helpers/selection";
-import { isFakeLineBreak } from "@html_editor/utils/dom_state";
 
 const printNode = (node, inContext = true) => {
     const isEmptyText = (node) =>
@@ -279,17 +283,15 @@ export class DomPlugin extends Plugin {
 
         // Clean up.
 
-        // TODO AGE: see if we can do without adding these BR of remove them as
-        // soon as they're not useful anymore.
-        // for (const parent of getConnectedParents(insertedContent)) {
-        //     if (
-        //         !isProtecting(parent) &&
-        //         !(isProtected(parent) && !isUnprotecting(parent)) &&
-        //         parent.isContentEditable
-        //     ) {
-        //         cleanTrailingBR(parent);
-        //     }
-        // }
+        for (const parent of getConnectedParents(insertedContent)) {
+            if (
+                !isProtecting(parent) &&
+                !(isProtected(parent) && !isUnprotecting(parent)) &&
+                parent.isContentEditable
+            ) {
+                cleanTrailingBR(parent);
+            }
+        }
 
         // Restore the cursor.
 
@@ -634,15 +636,6 @@ export class DomPlugin extends Plugin {
                     node = this.processThrough("node_to_insert_processors", node, reference);
                     this.trigger("on_will_insert_node_handlers", node, reference);
                     const block = closestBlock(reference);
-                    const wasEmptyBlock = isEmptyBlock(block);
-                    const wasFakeLineBreak =
-                        reference.nodeName === "BR" && isFakeLineBreak(reference);
-                    const fakeLineBreak =
-                        (wasFakeLineBreak && reference) ||
-                        (wasEmptyBlock &&
-                            descendants(block).find(
-                                (n) => n.nodeName === "BR" && isFakeLineBreak(n)
-                            ));
                     const wasShrunkBlock = reference === block && isShrunkBlock(block);
                     // Maybe instead check if reference is a fakelinebreak and
                     // if so remove it afterwards? Not sure that would be
@@ -668,24 +661,6 @@ export class DomPlugin extends Plugin {
                             )}`
                         );
                         console.log(`=> ref = ${printNode(reference)}`);
-                    } else if (
-                        (fakeLineBreak && wasEmptyBlock && !isEmptyBlock(block)) ||
-                        (wasFakeLineBreak && isVisible(node))
-                    ) {
-                        const wasReference = reference === fakeLineBreak;
-                        fakeLineBreak.remove();
-                        console.log(`fake linebreak removed => dom: ${printNode(this.editable)}`);
-                        if (wasReference) {
-                            if (!node.nextSibling) {
-                                // Will have to be removed later.
-                                node.after(this.document.createTextNode(""));
-                            }
-                            reference = node.nextSibling;
-                            console.log(
-                                `${actionIndex++}) reference was fake linebreak made visible`
-                            );
-                            console.log(`=> ref = ${printNode(reference)}`);
-                        }
                     }
                     insertedContent.push(node);
                 }
