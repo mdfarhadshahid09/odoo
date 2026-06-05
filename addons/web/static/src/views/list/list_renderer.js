@@ -736,6 +736,11 @@ export class ListRenderer extends Component {
         }
     }
 
+    get someSelected() {
+        const list = this.props.list;
+        return list.selection.length > 0 && list.selection.length < list.records.length;
+    }
+
     computeAggregates() {
         let values;
         if (this.props.list.selection.length) {
@@ -2071,6 +2076,9 @@ export class ListRenderer extends Component {
                 break;
             case "shift":
                 this.shiftKeyedRecord = record;
+                break;
+            case "escape":
+                this.props.list.unselectAll();
                 break;
             case "enter":
                 if (!group && !record) {
