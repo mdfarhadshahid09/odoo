@@ -42,6 +42,7 @@ export class SelectMany2X extends Component {
         message: { type: String, optional: true },
         create: { type: Function, optional: true },
         nullText: { type: String, optional: true },
+        displayField: { type: String, optional: true },
     };
     static defaultProps = {
         fields: [],
@@ -49,6 +50,7 @@ export class SelectMany2X extends Component {
         limit: 5,
         closeOnEnterKey: true,
         message: _t("Choose a record..."),
+        displayField: "display_name",
     };
     static components = { SelectMenu, SelectMany2XCreate };
 
@@ -92,7 +94,7 @@ export class SelectMany2X extends Component {
         this.onNavigatedAway();
     }
     searchInvalidationKey(props) {
-        return JSON.stringify([props.model, props.fields, props.domain]);
+        return JSON.stringify([props.model, props.fields, props.domain, props.displayField]);
     }
     searchMore(searchValue) {
         this.state.limit += this.props.limit;
@@ -116,13 +118,13 @@ export class SelectMany2X extends Component {
         const results = await this.cachedModel.ormRead(
             this.props.model,
             tuples.map(([id, _name]) => id),
-            [...new Set(this.props.fields).add("display_name").add("name")]
+            [...new Set(this.props.fields).add(this.props.displayField).add("name")]
         );
         if (this.props.nullText && (!results.length || results[0].id)) {
             results.unshift({
                 id: 0,
                 name: this.props.nullText,
-                display_name: this.props.nullText,
+                [this.props.displayField]: this.props.nullText,
             });
         }
         this.state.searchResults = results;
