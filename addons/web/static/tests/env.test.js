@@ -187,7 +187,7 @@ test(`mountComponent creates an env and sets the application as root when no env
         static template = xml`Root`;
         static props = ["*"];
     }
-    const app = await mountComponent(Root, getFixture());
+    const app = await mountComponent(Root, getFixture);
     after(() => {
         delete odoo.__WOWL_DEBUG__;
     });
@@ -215,7 +215,7 @@ test(`mountComponent uses the env when provided and doesn't start the services`,
         static props = ["*"];
     }
 
-    const app = await mountComponent(Root, getFixture(), { env });
+    const app = await mountComponent(Root, getFixture, { env });
     expect.verifySteps([]);
     expect(app.env.services).toBe(env.services);
     expect(odoo.__WOWL_DEBUG__).toBe(undefined);
@@ -228,7 +228,7 @@ test(`mountComponent: can pass props to the root component`, async () => {
         static props = ["*"];
     }
 
-    await mountComponent(Root, getFixture(), { props: { text: "text from props" } });
+    await mountComponent(Root, getFixture, { props: { text: "text from props" } });
     after(() => {
         delete odoo.__WOWL_DEBUG__;
     });

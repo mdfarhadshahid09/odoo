@@ -1,9 +1,7 @@
-import { App } from "@odoo/owl";
+import { useApp } from "@odoo/owl";
 
 import { browser } from "@web/core/browser/browser";
-import { appTranslateFn } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
-import { getTemplate } from "@web/core/templates";
 
 const DEFAULT_ID = Symbol("default");
 
@@ -15,8 +13,16 @@ export const mailPopoutService = {
     async addAssets(window) {},
 
     start(env) {
+        const app = useApp();
         /**
-         * @type {Map<any, { externalWindow: Window|null, hooks: { beforePopout?: Function, afterPopoutClosed?: Function, app: App } }>}
+         * @type {Map<any, {
+         *  externalWindow: Window | null;
+         *  hooks: {
+         *      beforePopout?: Function;
+         *      afterPopoutClosed?: Function;
+         *  };
+         *  root?: import("@odoo/owl").Root;
+         * }>}
          */
         const popouts = new Map();
 
@@ -24,7 +30,7 @@ export const mailPopoutService = {
          * Reset the external window to its initial state:
          * - Reset the external window header from main window (for appropriate title and other meta data)
          * - clear the external window's document body
-         * - destroy the current app mounted on the window
+         * - destroy the current root mounted on the window
          * @param {any} id - The ID of the popout instance to reset
          * @param {Object} [options]
          * @param {Boolean} [options.useAlternativeAssets]
@@ -44,9 +50,9 @@ export const mailPopoutService = {
                 }
                 doc.body = doc.createElement("body");
             }
-            if (popout.app) {
-                popout.app.destroy();
-                popout.app = null;
+            if (popout.root) {
+                popout.root.destroy();
+                popout.root = null;
             }
         }
 
@@ -119,15 +125,8 @@ export const mailPopoutService = {
                  */
                 pipWindow: externalWindow,
             });
-            popout.app = new App({
-                name: "Popout",
-                getTemplate,
-                translatableAttributes: ["data-tooltip"],
-                translateFn: appTranslateFn,
-            });
-            popout.app
-                .createRoot(component, { env: rootEnv, props })
-                .mount(externalWindow.document.body);
+            popout.root = app.createRoot(component, { env: rootEnv, props });
+            popout.root.mount(externalWindow.document.body);
             return externalWindow;
         }
 
@@ -151,13 +150,8 @@ export const mailPopoutService = {
                 pollClosedWindow(id);
             }
             reset(id);
-            popout.app = new App({
-                name: "Popout",
-                getTemplate,
-                translatableAttributes: ["data-tooltip"],
-                translateFn: appTranslateFn,
-            });
-            popout.app.createRoot(component, { env, props }).mount(externalWindow.document.body);
+            popout.root = app.createRoot(component, { env, props });
+            popout.root.mount(externalWindow.document.body);
             return externalWindow;
         }
 

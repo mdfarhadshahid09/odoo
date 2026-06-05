@@ -1,9 +1,11 @@
-import { App, whenReady } from "@odoo/owl";
-import { getTemplate } from "@web/core/templates";
 import { DocClient } from "@api_doc/doc_client";
+import { mountComponent } from "@web/env";
 
-export async function startDocClient() {
-    await whenReady();
-    const app = new App({ getTemplate });
-    app.createRoot(DocClient).mount(document.body);
+export function startDocClient() {
+    return mountComponent(DocClient, () => document.body, {
+        name: "Odoo API Documentation",
+        env: {
+            services: {}, // prevents starting services
+        },
+    });
 }

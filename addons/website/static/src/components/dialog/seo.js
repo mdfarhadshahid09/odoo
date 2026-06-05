@@ -1,18 +1,18 @@
-import { reactive, useLayoutEffect, useRef, useState } from "@web/owl2/utils";
-import { _t } from "@web/core/l10n/translation";
 import { deduceURLfromText } from "@html_editor/main/link/utils";
-import { pyToJsLocale, jsToPyLocale } from "@web/core/l10n/utils";
-import { htmlToTextContentInline } from "@mail/utils/common/format";
-import { rpc } from "@web/core/network/rpc";
-import { escapeRegExp } from "@web/core/utils/strings";
-import { useService, useAutofocus } from "@web/core/utils/hooks";
-import { isVisible } from "@web/core/utils/ui";
-import { CheckBox } from "@web/core/checkbox/checkbox";
 import { MediaDialog } from "@html_editor/main/media/media_dialog/media_dialog";
 import { getMimetype } from "@html_editor/utils/image";
-import { WebsiteDialog } from "./dialog";
-import { Component, onMounted, onWillStart } from "@odoo/owl";
+import { htmlToTextContentInline } from "@mail/utils/common/format";
+import { Component, onMounted, onWillStart, useApp } from "@odoo/owl";
+import { CheckBox } from "@web/core/checkbox/checkbox";
+import { _t } from "@web/core/l10n/translation";
+import { jsToPyLocale, pyToJsLocale } from "@web/core/l10n/utils";
+import { rpc } from "@web/core/network/rpc";
+import { useAutofocus, useService } from "@web/core/utils/hooks";
+import { escapeRegExp } from "@web/core/utils/strings";
+import { isVisible } from "@web/core/utils/ui";
+import { reactive, useLayoutEffect, useRef, useState } from "@web/owl2/utils";
 import wUtils from "@website/js/utils";
+import { WebsiteDialog } from "./dialog";
 
 // This replaces \b, because accents(e.g. à, é) are not seen as word boundaries.
 // Javascript \b is not unicode aware, and words beginning or ending by accents won't match \b
@@ -679,6 +679,7 @@ export class BrokenLink extends Component {
     };
 
     setup() {
+        const app = useApp();
         this.website = useService("website");
         this.urlInputRef = useRef("url-input");
         this.link = this.props.link;
@@ -701,8 +702,8 @@ export class BrokenLink extends Component {
                 };
                 const unmountAutocompleteWithPages = wUtils.autocompleteWithPages(
                     input,
-                    options,
-                    this.env
+                    app,
+                    options
                 );
                 return () => unmountAutocompleteWithPages();
             },

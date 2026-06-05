@@ -1,4 +1,4 @@
-import { App, EventBus } from "@odoo/owl";
+import { App, EventBus, getScope, Scope, whenReady } from "@odoo/owl";
 import { SERVICES_METADATA } from "@web/core/utils/hooks";
 import { registry } from "@web/core/registry";
 import { getTemplate } from "@web/core/templates";
@@ -64,9 +64,10 @@ let startServicesPromise = null;
  * each service dependencies are properly fulfilled.
  *
  * @param {OdooEnv} env
+ * @param {App} app
  * @returns {Promise<void>}
  */
-export async function startServices(env) {
+export async function startServices(env, app) {
     // Wait for all synchronous code so that if new services that depend on
     // one another are added to the registry, they're all present before we
     // start them regardless of the order they're added to the registry.
@@ -89,15 +90,20 @@ export async function startServices(env) {
             const namedService = Object.assign(Object.create(service), { name });
             toStart.set(name, namedService);
         } else {
-            await _startServices(env, toStart);
+            await _startServices(env, app, toStart);
         }
     });
-    await _startServices(env, toStart);
+    await _startServices(env, app, toStart);
 }
 
-async function _startServices(env, toStart) {
+/**
+ * @param {OdooEnv} env
+ * @param {App} app
+ * @param {Map<string, any>} toStart
+ */
+async function _startServices(env, app, toStart) {
     if (startServicesPromise) {
-        return startServicesPromise.then(() => _startServices(env, toStart));
+        return startServicesPromise.then(() => _startServices(env, app, toStart));
     }
     const services = env.services;
     for (const [name, service] of serviceRegistry.getEntries()) {
@@ -119,7 +125,8 @@ async function _startServices(env, toStart) {
             if (name in services) {
                 continue;
             }
-            const value = service.start(env, dependencies);
+            const scope = getScope() || new Scope(app);
+            const value = scope.run(() => service.start(env, dependencies));
             if ("async" in service) {
                 SERVICES_METADATA[name] = service.async;
             }
@@ -218,33 +225,40 @@ export const globalValues = {
  * created and the services will be started, it will also be set as the root
  * in `__WOWL_DEBUG__`
  *
- * @param {import("@odoo/owl").Component} component the component to mount
- * @param {HTMLElement} target the HTML element in which to mount the app
- * @param {Partial<ConstructorParameters<typeof App>[1]>} [appConfig] object
+ * @template {import("@odoo/owl").ComponentConstructor} C
+ * @param {C} Root the component class to mount
+ * @param {() => HTMLElement} getTarget the HTML element in which to mount the app
+ * @param {Parameters<import("@odoo/owl").mount<C>>[2]} [config] object
  *  containing a (partial) config for the app.
  */
-export async function mountComponent(component, target, appConfig = {}) {
-    let { env } = appConfig;
-    const isRoot = !env;
-    if (isRoot) {
-        env = await makeEnv();
-        await startServices(env);
-    }
+export async function mountComponent(Root, getTarget, config = {}) {
+    const isRoot = !config.env?.services;
+    const env = isRoot ? Object.assign(makeEnv(), config.env) : config.env;
     const app = new App({
         env,
         getTemplate,
         dev: env.debug || session.test_mode,
         warnIfNoStaticProps: !session.test_mode,
-        name: component.constructor.name,
+        name: Root.name,
         translatableAttributes: ["data-tooltip"],
         translateFn: appTranslateFn,
         customDirectives,
         globalValues,
-        ...appConfig,
+        ...config,
     });
-    const root = await app.createRoot(component, { ...appConfig, env }).mount(target);
+
+    if (isRoot) {
+        await startServices(env, app);
+    }
+
+    await whenReady();
+    const root = app.createRoot(Root, { ...config, env });
+    await root.mount(getTarget());
+
     if (isRoot) {
         odoo.__WOWL_DEBUG__ = { root };
+        odoo.isReady = true;
     }
+
     return app;
 }

@@ -3,7 +3,7 @@ import { useService, useAutofocus } from "@web/core/utils/hooks";
 import { useNestedSortable } from "@web/core/utils/nested_sortable";
 import wUtils from "@website/js/utils";
 import { WebsiteDialog } from "./dialog";
-import { Component, onWillStart, useEffect } from "@odoo/owl";
+import { Component, onWillStart, useApp, useEffect } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { rpc } from "@web/core/network/rpc";
 import { isEmail } from "@web/core/utils/strings";
@@ -70,6 +70,7 @@ export class MenuDialog extends Component {
     };
 
     setup() {
+        const app = useApp();
         this.website = useService("website");
         this.title = this.props.isMegaMenu ? _t("Mega menu item") : _t("Menu item");
         useAutofocus();
@@ -109,8 +110,8 @@ export class MenuDialog extends Component {
                 };
                 const unmountAutocompleteWithPages = wUtils.autocompleteWithPages(
                     input,
-                    options,
-                    this.env
+                    app,
+                    options
                 );
                 return () => unmountAutocompleteWithPages();
             },

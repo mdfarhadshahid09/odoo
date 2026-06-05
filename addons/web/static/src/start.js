@@ -1,12 +1,12 @@
-import { mountComponent } from "./env";
-import { localization } from "@web/core/l10n/localization";
-import { session } from "@web/session";
+import { Component } from "@odoo/owl";
 import { hasTouch } from "@web/core/browser/feature_detection";
+import { localization } from "@web/core/l10n/localization";
 import { user } from "@web/core/user";
-import { Component, whenReady } from "@odoo/owl";
+import { session } from "@web/session";
+import { _t } from "./core/l10n/translation";
 import { rpc } from "./core/network/rpc";
 import { RPCCache } from "./core/network/rpc_cache";
-import { _t } from "./core/l10n/translation";
+import { mountComponent } from "./env";
 
 // Chrome iOS wraps some text nodes (like measures, email...)
 // with a `<chrome_annotation>` tag, which breaks OWL rendering.
@@ -37,9 +37,9 @@ export async function startWebClient(Webclient) {
         rpc.setCache(new RPCCache("rpc", session.registry_hash, session.browser_cache_secret));
     }
 
-    await whenReady();
-    const app = await mountComponent(Webclient, document.body, { name: "Odoo Web Client" });
-    const { env } = app;
+    const { env } = await mountComponent(Webclient, () => document.body, {
+        name: "Odoo Web Client",
+    });
     Component.env = env;
 
     if (!window.isSecureContext) {
@@ -63,6 +63,4 @@ export async function startWebClient(Webclient) {
     if (hasTouch()) {
         classList.add("o_touch_device");
     }
-    // delete odoo.debug; // FIXME: some legacy code rely on this
-    odoo.isReady = true;
 }
