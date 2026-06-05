@@ -362,19 +362,24 @@ export class DomPlugin extends Plugin {
             const isCandidate = this.dependencies.baseContainer.isCandidateForBaseContainer(
                 fragment.firstChild
             );
+            let shouldUnwrap = false;
             if (isCandidate) {
                 console.log("the fragment's first child is candidate for base container");
-            }
-            const shouldUnwrap = this.shouldUnwrap(fragment.firstChild);
-            if (shouldUnwrap) {
-                console.log("the fragment's first child should be unwrapped");
+            } else {
+                console.log("the fragment's first child is NOT candidate for base container");
+                shouldUnwrap = this.loggedShouldUnwrap(fragment.firstChild);
+                if (shouldUnwrap) {
+                    console.log("the fragment's first child should be unwrapped");
+                }
             }
             if (isCandidate || shouldUnwrap) {
                 fragment.replaceChildren(...childNodes(fragment.firstElementChild));
                 console.log("=> unwrap the first element child");
                 console.log(`=> fragment: ${printNodes(childNodes(fragment))}`);
             } else {
-                console.log("do nothing about it");
+                console.log(
+                    "the fragment's first child is not candidate for base container and it shouldn't be unwrapped"
+                );
             }
         }
 
@@ -984,6 +989,115 @@ export class DomPlugin extends Plugin {
             // should not be unwrapped.
             !isEditionBoundary(selection.anchorNode, this.editable)
         );
+    }
+
+    /**
+     * Decide whether an inserted block wrapper can be removed and its contents
+     * merged into the current block. This preserves natural editing behavior
+     * such as pasting a paragraph into the middle of another paragraph without
+     * creating nested/duplicated paragraph wrappers.
+     *
+     * @param {Node} node
+     * @returns { boolean }
+     */
+    loggedShouldUnwrap(node) {
+        const selection = this.dependencies.selection.getEditableSelection();
+        const block = closestBlock(selection.anchorNode);
+        if (isParagraphRelatedElement(node)) {
+            console.log("node is paragraph related");
+        } else if (isListItemElement(node)) {
+            console.log("node is list item");
+        } else {
+            console.log("node is not paragraph related or list item => should not unwrap");
+            return false;
+        }
+        if (isEmptyBlock(block)) {
+            console.log("block is empty => should not unwrap");
+            return false;
+        } else {
+            console.log("block is not empty");
+        }
+        if (isEmptyBlock(node)) {
+            console.log("node is empty block => should not unwrap");
+            return false;
+        } else {
+            console.log("node is not empty block");
+        }
+        if (isContentEditable(block)) {
+            console.log("block is contenteditable");
+        } else {
+            console.log("block is not contenteditable => should not unwrap");
+            return false;
+        }
+        if (isContentEditable(node)) {
+            console.log("node is contenteditable");
+        } else if (!node.isConnected) {
+            console.log("node is contenteditable");
+            console.log("node is not connected");
+            if (!closestElement(node, "[contenteditable]")) {
+                console.log("node has no closest contenteditable element");
+            } else {
+                console.log("node has closest contenteditable element => should not unwrap");
+                return false;
+            }
+        } else {
+            console.log("node is not contenteditable");
+            console.log("node is connected => should not unwrap");
+            return false;
+        }
+        if (this.dependencies.split.isUnsplittable(node)) {
+            console.log("node is unsplittable => should not unwrap");
+            return false;
+        } else {
+            console.log("node is splittable");
+        }
+        if (node.nodeName === block.nodeName) {
+            console.log("node is same type as block");
+        } else {
+            const isCandidate = this.dependencies.baseContainer.isCandidateForBaseContainer(node);
+            const isBlockCandidate =
+                this.dependencies.baseContainer.isCandidateForBaseContainer(block);
+            console.log("node is not same type as block");
+            if (isCandidate) {
+                console.log("node is candidate for base container");
+                if (isBlockCandidate) {
+                    console.log("block is candidate for base container");
+                } else {
+                    console.log("block is not candidate for base container");
+                }
+            } else {
+                console.log("node is not candidate for base container");
+            }
+            if (!isCandidate || !isBlockCandidate) {
+                if (block.nodeName === "PRE") {
+                    console.log("block is pre");
+                } else {
+                    console.log("block is not pre");
+                    if (block.nodeName === "DIV") {
+                        console.log("block is div");
+                        if (this.dependencies.split.isUnsplittable(block)) {
+                            console.log("block is unsplittable");
+                        } else {
+                            console.log("block is splittable => should not unwrap");
+                            return false;
+                        }
+                    } else {
+                        console.log("block is not div => should not unwrap");
+                        return false;
+                    }
+                }
+            }
+            if (isEditionBoundary(selection.anchorNode, this.editable)) {
+                console.log("is edition boundary => should not unwrap");
+                // If the selection anchorNode is the editable itself, the content
+                // should not be unwrapped.
+                return false;
+            } else {
+                console.log("is not edition boundary");
+            }
+        }
+        console.log("=> should unwrap");
+        return true;
     }
 
     isParentCompatible(parent, blockToInsert) {
