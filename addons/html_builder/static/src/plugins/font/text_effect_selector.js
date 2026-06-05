@@ -1,259 +1,294 @@
-import { useChildEnv, useChildSubEnv, useRef } from "@web/owl2/utils";
-import { Component, proxy } from "@odoo/owl";
+import { useChildSubEnv } from "@web/owl2/utils";
+import { Component, onWillDestroy, proxy } from "@odoo/owl";
+import { Dropdown } from "@web/core/dropdown/dropdown";
+import { DropdownItem } from "@web/core/dropdown/dropdown_item";
+import { useDropdownCloser, useDropdownState } from "@web/core/dropdown/dropdown_hooks";
 import { _t } from "@web/core/l10n/translation";
-import { usePopover } from "@web/core/popover/popover_hook";
-import { useService } from "@web/core/utils/hooks";
 import { toolbarButtonProps } from "@html_editor/main/toolbar/toolbar";
+import { unwrapContents } from "@html_editor/utils/dom";
 import { BaseOptionComponent } from "@html_builder/core/base_option_component";
 import { DependencyManager } from "@html_builder/core/dependency_manager";
 import { useDomState } from "@html_builder/core/utils";
-import { InputConfirmationDialog } from "@html_builder/snippets/input_confirmation_dialog";
 import { TextEffectUtil } from "./text_effect_util";
+
+const DEFAULT_TEXT_EFFECT = {
+    preset: "blurred_black",
+    shadows: [
+        {
+            shadowBlur: "10px",
+        },
+    ],
+};
 
 export class TextEffectOption extends BaseOptionComponent {
     static template = "html_builder.TextEffectOption";
-    static props = {
-        onReset: Function,
-        showLettersOnly: Boolean,
-
-        // Popover service
-        close: { type: Function, optional: true },
-    };
-    static dependencies = ["builderActions"];
+    static components = { DropdownItem };
+    static props = {};
     setup() {
         super.setup();
-        this.dialog = useService("dialog");
-        this.notification = useService("notification");
+        const editingElement = this.env.getEditingElement();
         this.state = proxy({
             presets: this.getPresets(),
-            showBack: false,
+            showPresetDropdown: !editingElement || !this.isCustom(editingElement),
         });
+        this.dropdownControl = useDropdownCloser();
+        onWillDestroy(() => this.restoreTextEffectPreview());
         this.domState = useDomState(async (editingElement) => ({
-            showPresets: !this.getEffectParam(editingElement, "preset"),
-            presetName: this.getPresetName(editingElement),
             hasOutline: this.hasOutline(editingElement),
-            hasTrail: this.hasTrail(editingElement),
-            hasTilt: this.hasTilt(editingElement, "X") || this.hasTilt(editingElement, "Y"),
-            effect: editingElement.dataset.textEffect,
-            hasShadowPart: this.hasPart(editingElement, "shadow"),
-            hasOutlinePart: this.hasPart(editingElement, "outline"),
-            hasTrailPart: this.hasPart(editingElement, "trail"),
-            hasGeometryPart: this.hasPart(editingElement, "geometry"),
+            shadowIndexes: this.getShadowIndexes(editingElement),
+            canRemoveShadow: 1 < this.getShadowCount(editingElement),
         }));
     }
-    getEffectParam(editingElement, paramName) {
-        const { getAction } = this.dependencies.builderActions;
-        return getAction("updateTextEffect").getValue({
-            editingElement,
-            params: {
-                mainParam: paramName,
-            },
-        });
+    isCustom(editingElement) {
+        return this.getTextEffect(editingElement).preset === "custom";
     }
-    getPresetName(editingElement) {
-        const value = this.getEffectParam(editingElement, "preset");
-        if (!value) {
-            return _t("Custom");
-        }
-        let preset = this.state.presets.find((preset) => preset.id === value);
-        if (preset) {
-            return preset.name;
-        }
-        const idHead = value.match(/\D+/)[0];
-        preset = this.state.presets.find((preset) => preset.id === idHead);
-        return preset?.name || _t("Custom");
+    getTextEffect(editingElement) {
+        return JSON.parse(editingElement.dataset.textEffect || "{}");
+    }
+    getShadowCount(editingElement) {
+        return Math.max(TextEffectUtil.getShadowCount(this.getTextEffect(editingElement)), 1);
+    }
+    getShadowIndexes(editingElement) {
+        return Array.from({ length: this.getShadowCount(editingElement) }, (_, index) => index);
     }
     hasOutline(editingElement) {
-        const styleActionValue = this.getEffectParam(editingElement, "outline");
-        const values = (styleActionValue || "0").match(/\d+/g);
+        const values = (this.getTextEffect(editingElement).outline || "0").match(/\d+/g);
         return values.some((value) => parseInt(value) > 0);
-    }
-    hasTrail(editingElement) {
-        const styleActionValue = this.getEffectParam(editingElement, "trailCount");
-        const values = (styleActionValue || "0").match(/\d+/g);
-        return values.some((value) => parseInt(value) > 0);
-    }
-    hasTilt(editingElement, axis) {
-        const styleActionValue = this.getEffectParam(editingElement, `tilt${axis}`);
-        const values = (styleActionValue || "0").match(/\d+/g);
-        return values.some((value) => parseInt(value) > 0);
-    }
-    hasPart(editingElement, part) {
-        const value = this.getEffectParam(editingElement, "preset");
-        if (!value) {
-            return true;
-        }
-        const idHead = value.match(/\D+/)[0];
-        if (idHead === "custom") {
-            return true;
-        }
-        const rootPreset = this.state.presets.find((preset) => preset.id === idHead);
-        const keys = Object.keys(rootPreset.effect);
-        const regex = {
-            shadow: /^shadow/,
-            outline: /^outline/,
-            trail: /^trail/,
-            geometry: /^(rotate|tilt|skew|move|scale)/,
-        }[part];
-        return keys.some((key) => regex.test(key));
     }
     getPresets() {
-        const savedPresets = JSON.parse(window.localStorage.getItem("textEffectPresets") || "[]");
+        let presetCount = 0;
+        const customPresetJson = new Set();
+        const customPresets = [...this.document.querySelectorAll("#wrap span[data-text-effect]")]
+            .map((el) => JSON.parse(el.dataset.textEffect))
+            .filter((textEffect) => textEffect.preset === "custom")
+            .reduce((presets, textEffect) => {
+                const textEffectJson = JSON.stringify(textEffect);
+                if (customPresetJson.has(textEffectJson)) {
+                    return presets;
+                }
+                customPresetJson.add(textEffectJson);
+                presetCount++;
+                presets.push({
+                    id: "Preset" + presetCount,
+                    name: _t("Custom Preset") + " " + presetCount,
+                    isCustom: true,
+                    effect: textEffect,
+                });
+                return presets;
+            }, []);
         const presets = [
-            ...savedPresets,
+            {
+                id: "no_shadow",
+                name: _t("No Shadow"),
+                effect: {},
+            },
+            {
+                id: "blurred_black",
+                name: _t("Blurred (Black)"),
+                effect: {
+                    shadows: [
+                        {
+                            shadowBlur: "10px",
+                        },
+                    ],
+                },
+            },
+            {
+                id: "blurred_white",
+                name: _t("Blurred (White)"),
+                previewBackground: "dark",
+                effect: {
+                    shadows: [
+                        {
+                            shadowColor: "rgba(255, 255, 255, 0.5)",
+                            shadowBlur: "10px",
+                        },
+                    ],
+                },
+            },
             {
                 id: "outline",
                 name: _t("Outline"),
                 effect: {
                     outline: "2px",
-                    outlineColor: "#808080",
+                    outlineColor: "var(--o-color-1)",
                 },
             },
             {
                 id: "sharp",
-                name: _t("Sharp Shadow"),
-                effect: { shadowBlur: "1px" },
-            },
-            {
-                id: "blurred",
-                name: _t("Blurred Shadow"),
-                effect: { shadowBlur: "10px" },
+                name: _t("Sharp"),
+                effect: {
+                    shadows: [
+                        {
+                            shadowBlur: "1px",
+                        },
+                    ],
+                },
             },
             {
                 id: "glow",
                 name: _t("Glow"),
                 effect: {
-                    shadowBlur: "10px",
-                    shadowColor: "#3dd5f3",
-                    shadowOffsetX: "0px",
-                    shadowOffsetY: "0px",
+                    shadows: [
+                        {
+                            shadowBlur: "1px",
+                            shadowColor: "#FFFFFF",
+                            shadowOffsetX: "0px",
+                            shadowOffsetY: "0px",
+                        },
+                        {
+                            shadowBlur: "10px",
+                            shadowColor: "var(--o-color-1)",
+                            shadowOffsetX: "0px",
+                            shadowOffsetY: "0px",
+                        },
+                    ],
                 },
             },
             {
-                id: "trail",
-                name: _t("Trail Art"),
+                id: "glow_alternative",
+                name: _t("Glow Alternative"),
                 effect: {
-                    trailCount: "10",
-                    trailOffsetX: "30px",
-                    trailOffsetY: "30px",
-                    skewX: "-15deg",
+                    shadows: [
+                        {
+                            shadowBlur: "1px",
+                            shadowColor: "#FFFFFF",
+                            shadowOffsetX: "0px",
+                            shadowOffsetY: "0px",
+                        },
+                        {
+                            shadowBlur: "3px",
+                            shadowColor: "var(--o-color-1)",
+                            shadowOffsetX: "0px",
+                            shadowOffsetY: "0px",
+                        },
+                        {
+                            shadowBlur: "10px",
+                            shadowColor: "var(--o-color-1)",
+                            shadowOffsetX: "0px",
+                            shadowOffsetY: "0px",
+                        },
+                    ],
                 },
             },
+            ...customPresets,
             {
-                id: "warp",
-                name: _t("Warp"),
+                id: "custom",
+                name: _t("Custom"),
                 effect: {
-                    trailCount: "3",
-                    trailOffsetX: "0px",
-                    trailOffsetY: "-10px",
-                    trailStartColor: "var(--600)",
-                    trailEndColor: "var(--white)",
-                },
-            },
-            {
-                id: "ribbon",
-                name: _t("Ribbon"),
-                effect: {
-                    shadowBlur: "10px",
-                    shadowColor: "#FFFFFF",
-                    shadowOffsetX: "0px",
-                    shadowOffsetY: "0px",
-                    outline: "2px",
-                    outlineColor: "#FF0000",
-                    rotate: "-10deg",
-                },
-            },
-            {
-                id: "speed",
-                name: _t("Speed"),
-                effect: {
-                    trailCount: "10",
-                    trailOffsetX: "-30px",
-                    trailOffsetY: "0px",
-                    trailStartColor: "#ED452F",
-                    trailEndColor: "#FFFEB2",
-                    skewX: "-15deg",
+                    preset: "custom",
                 },
             },
         ];
         for (const preset of presets) {
-            preset.effect.preset = preset.id;
+            if (!preset.isCustom && preset.id !== "no_shadow" && preset.id !== "custom") {
+                preset.effect.preset = preset.id;
+            }
             preset.effectJson = JSON.stringify(preset.effect);
-            const el = document.createElement("span");
-            el.dataset.textEffect = preset.effectJson;
-            TextEffectUtil.applyConfiguredEffects(el);
-            preset.effectStyle = el.getAttribute("style");
-            if (preset.effectStyle?.includes("-webkit") || this.props.showLettersOnly) {
-                preset.sampleText = "A";
-            } else {
-                preset.sampleText = "\uD83E\uDD84";
-            }
-            if (/\d+$/.test(preset.id)) {
-                preset.isCustom = true;
-            }
+            Object.assign(preset, this.getEffectPreview(preset.effectJson));
         }
         return presets;
     }
-    onClickOpenPresets() {
-        this.domState.showPresets = true;
-        this.state.showBack = true;
+    getEffectPreview(effectJson) {
+        const el = this.document.createElement("span");
+        el.dataset.textEffect = effectJson;
+        TextEffectUtil.applyConfiguredEffects(el);
+        const effectStyle = el
+            .getAttribute("style")
+            ?.replaceAll(/var\(--(o-color-\d+)\)/g, "var(--hb-cp-$1)");
+        return {
+            effectStyle,
+        };
     }
-    onClickClosePresets() {
-        this.domState.showPresets = false;
-        this.state.showBack = false;
+    onClickBack() {
+        this.state.showPresetDropdown = true;
     }
-    onClickSavePreset() {
-        this.dialog.add(InputConfirmationDialog, {
-            title: _t("Save text effect preset"),
-            inputLabel: _t("Name"),
-            defaultValue: _t("My custom effect"),
-            confirmLabel: _t("Save"),
-            confirm: (inputValue) => {
-                const json = JSON.parse(this.domState.effect || "{}");
-                const savedPresets = JSON.parse(
-                    window.localStorage.getItem("textEffectPresets") || "[]"
-                );
-                function generateId() {
-                    const idHead = (json.preset || "custom").match(/\D+/)[0];
-                    let count = 1;
-                    while (count > 0) {
-                        const id = `${idHead}${count}`;
-                        if (savedPresets.every((preset) => preset.id !== id)) {
-                            return id;
-                        }
-                        count++;
-                    }
-                }
-                savedPresets.unshift({
-                    id: generateId(),
-                    name: inputValue,
-                    effect: json,
-                });
-                window.localStorage.setItem("textEffectPresets", JSON.stringify(savedPresets));
-                this.notification.add(_t("Custom effect saved"), {
-                    type: "info",
-                });
-                this.state.presets = this.getPresets();
-            },
-            cancel: () => {},
-        });
+    async updateTextEffect(mutator) {
+        const editingElement = this.env.getEditingElement();
+        if (!editingElement) {
+            return;
+        }
+        const textEffect = this.getTextEffect(editingElement);
+        const didUpdate = mutator(textEffect);
+        if (didUpdate === false) {
+            return;
+        }
+        editingElement.dataset.textEffect = JSON.stringify(textEffect);
+        TextEffectUtil.applyConfiguredEffects(editingElement);
+        this.domState.shadowIndexes = this.getShadowIndexes(editingElement);
+        this.domState.canRemoveShadow = 1 < this.getShadowCount(editingElement);
+        this.domState.hasOutline = this.hasOutline(editingElement);
+        this.env.editor.shared.history.commit();
+        await this.env.triggerDomUpdated?.();
     }
-    onClickRemovePreset(presetId) {
-        const savedPresets = JSON.parse(window.localStorage.getItem("textEffectPresets") || "[]");
-        const filteredPresets = savedPresets.filter((preset) => preset.id !== presetId);
-        window.localStorage.setItem("textEffectPresets", JSON.stringify(filteredPresets));
-        this.notification.add(_t("Custom effect removed"), {
-            type: "info",
-        });
-        this.state.presets = this.getPresets();
+    onClickAddShadow() {
+        this.updateTextEffect((textEffect) => TextEffectUtil.addShadow(textEffect));
     }
-    onClickReset() {
-        this.props.onReset();
+    onClickRemoveShadow() {
+        this.updateTextEffect((textEffect) => TextEffectUtil.removeLastShadow(textEffect));
+    }
+    applyTextEffect(editingElement, effectJson, previousTextEffect = {}) {
+        if (Object.keys(JSON.parse(effectJson)).length) {
+            editingElement.dataset.textEffect = effectJson;
+        } else {
+            delete editingElement.dataset.textEffect;
+        }
+        TextEffectUtil.applyConfiguredEffects(editingElement, previousTextEffect);
+    }
+    onPreviewTextEffect(effectJson) {
+        const editingElement = this.env.getEditingElement();
+        if (!editingElement) {
+            return;
+        }
+        if (this.previewedEditingElement !== editingElement) {
+            this.restoreTextEffectPreview();
+            this.previewedEditingElement = editingElement;
+            this.previewedTextEffect = editingElement.dataset.textEffect || "{}";
+        }
+        this.previewedEffectJson = effectJson;
+        this.applyTextEffect(editingElement, effectJson, JSON.parse(this.previewedTextEffect));
+    }
+    restoreTextEffectPreview(effectJson = this.previewedEffectJson) {
+        if (!this.previewedEditingElement || effectJson !== this.previewedEffectJson) {
+            return;
+        }
+        this.previewedEditingElement.dataset.textEffect = this.previewedTextEffect;
+        TextEffectUtil.applyConfiguredEffects(this.previewedEditingElement);
+        this.clearTextEffectPreview();
+    }
+    clearTextEffectPreview() {
+        this.previewedEditingElement = undefined;
+        this.previewedTextEffect = undefined;
+        this.previewedEffectJson = undefined;
+    }
+    onSelectedTextEffect(effectJson) {
+        const editingElement = this.env.getEditingElement();
+        if (!editingElement) {
+            return;
+        }
+        const effect = JSON.parse(effectJson);
+        const isCustom = effect.preset === "custom";
+        const previousTextEffect = JSON.parse(editingElement.dataset.textEffect || "{}");
+        this.clearTextEffectPreview();
+        if (Object.keys(effect).length) {
+            this.applyTextEffect(editingElement, effectJson, previousTextEffect);
+        } else {
+            const cursors = this.env.editor.shared.selection.preserveSelection();
+            unwrapContents(editingElement);
+            cursors.restore();
+        }
+        this.env.editor.shared.history.commit();
+        this.env.triggerDomUpdated?.();
+        this.state.showPresetDropdown = !isCustom;
+        if (!isCustom) {
+            this.dropdownControl.close();
+        }
     }
 }
 
 export class TextEffectSelector extends Component {
     static template = "html_builder.TextEffectSelector";
+    static components = { Dropdown, TextEffectOption };
     static props = {
         ...toolbarButtonProps,
         config: {
@@ -268,7 +303,9 @@ export class TextEffectSelector extends Component {
     setup() {
         this.props.updateState();
         this.state = this.props.getState();
-        this.root = useRef("root");
+        this.dropdown = useDropdownState({
+            onClose: () => this.onCloseDropdown(),
+        });
         useChildSubEnv({
             dependencyManager: new DependencyManager(),
             getEditingElement: () => this.activeElement,
@@ -278,42 +315,41 @@ export class TextEffectSelector extends Component {
             editorBus: this.props.config.editorBus,
             services: this.props.config.editor.services,
         });
-        this.popover = usePopover(TextEffectOption, {
-            env: useChildEnv(), // owl3 migration, this should be replaced
-            onClose: () => {
-                if (this.activeElement && this.activeElement.dataset.textEffect) {
-                    const json = JSON.parse(this.activeElement.dataset.textEffect);
-                    if (!json.preset) {
-                        this.onReset?.(this.activeElement);
-                        delete this.onReset;
-                    }
-                }
-                if (!this.props.config.editor.isDestroyed) {
-                    this.props.updateState();
-                }
-            },
-        });
     }
 
-    onClick(ev) {
-        if (this.popover.isOpen) {
-            this.popover.close();
-            return;
-        }
+    beforeOpenDropdown() {
         const { element, onReset } = this.props.getTextEffectOrCreateDefault();
         if (!element) {
+            this.dropdown.close();
             return;
         }
         this.activeElement = element;
         this.onReset = onReset;
+        this.applyDefaultTextEffectIfEmpty(element);
 
         this.props.updateState();
-        this.popover.open(this.root.el, {
-            onReset: () => {
-                onReset(this.activeElement);
-                this.popover.close();
-            },
-            showLettersOnly: !ev.shiftKey,
-        });
+    }
+
+    applyDefaultTextEffectIfEmpty(element) {
+        if (Object.keys(JSON.parse(element.dataset.textEffect || "{}")).length) {
+            return;
+        }
+        element.dataset.textEffect = JSON.stringify(DEFAULT_TEXT_EFFECT);
+        TextEffectUtil.applyConfiguredEffects(element);
+        this.props.config.editor.shared.history.commit();
+    }
+
+    onCloseDropdown() {
+        if (this.activeElement && this.activeElement.dataset.textEffect) {
+            const json = JSON.parse(this.activeElement.dataset.textEffect);
+            if (!json.preset && Object.keys(json).length) {
+                this.onReset?.(this.activeElement);
+            }
+        }
+        delete this.onReset;
+        this.activeElement = undefined;
+        if (!this.props.config.editor.isDestroyed) {
+            this.props.updateState();
+        }
     }
 }
