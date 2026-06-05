@@ -507,6 +507,7 @@ export class MailMessage extends models.ServerModel {
             res.count = this.search_count(domain);
         }
         if (around !== undefined) {
+            // TODO: use date instead of id
             const messagesBefore = this._filter(domain.concat([["id", "<=", around]])).sort(
                 (m1, m2) => m2.id - m1.id
             );

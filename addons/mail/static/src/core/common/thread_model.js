@@ -206,7 +206,7 @@ export class Thread extends Record {
     priority_definition;
     needactionMessages = fields.Many("mail.message", {
         inverse: "threadAsNeedaction",
-        sort: (message1, message2) => message1.id - message2.id,
+        sort: (message1, message2) => message1.date - message2.date,
     });
     // FIXME: should be in the portal/frontend bundle but live chat can be loaded
     // before portal resulting in the field not being properly initialized.
@@ -270,7 +270,7 @@ export class Thread extends Record {
         inverse: "threadAsPinned",
         sort: (m1, m2) => {
             if (m1.pinned_at === m2.pinned_at) {
-                return m2.id - m1.id;
+                return m2.date - m1.date;
             }
             return m1.pinned_at < m2.pinned_at ? 1 : -1;
         },
@@ -522,7 +522,7 @@ export class Thread extends Record {
                 );
                 if (missingMessages.length > 0) {
                     this.messages.push(...missingMessages);
-                    this.messages.sort((m1, m2) => m1.id - m2.id);
+                    this.messages.sort((m1, m2) => m1.date - m2.date);
                 }
             }
         }
@@ -579,8 +579,8 @@ export class Thread extends Record {
             (message) =>
                 !alreadyKnownMessages.has(message.id) &&
                 (this.persistentMessages.length === 0 ||
-                    message.id < this.oldestPersistentMessage.id ||
-                    message.id > this.newestPersistentMessage.id)
+                    message.date < this.oldestPersistentMessage.date ||
+                    message.date > this.newestPersistentMessage.date)
         );
         this.messages.splice(startIndex, 0, ...filtered);
         Object.assign(this, {
@@ -662,6 +662,7 @@ export class Thread extends Record {
         const limit =
             !messageId && messageId !== 0 ? this.store.FETCH_LIMIT : this.store.FETCH_LIMIT * 2;
         if (this.messages.length < limit) {
+            // TODO: use date instead of id
             const olderMessagesCount = this.messages.filter(({ id }) => id < messageId).length;
             const newerMessagesCount = this.messages.filter(({ id }) => id > messageId).length;
             if (olderMessagesCount < limit / 2 - 1) {
@@ -864,12 +865,12 @@ export class Thread extends Record {
      */
     _enrichMessagesWithTransient() {
         for (const message of this.transientMessages) {
-            if (message.id < this.oldestPersistentMessage && !this.loadOlder) {
+            if (message.date < this.oldestPersistentMessage.date && !this.loadOlder) {
                 this.messages.unshift(message);
-            } else if (message.id > this.newestPersistentMessage && !this.loadNewer) {
+            } else if (message.date > this.newestPersistentMessage.date && !this.loadNewer) {
                 this.messages.push(message);
             } else {
-                let afterIndex = this.messages.findIndex((msg) => msg.id > message.id);
+                let afterIndex = this.messages.findIndex((msg) => msg.date > message.date);
                 if (afterIndex === -1) {
                     afterIndex = this.messages.length + 1;
                 }
