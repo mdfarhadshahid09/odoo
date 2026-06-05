@@ -1964,40 +1964,13 @@ export class PosStore extends WithLazyGetterTrap {
             this.syncingOrders.add(order.uuid);
             if (this.config.printerCategories.size && !opts.byPassPrint) {
                 try {
-                    let reprint = false;
-                    let orderChange = changesToOrder(
-                        order,
-                        this.config.printerCategories,
-                        opts.cancelled
-                    );
-
-                    const hasChanges =
-                        orderChange.new.length ||
-                        orderChange.cancelled.length ||
-                        orderChange.noteUpdate.length ||
-                        orderChange.internal_note ||
-                        orderChange.general_customer_note;
-
-                    let shouldPrint = true;
-                    if (!hasChanges) {
-                        if (opts.explicitReprint && order.uiState.lastPrints) {
-                            orderChange = [order.uiState.lastPrints.at(-1)];
-                            reprint = true;
-                        } else {
-                            shouldPrint = false;
-                        }
-                    } else {
+                    const orderChange = [
+                        changesToOrder(order, this.config.printerCategories, opts.cancelled),
+                    ];
+                    if (!order.uiState.isReprinting) {
                         order.uiState.lastPrints.push(orderChange);
-                        orderChange = [orderChange];
                     }
-
-                    if (reprint && opts.orderDone) {
-                        shouldPrint = false;
-                    }
-
-                    if (shouldPrint) {
-                        isPrinted = await this.printChanges(order, orderChange, reprint);
-                    }
+                    isPrinted = await this.printChanges(order, orderChange);
                 } catch (e) {
                     logPosMessage(
                         "Store",
@@ -2057,7 +2030,7 @@ export class PosStore extends WithLazyGetterTrap {
 
     getOrderData(order, reprint) {
         return {
-            reprint: reprint,
+            reprint: order.uiState.isReprinting,
             pos_reference: order.getName(),
             config_name: order.config_id?.name || order.config.name,
             time: DateTime.now().toFormat("HH:mm"),
