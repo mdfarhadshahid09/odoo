@@ -19,5 +19,8 @@ const StorePatch = {
         });
         this.insert(data);
     },
+    initialPromises() {
+        return [...super.initialPromises(...arguments), this.channels.fetch()];
+    },
 };
 patch(Store.prototype, StorePatch);
