@@ -3,11 +3,9 @@ import { closestBlock, isBlock } from "../utils/blocks";
 import {
     cleanTrailingBR,
     fillEmpty,
-    fillShrunkPhrasingParent,
     makeContentsInline,
     removeClass,
     removeStyle,
-    unwrapContents,
 } from "../utils/dom";
 import {
     allowsParagraphRelatedElements,
@@ -44,42 +42,6 @@ import {
     createBaseContainer,
 } from "@html_editor/utils/base_container";
 import { isHtmlContentSupported } from "@html_editor/core/selection_plugin";
-import { getContent } from "../../tests/_helpers/selection";
-
-const printNode = (node, inContext = true) => {
-    const isEmptyText = (node) =>
-        node.nodeType === Node.TEXT_NODE &&
-        node.textContent.replace(/[\s\u200B\u00A0\uFEFF]/g, "") === "";
-    let content = "";
-    if (node.nodeType === Node.TEXT_NODE) {
-        if (inContext && !node.textContent) {
-            const next = node.nextSibling;
-            const prev = node.previousSibling;
-            if (next && (!isEmptyText(next) || !prev || isEmptyText(prev))) {
-                return `text node before ${printNode(next, false)}`;
-            }
-            if (prev) {
-                return `text node after ${printNode(prev, false)}`;
-            }
-            const parent = node.parentElement;
-            if (parent) {
-                return `text node in ${printNode(parent, false)}`;
-            }
-        }
-        content = `"${node.textContent}"`;
-    } else if (node === this.editable) {
-        content = node.innerHTML;
-    } else {
-        content = node.outerHTML;
-    }
-    return content
-        .replaceAll("\u200B", "\\u200B")
-        .replaceAll("\u00A0", "\\u00A0")
-        .replaceAll("\uFEFF", "\\uFEFF");
-};
-const printNodes = (nodes, asList = false) =>
-    (nodes.length > 0 && asList ? "- " : "") +
-    nodes.map((n) => printNode(n, false)).join(asList ? "\n- " : "");
 
 /**
  * @typedef {Object} DomShared
@@ -247,24 +209,9 @@ export class DomPlugin extends Plugin {
             return;
         }
 
-        console.log(
-            "dom:",
-            getContent(this.editable)
-                .replaceAll("\u200B", "\\u200B")
-                .replaceAll("\u00A0", "\\u00A0")
-                .replaceAll("\uFEFF", "\\uFEFF")
-        );
         // Delete any selected content before inserting.
         if (!this.dependencies.selection.getEditableSelection().isCollapsed) {
             this.dependencies.delete.deleteSelection();
-            console.log("deleted the selection");
-            console.log(
-                "dom:",
-                getContent(this.editable)
-                    .replaceAll("\u200B", "\\u200B")
-                    .replaceAll("\u00A0", "\\u00A0")
-                    .replaceAll("\uFEFF", "\\uFEFF")
-            );
         }
 
         // Prepare the content for insertion.
@@ -345,14 +292,11 @@ export class DomPlugin extends Plugin {
         let fragment = this.document.createDocumentFragment();
 
         if (typeof content === "string") {
-            console.log("preparing content for insertion:", content);
             fragment.textContent = content;
         } else {
             if (content.nodeType === Node.ELEMENT_NODE) {
-                console.log(`preparing content for insertion: ${printNode(content)}`);
                 this.processThrough("normalize_processors", content);
             } else {
-                console.log(`preparing content for insertion: ${printNodes(childNodes(content))}`);
                 for (const child of children(content)) {
                     this.processThrough("normalize_processors", child);
                 }
@@ -368,126 +312,27 @@ export class DomPlugin extends Plugin {
         // In case the html inserted is all contained in a single root <p> or
         // <li> tag, we take the all content of the <p> or <li> and avoid
         // inserting the <p> or <li>.
-        if (fragment.childElementCount === 1) {
-            console.log("fragment has only one child element");
-            const isCandidate = this.dependencies.baseContainer.isCandidateForBaseContainer(
-                fragment.firstChild
-            );
-            let shouldUnwrap = false;
-            if (isCandidate) {
-                console.log("the fragment's first child is candidate for base container");
-            } else {
-                console.log("the fragment's first child is NOT candidate for base container");
-                shouldUnwrap = this.loggedShouldUnwrap(fragment.firstChild);
-                if (shouldUnwrap) {
-                    console.log("the fragment's first child should be unwrapped");
-                }
-            }
-            if (isCandidate || shouldUnwrap) {
-                fragment.replaceChildren(...childNodes(fragment.firstElementChild));
-                console.log("=> unwrap the first element child");
-                console.log(`=> fragment: ${printNodes(childNodes(fragment))}`);
-            } else {
-                console.log(
-                    "the fragment's first child is not candidate for base container and it shouldn't be unwrapped"
-                );
-            }
+        if (
+            fragment.childElementCount === 1 &&
+            (this.dependencies.baseContainer.isCandidateForBaseContainer(fragment.firstChild) ||
+                this.shouldUnwrap(fragment.firstChild))
+        ) {
+            fragment.replaceChildren(...childNodes(fragment.firstElementChild));
         }
 
         // Fill empty edge blocks to insert
 
-        // TODO AGE: see if we can insert these just at the moment we need them
-        // and remove them immediately after.
         // Empty blocks at the pasted fragment boundaries must contain a BR so
         // the browser can place the cursor inside them after insertion.
         const isInNonEditable = (node) =>
             !!closestElement(node, "[contenteditable]")?.contentEditable === "false";
         for (const leaf of [firstLeaf(fragment), lastLeaf(fragment)]) {
             if (isBlock(leaf) && !isInNonEditable(leaf)) {
-                console.log(`filling empty leaf: ${printNode(leaf)}`);
                 fillEmpty(leaf);
             }
         }
 
-        console.log("DONE PREPARING");
-
         return childNodes(fragment);
-    }
-
-    /**
-     * @param {Node[]} nodesToInsert
-     * @returns {{
-     *      context: {reference: Node, textNode?: Node, insertBefore: boolean},
-     *      nodesToInsert: Node[],
-     *      isolatedNodes: { start: Node[], end: [] },
-     * }}
-     */
-    insertBoundaryContent(nodesToInsert) {
-        const fragment = this.document.createDocumentFragment();
-        fragment.replaceChildren(...nodesToInsert);
-
-        const context = this.prepareInsertionContext();
-        const isolatedNodes = { start: [], end: [] };
-
-        const childElementCount = fragment.childElementCount;
-        const elementsToIsolate = [];
-        if (childElementCount > 1) {
-            // Grab the content of the first/last child blocks and isolate it.
-            for (const isFirst of [true, false]) {
-                const { anchorNode, anchorOffset } =
-                    this.dependencies.selection.getEditableSelection();
-                const block = closestBlock(anchorNode);
-                const isAtBlockBoundary = isFirst
-                    ? firstLeaf(block) === anchorNode && anchorOffset === 0
-                    : lastLeaf(block) === anchorNode && anchorOffset === nodeSize(anchorNode);
-                const element = isFirst ? fragment.firstElementChild : fragment.lastElementChild;
-                if (!isAtBlockBoundary && this.shouldUnwrap(element)) {
-                    elementsToIsolate.push(
-                        this.processThrough("element_to_isolate_processors", element, isFirst)
-                    );
-                    isolatedNodes[isFirst ? "start" : "end"].push(...unwrapContents(element));
-                }
-            }
-        }
-        if (!elementsToIsolate.length) {
-            return { context, nodesToInsert, isolatedNodes };
-        }
-
-        const firstReference = context.reference;
-        for (const child of context.insertBefore
-            ? [...isolatedNodes.end].reverse()
-            : [...isolatedNodes.end]) {
-            context.reference[context.insertBefore ? "before" : "after"](child);
-            context.reference = child;
-        }
-        context.reference = context.insertBefore ? isolatedNodes.end[0] : firstReference;
-        for (const child of context.insertBefore
-            ? [...isolatedNodes.start].reverse()
-            : [...isolatedNodes.start]) {
-            context.reference[context.insertBefore ? "before" : "after"](child);
-            context.reference = child;
-        }
-        context.reference = isolatedNodes.start.at(-1);
-        context.insertBefore = false;
-
-        // If all the HTML has been isolated, we force a split of the parent
-        // element to have the needed new line in the final result
-        if (elementsToIsolate.length === 2) {
-            if (this.dependencies.split.isSplittable(closestBlock(context.reference))) {
-                const targetNode = context.reference.parentElement;
-                const targetOffset = childNodeIndex(context.reference) + 1;
-                this.dependencies.split.splitBlockNode({
-                    targetNode,
-                    targetOffset,
-                });
-            } else {
-                const targetNode = context.reference;
-                const targetOffset = context.insertBefore ? 0 : nodeSize(targetNode);
-                this.dependencies.lineBreak.insertLineBreakNode({ targetNode, targetOffset });
-            }
-        }
-
-        return { context, nodesToInsert: childNodes(fragment), isolatedNodes };
     }
 
     /**
@@ -500,42 +345,22 @@ export class DomPlugin extends Plugin {
     insertPreparedContent(nodesToInsert) {
         const insertedContent = [];
         const numberToInsert = nodesToInsert.length;
-        console.log(`nodes to insert:\n${printNodes(nodesToInsert, true)}`);
-        console.log(
-            "dom:",
-            getContent(this.editable)
-                .replaceAll("\u200B", "\\u200B")
-                .replaceAll("\u00A0", "\\u00A0")
-                .replaceAll("\uFEFF", "\\uFEFF")
-        );
         let reference;
         let didUnwrapPrevious = false;
         for (let index = 0; index < numberToInsert; index++) {
-            let actionIndex = 1;
             const currentNode = nodesToInsert.shift();
-            console.log(
-                `%c${["I", "II", "III", "IV", "V"][index] || index}. ${printNode(currentNode)}`,
-                "font-size: 1.5em; color: green"
-            );
             let nodes = [currentNode];
             const startRef = reference;
             reference = this.getInsertionReference(reference);
-            console.log(`${actionIndex++}) ref = ${printNode(reference)}`);
             let didUnwrap = false;
             const isOnly = numberToInsert === 1;
             const isLast = index === numberToInsert - 1;
             const isFirst = index === 0;
             if (isOnly || isLast || (isFirst && !this.oldIsAtStartOfBlock(reference))) {
-                console.log(
-                    `is ${isOnly ? "only" : isLast ? "last" : "first"} node to insert${
-                        isFirst ? " (and reference is not at start of block)" : ""
-                    }`
-                );
                 const parent = reference.parentElement;
                 if (this.isBoundaryInsertionNodeMergeable(reference, currentNode)) {
                     this.processThrough("element_to_isolate_processors", currentNode, index === 0);
                     nodes = [...currentNode.childNodes]; // unwrap
-                    console.log(`${actionIndex++}) mergeable => unwrap => ${printNodes(nodes)}`);
                     didUnwrap = true;
                 } else if (
                     isOnly &&
@@ -548,14 +373,7 @@ export class DomPlugin extends Plugin {
                     // Will have to be removed later.
                     parent.before(this.document.createTextNode(""));
                     const next = parent.previousSibling;
-                    console.log(
-                        `${actionIndex++}) inserting 1 before an empty block => remove the empty block (${printNode(
-                            parent
-                        )})`
-                    );
                     parent.remove();
-                    console.log(`=> ref = ${printNode(next)}`);
-                    console.log(`dom: ${printNode(this.editable)}`);
                     reference = next;
                 } else if (
                     isLast &&
@@ -570,18 +388,13 @@ export class DomPlugin extends Plugin {
                         reference.after(this.document.createTextNode(""));
                         reference = reference.nextSibling;
                     }
-                    console.log(
-                        "last element to insert and ref has no children => move ref to previous leaf"
-                    );
-                    console.log(`=> ref = ${printNode(reference)}`);
                 }
             }
             while (nodes.length) {
                 let node = nodes.shift();
                 // See if we can insert it there.
-                reference = this.adjustReferenceToNode(node, reference, actionIndex);
+                reference = this.adjustReferenceToNode(node, reference);
                 if (!this.canInsertNodeBefore(node, reference)) {
-                    console.log("still can't insert and options exhausted => inline node");
                     // Inline the content to insert.
                     // There will be more nodes to insert after this.
                     makeContentsInline(node);
@@ -589,15 +402,11 @@ export class DomPlugin extends Plugin {
                         if (this.dependencies.split.isSplittable(node)) {
                             nodes.unshift(...node.childNodes);
                             didUnwrap = true;
-                            console.log(`=> inlining => nodes = ${printNodes(nodes)}`);
-                        } else {
-                            console.log(`can't inline => nodes = ${printNodes(nodes)}`);
                         }
                     }
                     node = nodes.shift();
                 }
                 if (didUnwrap && didUnwrapPrevious) {
-                    console.log(`${actionIndex++}) previous unwrapped too`);
                     // We're inserting two elements that we need to unwrap, but
                     // we want to preserve the newline between them, so we split.
                     // We need to keep the empty text node as it holds our reference.
@@ -612,41 +421,27 @@ export class DomPlugin extends Plugin {
                         }
                         const next = reference.nextSibling;
                         this.dependencies.split.splitBlockNode(params);
-                        console.log(`=> split => dom: ${printNode(this.editable)}`);
                         if (!reference.isConnected) {
                             reference = next;
                         } else {
                             next.remove();
                         }
-                        console.log(`=> ref = ${printNode(reference)}`);
                         // The reference shouldn't have changed, it just moved
                         // into a new parent.
                         // What to do with the potential empty block at the end?
                     } else {
                         nodes.unshift(node);
                         node = this.document.createElement("br");
-                        console.log(
-                            `=> insert br first => nodes = ${printNodes([node, ...nodes])}`
-                        );
-                        // this.dependencies.lineBreak.insertLineBreakNode(params);
                     }
                 }
                 if (node) {
-                    console.log(`final ref = ${printNode(reference)}`);
                     node = this.processThrough("node_to_insert_processors", node, reference);
-                    console.log("node processed:", printNode(node, false));
                     const block = closestBlock(reference);
                     const wasShrunkBlock = reference === block && isShrunkBlock(block);
                     // Maybe instead check if reference is a fakelinebreak and
                     // if so remove it afterwards? Not sure that would be
                     // enough.
                     reference.before(node);
-                    console.log(
-                        `%c${actionIndex++}) ref.before(${printNode(node)}) => dom: ${printNode(
-                            this.editable
-                        )}`,
-                        "color: lightgreen"
-                    );
                     const cleanedTrailingBr = cleanTrailingBR(reference.parentElement);
                     if (cleanedTrailingBr === reference) {
                         if (!node.nextSibling) {
@@ -654,14 +449,10 @@ export class DomPlugin extends Plugin {
                             node.after(this.document.createTextNode(""));
                         }
                         reference = node.nextSibling;
-                        console.log(
-                            `reference was unnecessary BR => removed => dom: ${printNode(
-                                this.editable
-                            )}`
-                        );
-                        console.log(`=> ref = ${printNode(reference)}`);
                     } else if (
                         wasShrunkBlock ||
+                        // Replace the old empty block with the new one.
+                        // TODO: centralize the two places where we do that!
                         (!index &&
                             isBlock(node) &&
                             isParagraphRelatedElement(reference) &&
@@ -674,22 +465,6 @@ export class DomPlugin extends Plugin {
                         const next = reference.nextSibling;
                         reference.remove();
                         reference = next;
-                        if (wasShrunkBlock) {
-                            console.log(
-                                `reference was shrunk block => removed => dom: ${printNode(
-                                    this.editable
-                                )}`
-                            );
-                        } else {
-                            // Replace the old empty block with the new one.
-                            // TODO: centralize the two places where we do that!
-                            console.log(
-                                `started with inserting block before empty block => the new one replaces the old one => dom: ${printNode(
-                                    this.editable
-                                )}`
-                            );
-                        }
-                        console.log(`=> ref = ${printNode(reference)}`);
                     }
                     insertedContent.push(node);
                 }
@@ -697,16 +472,13 @@ export class DomPlugin extends Plugin {
             }
             didUnwrapPrevious = didUnwrap;
         }
-        console.log("DONE INSERTING");
         // We created an empty text node as reference -> remove it.
         if (reference.nodeType === Node.TEXT_NODE && reference.textContent === "") {
-            console.log("reference is empty text node => remove");
             reference.remove();
         }
         // TODO: properly remove any created empty element by reference.
         if (isShrunkBlock(reference)) {
             // We replace the block with the new one.
-            console.log(`reference is shrunk block => remove`);
             reference.remove();
         } else if (
             reference.nodeType === Node.ELEMENT_NODE &&
@@ -714,48 +486,29 @@ export class DomPlugin extends Plugin {
             !reference.childElementCount &&
             !reference.textContent
         ) {
-            console.log("reference is empty non-self-closing element => remove");
             reference.remove();
         }
-        console.log(`inserted:\n${printNodes(insertedContent, true)}`);
         return insertedContent;
     }
 
-    adjustReferenceToNode(node, reference, actionIndex) {
-        const parent = reference.parentElement;
+    adjustReferenceToNode(node, reference) {
+        let parent = reference.parentElement;
         if (this.canInsertNodeBefore(node, reference) || isEditionBoundary(parent, this.editable)) {
             return reference;
         }
-        console.log(
-            `%c${actionIndex++}) can't insert ${printNode(node)} in ${printNode(
-                reference.parentElement
-            )}`,
-            "color: lightred"
-        );
         if (this.isAtStartOfBlock(reference)) {
-            console.log(`=> ref = ${printNode(parent)}`);
-            return this.adjustReferenceToNode(node, parent, actionIndex);
+            return this.adjustReferenceToNode(node, parent);
         }
         if (nodeSize(reference) === 0 && this.isAtEndOfBlock(reference)) {
             // Will have to be removed later.
             parent.after(this.document.createTextNode(""));
-            console.log("no next => create empty text node");
-            console.log(`=> ref to next = ${printNode(parent.nextSibling)}`);
-            return this.adjustReferenceToNode(node, parent.nextSibling, actionIndex);
+            return this.adjustReferenceToNode(node, parent.nextSibling);
         }
         if (this.dependencies.split.isSplittable(parent)) {
-            // Will this work or do I have to look for the
-            // nearest block?
             this.dependencies.split.splitElement(parent, childNodeIndex(reference));
-            console.log(`=> split => dom: ${printNode(this.editable)}`);
-            // The reference shouldn't have changed, it just moved
-            // into a new parent.
-            // What to do with the potential empty block at the end?
-            return this.adjustReferenceToNode(
-                node,
-                isBlock(reference.parentElement) ? reference : reference.parentElement,
-                actionIndex
-            );
+            // The reference didn't change, it just moved into a new parent.
+            parent = reference.parentElement;
+            return this.adjustReferenceToNode(node, isBlock(parent) ? reference : parent);
         }
         return reference;
     }
@@ -812,123 +565,6 @@ export class DomPlugin extends Plugin {
         );
     }
 
-    oldInsertPreparedContent(nodesToInsert, currentNode, context, insertedContent) {
-        while (currentNode) {
-            const insertedNodes = [];
-            const fragment = this.document.createDocumentFragment();
-            fragment.replaceChildren(currentNode);
-            while (fragment.hasChildNodes()) {
-                if (
-                    isBlock(fragment.firstChild) &&
-                    !allowsParagraphRelatedElements(context.reference)
-                ) {
-                    // Split blocks at the edges if inserting new blocks
-                    // (preventing <p><p>text</p></p> or
-                    // <li><li>text</li></li> scenarios).
-                    let didMakeParentCompatible = false;
-                    while (
-                        !didMakeParentCompatible &&
-                        !this.oldIsParentCompatible(context.reference, fragment.firstChild) &&
-                        // This forces us to stop at the nearest
-                        // `p[contenteditable=true]` and insert in there even if
-                        // it's technically not allowed. This is a bit odd and
-                        // whitebox but this is because multiple parameters of
-                        // the use case are interacting. See test: "stops at
-                        // boundary when inserting unfit content".
-                        !isEditionBoundary(context.reference.parentElement, this.editable)
-                    ) {
-                        if (this.dependencies.split.isSplittable(context.reference.parentElement)) {
-                            const offset =
-                                childNodeIndex(context.reference) + (context.insertBefore ? 0 : 1);
-                            if (offset) {
-                                // Split the parent.
-                                const [left, right] = this.dependencies.split.splitElement(
-                                    context.reference.parentElement,
-                                    offset
-                                );
-                                const otherNode = context.insertBefore ? left : right;
-                                if (isBlock(otherNode)) {
-                                    fillShrunkPhrasingParent(otherNode);
-                                }
-                                // Empty blocks created by splitting should
-                                // be removed when they are no longer
-                                // meaningful.
-                                if (
-                                    right.isConnected &&
-                                    (isParagraphRelatedElement(right) ||
-                                        isListItemElement(right)) &&
-                                    right.parentElement.isContentEditable &&
-                                    isEmptyBlock(right)
-                                ) {
-                                    right.remove();
-                                }
-                                context.reference = context.insertBefore ? right : left;
-                            } else if (isBlock(context.reference)) {
-                                fillShrunkPhrasingParent(context.reference);
-                                didMakeParentCompatible = true;
-                            } else {
-                                // Climb past the parent.
-                                context.reference = context.reference.parentElement;
-                            }
-                        } else if (this.dependencies.split.isSplittable(fragment.firstChild)) {
-                            // Make the node and its contents inline.
-                            makeContentsInline(fragment.firstChild);
-                            if (isBlock(fragment.firstChild)) {
-                                unwrapContents(fragment.firstChild);
-                            }
-                            didMakeParentCompatible = true;
-                        } else {
-                            // Climb past the parent.
-                            context.reference = context.reference.parentElement;
-                        }
-                        if (
-                            didMakeParentCompatible &&
-                            !this.oldIsParentCompatible(context.reference, fragment.firstChild)
-                        ) {
-                            // TODO AGE: If we never get this,
-                            // `didMakeParentCompatible` can go. If we do,
-                            // find out how come we want to insert in a
-                            // non-compatible node.
-                            console.warn(
-                                "I would have expected the parent to have been made compatible."
-                            );
-                        }
-                    }
-                    const nodeToInsert = this.processThrough(
-                        "node_to_insert_processors",
-                        fragment.firstChild,
-                        context.reference
-                    );
-                    this.trigger("on_will_insert_node_handlers", nodeToInsert, context.reference);
-                    // Now insert.
-                    if (context.insertBefore) {
-                        context.reference.before(nodeToInsert);
-                        context.insertBefore = false;
-                    } else {
-                        context.reference.after(nodeToInsert);
-                    }
-                    if (context.reference.tagName !== "BR" && isShrunkBlock(context.reference)) {
-                        context.reference.remove();
-                    }
-                    insertedNodes.push(nodeToInsert);
-                }
-                insertedContent.push(...insertedNodes);
-                context.reference = insertedNodes.at(-1);
-                // Now we've inserted content, remove the empty text node created earlier.
-                context.textNode?.remove();
-                // Prepare the next insertion.
-                currentNode = nodesToInsert.shift();
-                if (currentNode && !isBlock(currentNode)) {
-                    // We need to prepare the insertion context again to move to the
-                    // next leaf and make sure our reference is a text node.
-                    const position = getDeepestEditablePosition(...rightPos(context.reference));
-                    context = this.prepareInsertionContext(position);
-                }
-            }
-        }
-        return insertedContent;
-    }
-
     /**
      * Get a reference node before which to insert the content.
      *
@@ -961,66 +597,21 @@ export class DomPlugin extends Plugin {
         }
         // Will be empty text node if split at end -> remove it later.
         if (node.nodeType === Node.TEXT_NODE) {
-            if (offset === 0) {
-                console.log("(ref back)");
-            } else {
-                console.log("(ref = split text)");
-            }
             return offset === 0 ? node : node.splitText(offset);
         } else if (!reference && !isEditionBoundary(node, this.editable)) {
             // Only go deeper once we're working off a previously computed
             // reference. The first time, just find the actual location where we
             // want to start inserting.
-            console.log("(ref down one => stop there for the first time)");
             return node;
         } else if (node.childNodes.length) {
-            console.log("(ref go deeper)");
             return this.getInsertionReference(node);
         } else if (isSelfClosingElement(node)) {
-            console.log("(ref back)");
             return node;
         } else {
-            console.log("(ref = empty text node before element)");
             // Will have to be removed later.
             node.prepend(this.document.createTextNode(""));
             return node.firstChild;
         }
-    }
-
-    /**
-     * ADAPT CONTEXT FOR INSERTION.
-     *
-     * Make sure the place where we insert is ready for the insertion.
-     *
-     * @param {[Node, number]} [position]
-     * @returns {{reference: Node, textNode?: Node, insertBefore: boolean}}
-     */
-    prepareInsertionContext(position) {
-        if (!position) {
-            const selection = this.dependencies.selection.getEditableSelection();
-            position = [selection.anchorNode, selection.anchorOffset];
-        }
-        const [node, offset] = position;
-        let textNode, reference;
-        let insertBefore = false;
-        if (node.nodeType === Node.TEXT_NODE) {
-            insertBefore = !offset;
-            if (offset !== 0 && offset !== node.length) {
-                node.splitText(offset);
-            }
-            reference = node;
-        } else if (offset === 0) {
-            textNode = this.document.createTextNode("");
-            if (isSelfClosingElement(node)) {
-                node.parentNode.insertBefore(textNode, node);
-            } else {
-                node.prepend(textNode);
-            }
-            reference = textNode;
-        } else {
-            reference = childNodes(node).at(offset - 1);
-        }
-        return { reference, textNode, insertBefore };
     }
 
     /**
@@ -1054,115 +645,6 @@ export class DomPlugin extends Plugin {
         );
     }
 
-    /**
-     * Decide whether an inserted block wrapper can be removed and its contents
-     * merged into the current block. This preserves natural editing behavior
-     * such as pasting a paragraph into the middle of another paragraph without
-     * creating nested/duplicated paragraph wrappers.
-     *
-     * @param {Node} node
-     * @returns { boolean }
-     */
-    loggedShouldUnwrap(node) {
-        const selection = this.dependencies.selection.getEditableSelection();
-        const block = closestBlock(selection.anchorNode);
-        if (isParagraphRelatedElement(node)) {
-            console.log("node is paragraph related");
-        } else if (isListItemElement(node)) {
-            console.log("node is list item");
-        } else {
-            console.log("node is not paragraph related or list item => should not unwrap");
-            return false;
-        }
-        if (isEmptyBlock(block)) {
-            console.log("block is empty => should not unwrap");
-            return false;
-        } else {
-            console.log("block is not empty");
-        }
-        if (isEmptyBlock(node)) {
-            console.log("node is empty block => should not unwrap");
-            return false;
-        } else {
-            console.log("node is not empty block");
-        }
-        if (isContentEditable(block)) {
-            console.log("block is contenteditable");
-        } else {
-            console.log("block is not contenteditable => should not unwrap");
-            return false;
-        }
-        if (isContentEditable(node)) {
-            console.log("node is contenteditable");
-        } else if (!node.isConnected) {
-            console.log("node is contenteditable");
-            console.log("node is not connected");
-            if (!closestElement(node, "[contenteditable]")) {
-                console.log("node has no closest contenteditable element");
-            } else {
-                console.log("node has closest contenteditable element => should not unwrap");
-                return false;
-            }
-        } else {
-            console.log("node is not contenteditable");
-            console.log("node is connected => should not unwrap");
-            return false;
-        }
-        if (this.dependencies.split.isUnsplittable(node)) {
-            console.log("node is unsplittable => should not unwrap");
-            return false;
-        } else {
-            console.log("node is splittable");
-        }
-        if (node.nodeName === block.nodeName) {
-            console.log("node is same type as block");
-        } else {
-            const isCandidate = this.dependencies.baseContainer.isCandidateForBaseContainer(node);
-            const isBlockCandidate =
-                this.dependencies.baseContainer.isCandidateForBaseContainer(block);
-            console.log("node is not same type as block");
-            if (isCandidate) {
-                console.log("node is candidate for base container");
-                if (isBlockCandidate) {
-                    console.log("block is candidate for base container");
-                } else {
-                    console.log("block is not candidate for base container");
-                }
-            } else {
-                console.log("node is not candidate for base container");
-            }
-            if (!isCandidate || !isBlockCandidate) {
-                if (block.nodeName === "PRE") {
-                    console.log("block is pre");
-                } else {
-                    console.log("block is not pre");
-                    if (block.nodeName === "DIV") {
-                        console.log("block is div");
-                        if (this.dependencies.split.isUnsplittable(block)) {
-                            console.log("block is unsplittable");
-                        } else {
-                            console.log("block is splittable => should not unwrap");
-                            return false;
-                        }
-                    } else {
-                        console.log("block is not div => should not unwrap");
-                        return false;
-                    }
-                }
-            }
-            if (isEditionBoundary(selection.anchorNode, this.editable)) {
-                console.log("is edition boundary => should not unwrap");
-                // If the selection anchorNode is the editable itself, the content
-                // should not be unwrapped.
-                return false;
-            } else {
-                console.log("is not edition boundary");
-            }
-        }
-        console.log("=> should unwrap");
-        return true;
-    }
-
     canInsertNodeBefore(node, reference) {
         if (!isBlock(node)) {
             return true;
@@ -1173,17 +655,6 @@ export class DomPlugin extends Plugin {
             allowsParagraphRelatedElements(parent) &&
             (this.checkPredicates("is_parent_compatible_for_insertion_predicates", parent, node) ??
                 true)
-        );
-    }
-
-    oldIsParentCompatible(reference, nodeToInsert) {
-        return (
-            isEditionBoundary(reference, this.editable) ||
-            (allowsParagraphRelatedElements(reference.parentElement) &&
-                !(
-                    isListItemElement(reference.parentElement) &&
-                    !this.dependencies.split.isUnsplittable(nodeToInsert)
-                ))
         );
     }
 
