@@ -13,10 +13,8 @@ export class ProductConfiguratorDialog extends Component {
     static props = {
         productTemplateId: Number,
         ptavIds: { type: Array, element: Number },
-        preloadedData: {
-            type: Object,
-            optional: true,
-        },
+        products: { type: Array, element: Object },
+        optionalProducts: { type: Array, element: Object },
         customPtavs: {
             type: Array,
             element: Object,
@@ -97,20 +95,14 @@ export class ProductConfiguratorDialog extends Component {
         });
 
         onWillStart(async () => {
-            const {
-                products,
-                optional_products,
-                currency_id,
-            } = this.props.preloadedData;
-
             // If the product configurator is opened after the combo configurator (which happens if
             // a combo product has optional products), `_loadData` will return a single product
             // (i.e. the combo product), which should be linked to the previously selected combo
             // items.
-            products[0].selectedComboItems = this.props.selectedComboItems || [];
+            this.props.products[0].selectedComboItems = this.props.selectedComboItems || [];
 
-            this.state.products = products;
-            this.state.optionalProducts = optional_products;
+            this.state.products = this.props.products;
+            this.state.optionalProducts = this.props.optional_products;
             for (const customPtav of this.props.customPtavs) {
                 this._updatePTAVCustomValue(
                     this.env.mainProductTmplId,
@@ -120,7 +112,7 @@ export class ProductConfiguratorDialog extends Component {
             }
             this._checkExclusions(this.state.products[0]);
             // Use the currency id retrieved from the server if none was provided in the props.
-            this.currency.id ??= currency_id;
+            this.currency.id ??= this.props.currency_id;
         });
 
         onMounted(() => this.env.bus.trigger("FORM-CONTROLLER:FORM-IN-DIALOG:ADD"));
