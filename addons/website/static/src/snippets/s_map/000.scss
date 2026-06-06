@@ -13,13 +13,16 @@ $s-map-desc-alpha: 0.80 !default;
             @extend %o-we-inner-border-radius;
         }
     }
-    .description {
+
+    .description, .rich_description {
         @include o-position-absolute(auto, 0, 0, 0);
         z-index: 99;
         padding: 0 1em;
         background: rgba($s-map-desc-bg, $s-map-desc-alpha);
         color: color-contrast(rgba($s-map-desc-bg, $s-map-desc-alpha));
+    }
 
+    .description {
         font {
             float: left;
             margin-top: 20px;

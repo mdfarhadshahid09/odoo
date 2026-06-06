@@ -70,6 +70,7 @@
     <BuilderRow label.translate="Description">
         <BuilderCheckbox id="'map_description'" action="'mapDescription'"/>
     </BuilderRow>
+    <!-- `.rich_description` replaced `.description` (kept for compatibility) -->
     <BuilderContext applyTo="'.description'">
         <BuilderRow label.translate="Description Text" level="1">
             <BuilderTextInput action="'mapDescriptionTextValue'"/>
@@ -77,6 +78,8 @@
         <BuilderRow label.translate="Text Color" level="1">
             <BuilderColorPicker enabledTabs="['custom']" styleAction="'color'"/>
         </BuilderRow>
+    </BuilderContext>
+    <BuilderContext applyTo="'.description, .rich_description'">
         <BuilderRow label.translate="Background Color" level="1">
             <BuilderColorPicker enabledTabs="['custom', 'gradient']" styleAction="'background-color'"/>
         </BuilderRow>

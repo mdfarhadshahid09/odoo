@@ -2,8 +2,8 @@
 <templates xml:space="preserve">
 
 <t t-name="website.MapsDescription">
-    <div class="description">
-        Visit us: Our office is located in the northeast of Brussels. TEL (555) 432 2365
+    <div class="rich_description oe_unremovable">
+        <span class="rich_description_content">Visit us: Our office is located in the northeast of Brussels. TEL (555) 432 2365</span>
     </div>
 </t>
 </templates>

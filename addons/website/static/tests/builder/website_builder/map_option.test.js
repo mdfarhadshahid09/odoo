@@ -13,11 +13,10 @@ test("test description option", async () => {
 
     // toggle description
     await contains("[data-action-id='mapDescription'] input").click();
-    expect(":iframe .s_map .description").toBeVisible();
+    expect(":iframe .s_map .rich_description").toBeVisible();
 
-    // Change Description Text
-    await contains("[data-action-id='mapDescriptionTextValue'] input").edit("New description");
-    expect(":iframe .s_map .description").toHaveText("New description");
+    // Description Text is editable
+    expect(":iframe .s_map .rich_description_content").toHaveAttribute("contenteditable", "true");
 
     // Check Gradient tab background color
     await contains("div[data-label='Background Color'] .o_we_color_preview").click();
@@ -25,7 +24,7 @@ test("test description option", async () => {
     await contains(
         ".o_colorpicker_sections .o_color_button[data-color='linear-gradient(135deg, rgb(255, 204, 51) 0%, rgb(226, 51, 255) 100%)']"
     ).click();
-    expect(":iframe .s_map .description").toHaveStyle({
+    expect(":iframe .s_map .rich_description").toHaveStyle({
         "background-image": "linear-gradient(135deg, rgb(255, 204, 51) 0%, rgb(226, 51, 255) 100%)",
     });
 
@@ -33,10 +32,7 @@ test("test description option", async () => {
     await contains("div[data-label='Background Color'] .o_we_color_preview").click();
     await contains(".o_popover .o_font_color_selector .btn-tab:contains('Custom')").click();
     await contains(".o_popover .o_colorpicker_widget .o_hex_input").edit("#E4F641");
-    expect(":iframe .s_map .description").toHaveStyle({ "background-color": "rgb(228, 246, 65)" });
-
-    // Check text color
-    await contains("div[data-label='Text Color'] .o_we_color_preview").click();
-    await contains(".o_popover .o_colorpicker_widget .o_hex_input").edit("#EB28EB");
-    expect(":iframe .s_map .description").toHaveStyle({ color: "rgb(235, 40, 235)" });
+    expect(":iframe .s_map .rich_description").toHaveStyle({
+        "background-color": "rgb(228, 246, 65)",
+    });
 });
