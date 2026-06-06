@@ -73,13 +73,10 @@ export class MapDescriptionAction extends BuilderAction {
 export class MapDescriptionTextAction extends BuilderAction {
     static id = "mapDescriptionTextValue";
     getValue({ editingElement }) {
-        return (
-            editingElement.querySelector(".description")?.textContent.trim().replace(/\s+/g, " ") ||
-            ""
-        );
+        return editingElement.textContent.trim().replace(/\s+/g, " ");
     }
     apply({ editingElement, value }) {
-        return (editingElement.querySelector(".description").textContent = value);
+        return (editingElement.textContent = value);
     }
 }
 
