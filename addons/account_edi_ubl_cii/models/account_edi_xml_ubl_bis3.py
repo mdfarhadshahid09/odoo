@@ -379,6 +379,10 @@ class AccountEdiXmlUBLBIS3(models.AbstractModel):
                 constraints.update({f'cen_en16931_{role}_vat_country_code': _(
                     "The VAT of the %s should be prefixed with its country code.", role)})
 
+        if self._get_belgian_cocontractant_note(invoice, vals['customer']) and not invoice.currency_id.is_zero(vals['taxes_vals']['tax_amount']):
+            # In case of Cocontractant, we force the VAT exemption reason code and tax. But the tax must be a 0%
+            constraints['BR-S-10'] = _('Invalid Tax Setup for Co-Contractor. Please apply the standard co-contractor tax, or ensure your custom tax uses a tax amount of 0')
+
         if invoice.partner_shipping_id:
             # [BR-57]-Each Deliver to address (BG-15) shall contain a Deliver to country code (BT-80).
             constraints['cen_en16931_delivery_address'] = self._check_required_fields(invoice.partner_shipping_id, 'country_id')
