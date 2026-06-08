@@ -556,7 +556,7 @@ export class DomPlugin extends Plugin {
                             console.log(`dom: ${printNode(this.editable)}`);
                         }
                     } else if (
-                        nodeSize(node) === 0 &&
+                        nodeSize(reference) === 0 &&
                         this.isAtEndOfBlock(reference) &&
                         !isEditionBoundary(reference.parentElement, this.editable)
                     ) {
