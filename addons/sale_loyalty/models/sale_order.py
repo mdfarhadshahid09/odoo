@@ -143,9 +143,10 @@ class SaleOrder(models.Model):
         :rtype: bool | dict
         """
         for order in self:
-            program = order.code_enabled_rule_ids.program_id
-            if program.once_per_user and order.partner_id in program.user_ids:
-                raise UserError(order.env._("This promo code can only be used once."))
+            programs = order.code_enabled_rule_ids.program_id
+            for program in programs:
+                if program.once_per_user and order.partner_id in program.user_ids:
+                    raise UserError(order.env._("This promo code can only be used once."))
             all_coupons = (
                 order.applied_coupon_ids
                 | order.coupon_point_ids.coupon_id
@@ -255,7 +256,7 @@ class SaleOrder(models.Model):
     def _add_users_to_program(self):
         for program, orders in self.grouped(lambda o: o.code_enabled_rule_ids.program_id).items():
             if program.once_per_user:
-                partners = orders.mapped("partner_id")
+                partners = orders.partner_id
                 program.sudo().write({"user_ids": [Command.link(p.id) for p in partners]})
 
     def _send_reward_coupon_mail(self):

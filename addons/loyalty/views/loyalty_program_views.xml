@@ -134,29 +134,21 @@
                         <group>
                             <field
                                 name="portal_point_name"
-                                invisible="program_type in ('loyalty', 'gift_card', 'ewallet')"
-                                string="Points Unit"
-                                groups="base.group_no_one"
-                            />
-                            <field
-                                name="portal_point_name"
                                 invisible="program_type != 'loyalty'"
                                 string="Points Unit"
                             />
                             <field
                                 name="portal_point_name"
-                                invisible="program_type not in ('gift_card', 'ewallet')"
+                                invisible="program_type == 'loyalty'"
                                 string="Points Unit"
                                 groups="base.group_no_one"
                             />
-                            <field name="portal_visible" invisible="1"/>
                             <field
                                 name="portal_visible"
                                 groups="base.group_no_one"
                                 string="Show Points Unit"
                                 invisible="program_type in ('gift_card', 'ewallet')"
                             />
-                            <field name="trigger" invisible="1"/>
                             <field
                                 name="trigger"
                                 string="Program trigger"
@@ -165,7 +157,6 @@
                                 readonly="1"
                                 force_save="1"
                             />
-                            <field name="applies_on" invisible="1"/>
                             <field
                                 name="applies_on"
                                 string="Use points on"
