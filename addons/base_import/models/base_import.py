@@ -16,6 +16,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 
 import chardet
+from markupsafe import Markup, escape
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
@@ -461,7 +462,10 @@ class Base_ImportImport(models.TransientModel):
                         }
                     )
                 else:
-                    values.append(cell.value)
+                    if cell.ctype == xlrd.XL_CELL_TEXT and isinstance(cell.value, str):
+                        values.append(cell.value.replace("\n", "<br/>"))
+                    else:
+                        values.append(cell.value)
             if any(x and (not isinstance(x, str) or x.strip()) for x in values):
                 rows.append(values)
 
@@ -470,18 +474,12 @@ class Base_ImportImport(models.TransientModel):
 
     # use the same method for xlsx and xls files
     def _read_xlsx(self, options):
-        try:
-            from xlrd import xlsx  # noqa: F401, PLC0415
-            if xlsx:
-                return self._read_xls(options)
-        except ImportError:
-            pass
-
         import openpyxl  # noqa: PLC0415
         import openpyxl.cell.cell as types  # noqa: PLC0415
         import openpyxl.styles.numbers as styles  # noqa: PLC0415
+        from openpyxl.cell.rich_text import CellRichText  # noqa: PLC0415
         with self.file.open() as file:
-            book = openpyxl.load_workbook(file, data_only=True)
+            book = openpyxl.load_workbook(file, data_only=True, rich_text=True)
         sheets = options['sheets'] = book.sheetnames
         sheet_name = options['sheet'] = options.get('sheet') or sheets[0]
         sheet = book[sheet_name]
@@ -493,7 +491,6 @@ class Base_ImportImport(models.TransientModel):
                     raise ValueError(
                         _("Invalid cell value at row %(row)s, column %(col)s: %(cell_value)s", row=rowx, col=colx, cell_value=cell.value)
                     )
-
                 if cell.value is None:
                     values.append('')
                 elif isinstance(cell.value, float):
@@ -512,11 +509,59 @@ class Base_ImportImport(models.TransientModel):
                         _("Invalid cell format at row %(row)s, column %(col)s: %(cell_value)s, with format: %(cell_format)s, as (%(format_type)s) formats are not supported.", row=rowx, col=colx, cell_value=cell.value, cell_format=cell.number_format, format_type=d_fmt)
                         )
                 else:
-                    values.append(str(cell.value))
+                    if isinstance(cell.value, CellRichText):
+                        values.append(self._rich_text_to_html(cell))
+                    else:
+                        values.append(str(cell.value))
 
             if any(x and (not isinstance(x, str) or x.strip()) for x in values):
                 rows.append(values)
         return sheet.max_row, rows
+
+    def _rich_text_to_html(self, cell):
+        # Ignore Default formatting to avoid implying unneccessary styling.
+        DEFAULT_COLORS = ['FF000000', '000000', 'FFFFFFFF', 'FFFFFF']
+        DEFAULT_FONTS = ['calibri', 'arial', 'helvetica', 'liberation sans']
+        DEFAULT_SIZES = [10, 11]
+
+        def apply_styles(value):
+            text = Markup("<br/>").join(part for part in value.text.split("\n"))
+
+            if not (font := value.font):
+                return text
+
+            wrappers = [
+                (font.b, Markup("<b>%s</b>")),
+                (font.i, Markup("<i>%s</i>")),
+                (font.u, Markup("<u>%s</u>")),
+                (font.strike, Markup("<s>%s</s>")),
+            ]
+
+            for enabled, template in wrappers:
+                if enabled:
+                    text = template % text
+
+            styles = []
+
+            if font.color and isinstance(font.color.rgb, str) and font.color.rgb.upper() not in DEFAULT_COLORS:
+                rgb = font.color.rgb.removeprefix("FF")
+                styles.append("color:#%s" % escape(rgb))
+
+            if font.sz and font.sz not in DEFAULT_SIZES:
+                styles.append("font-size:%spx" % int(font.sz))
+
+            if font.rFont and font.rFont.lower() not in DEFAULT_FONTS:
+                styles.append("font-family:%s" % escape(font.rFont))
+
+            if styles:
+                text = Markup("<span style='%s'>%s</span>") % ("; ".join(styles), text)
+
+            return text
+
+        return Markup("").join(
+            apply_styles(value)
+            for value in cell.value
+        )
 
     def _read_ods(self, options):
         from . import odf_ods_reader  # noqa: PLC0415
