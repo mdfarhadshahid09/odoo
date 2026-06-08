@@ -9,7 +9,7 @@ from odoo import SUPERUSER_ID, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Command, Domain
 from odoo.http import request
-from odoo.tools import SQL, float_round
+from odoo.tools import float_round
 
 from odoo.addons.website_sale.models.website import (
     FISCAL_POSITION_SESSION_CACHE_KEY,
@@ -53,9 +53,6 @@ class SaleOrder(models.Model):
         string="Abandoned Cart", compute="_compute_abandoned_cart", search="_search_abandoned_cart"
     )
     # filter related fields
-    is_unfulfilled = fields.Boolean(
-        string="Unfulfilled Orders", search="_search_is_unfulfilled", store=False
-    )
     is_rating_email_sent = fields.Boolean(string="Rating email already sent")
 
     # === COMPUTE METHODS ===#
@@ -195,20 +192,6 @@ class SaleOrder(models.Model):
 
     def _default_team_id(self):
         return super()._default_team_id() or self.website_id.salesteam_id.id
-
-    def _search_is_unfulfilled(self, operator, value):  # noqa: PLR6301
-        if operator not in {"=", "!="}:
-            return NotImplemented
-
-        if (operator == "=" and value) or (operator == "!=" and not value):
-            effective_operator = "any"
-        else:
-            effective_operator = "not any"
-
-        line_domain = Domain.custom(
-            to_sql=lambda table: SQL("%s < %s", table.qty_delivered, table.product_uom_qty)
-        )
-        return Domain("state", "=", "sale") & Domain("order_line", effective_operator, line_domain)
 
     # === CRUD METHODS ===#
 
@@ -1278,20 +1261,6 @@ class SaleOrder(models.Model):
 
         return dashboard_data
 
-    def _get_period_domain(self, field, period_days, previous=False):  # noqa: PLR6301
-        """Build a domain to filter records for a given time period.
-
-        :param str field: The datetime field used for date filtering.
-        :param int period_days: Number of days representing the target period.
-        :param bool previous: When True, returns a domain for the previous equivalent period.
-        :return: Domain used to filter records by date range.
-        """
-        if not previous:
-            return Domain(field, ">", f"today -{period_days}d +1d")
-        return Domain(field, ">", f"today -{period_days * 2}d +1d") & Domain(
-            field, "<", f"today -{period_days}d +1d"
-        )
-
     def _get_period_totals(self, report_period_domain, visitor_period_domain):
         """Calculate aggregated statistics for orders and visitors for a given period.
 
@@ -1302,7 +1271,7 @@ class SaleOrder(models.Model):
         :rtype: dict
         """
         aggregated_order_data = self.env["sale.report"]._read_group(
-            domain=report_period_domain, aggregates=["price_total:sum", "__count"]
+            domain=report_period_domain, aggregates=["price_total:sum", "order_reference:count_distinct"]
         )
         visitor_count = self.env["website.visitor"].sudo().search_count(visitor_period_domain)
         total_sales, total_orders = aggregated_order_data[0]
