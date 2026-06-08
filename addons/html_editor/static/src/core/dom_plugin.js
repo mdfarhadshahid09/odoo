@@ -509,18 +509,33 @@ export class DomPlugin extends Plugin {
                 "font-size: 1.5em; color: green"
             );
             let nodes = [currentNode];
+            const startRef = reference;
             reference = this.getInsertionReference(reference);
             let didUnwrap = false;
-            if (
-                (index === numberToInsert - 1 ||
-                    (index === 0 &&
-                        (numberToInsert === 1 || !this.oldIsAtStartOfBlock(reference)))) &&
-                this.isBoundaryInsertionNodeMergeable(reference, currentNode)
-            ) {
-                this.processThrough("element_to_isolate_processors", currentNode, index === 0);
-                nodes = [...currentNode.childNodes]; // unwrap
-                console.log(`${actionIndex++}) unwrap => ${printNodes(nodes)}`);
-                didUnwrap = true;
+            const isOnly = numberToInsert === 1;
+            const isLast = index === numberToInsert - 1;
+            const isFirst = index === 0;
+            if (isOnly || isLast || (isFirst && !this.oldIsAtStartOfBlock(reference))) {
+                if (this.isBoundaryInsertionNodeMergeable(reference, currentNode)) {
+                    this.processThrough("element_to_isolate_processors", currentNode, index === 0);
+                    nodes = [...currentNode.childNodes]; // unwrap
+                    console.log(`${actionIndex++}) unwrap => ${printNodes(nodes)}`);
+                    didUnwrap = true;
+                } else if (
+                    isLast &&
+                    startRef &&
+                    isBlock(startRef) &&
+                    startRef.previousSibling &&
+                    currentNode.nodeType !== Node.TEXT_NODE
+                ) {
+                    reference = rightPos(lastLeaf(startRef.previousSibling))[0];
+                    if (reference.nodeType !== Node.TEXT_NODE || reference.length) {
+                        // Will have to be removed later.
+                        reference.after(this.document.createTextNode(""));
+                        reference = reference.nextSibling;
+                    }
+                    console.log(`=> ref = ${printNode(reference)}`);
+                }
             }
             console.log(`${actionIndex++}) ref = ${printNode(reference)}`);
             while (nodes.length) {
@@ -866,9 +881,6 @@ export class DomPlugin extends Plugin {
     getInsertionReference(reference) {
         let position;
         if (reference) {
-            if (isBlock(reference) && isShrunkBlock(reference)) {
-                fillEmpty(reference);
-            }
             position = [reference, 0];
         } else {
             const selection = this.dependencies.selection.getEditableSelection();
