@@ -681,7 +681,10 @@ export class DomPlugin extends Plugin {
                             )}`
                         );
                         console.log(`=> ref = ${printNode(reference)}`);
-                    } else if (wasShrunkBlock) {
+                    } else if (
+                        wasShrunkBlock ||
+                        (!index && isBlock(node) && isEmptyBlock(reference))
+                    ) {
                         if (!reference.nextSibling) {
                             // Will have to be removed later.
                             reference.after(this.document.createTextNode(""));
@@ -689,11 +692,20 @@ export class DomPlugin extends Plugin {
                         const next = reference.nextSibling;
                         reference.remove();
                         reference = next;
-                        console.log(
-                            `reference was shrunk block => removed => dom: ${printNode(
-                                this.editable
-                            )}`
-                        );
+                        if (wasShrunkBlock) {
+                            console.log(
+                                `reference was shrunk block => removed => dom: ${printNode(
+                                    this.editable
+                                )}`
+                            );
+                        } else {
+                            // Replace the old empty block with the new one.
+                            console.log(
+                                `started with inserting block before empty block => the new one replaces the old one => dom: ${printNode(
+                                    this.editable
+                                )}`
+                            );
+                        }
                         console.log(`=> ref = ${printNode(reference)}`);
                     }
                     insertedContent.push(node);
