@@ -166,7 +166,7 @@ class MailMessage(models.Model):
 
     # content
     subject = fields.Char('Subject')
-    date = fields.Datetime('Date', default=fields.Datetime.now)
+    date = fields.Datetime('Date', default=fields.Datetime.now, index=True)
     body = fields.Html('Contents', default='', sanitize_style=True)
     preview = fields.Char(
         'Preview', compute='_compute_preview',
@@ -971,16 +971,29 @@ class MailMessage(models.Model):
         if search_term or is_notification is not None:
             res["count"] = self.search_count(domain)
         if around is not None:
-            messages_before = self.search(domain & Domain('id', '<=', around), limit=limit // 2, order="id DESC")
-            messages_after = self.search(domain & Domain('id', '>', around), limit=limit // 2, order='id ASC')
-            return {**res, "messages": (messages_after + messages_before).sorted('id', reverse=True)}
+            if around == 0:
+                # The JS send around=0 to fetch the new messages
+                messages_before = self.browse()
+                messages_after = self.search(domain, limit=limit // 2, order='date ASC, id ASC')
+            else:
+                around_message = self.env['mail.message'].browse(around).sudo()
+                if not around_message.exists():
+                    # the message could have been removed, eg when restarting a live chat conversation
+                    messages_before = self.search(domain & Domain('id', '<=', around), limit=limit // 2, order="id DESC")
+                    messages_after = self.search(domain & Domain('id', '>', around), limit=limit // 2, order='id ASC')
+                else:
+                    messages_before = self.search(domain & Domain('date', '<=', around_message.date), limit=limit // 2, order="date DESC, id DESC")
+                    messages_after = self.search(domain & Domain('date', '>', around_message.date), limit=limit // 2, order='date ASC, id ASC')
+            return {**res, "messages": (messages_after + messages_before).sorted(key=lambda m: (m.date, m.id), reverse=True)}
         if before:
-            domain &= Domain('id', '<', before)
+            before_message = self.env['mail.message'].browse(before).sudo()
+            domain &= Domain('date', '<', before_message.date)
         if after:
-            domain &= Domain('id', '>', after)
-        res["messages"] = self.search(domain, limit=limit, order='id ASC' if after else 'id DESC')
+            after_message = self.env['mail.message'].browse(after).sudo()
+            domain &= Domain('date', '>', after_message.date)
+        res["messages"] = self.search(domain, limit=limit, order='date ASC, id ASC' if after else 'date DESC, id DESC')
         if after:
-            res["messages"] = res["messages"].sorted('id', reverse=True)
+            res["messages"] = res["messages"].sorted(key=lambda m: (m.date, m.id), reverse=True)
         return res
 
     def _get_tracking_values_domain(self, search_term):
@@ -1023,9 +1036,11 @@ class MailMessage(models.Model):
             ("message_id", "=", self.id),
             ("partner_id", "=", partner.id),
             ("guest_id", "=", guest.id),
-            ("content", "=", content),
         ]
-        reaction = self.env["mail.message.reaction"].search(domain)
+        if content:
+            domain.append(("content", "=", content))
+        reaction = self.env["mail.message.reaction"].search(domain, limit=1)
+
         # create/unlink reaction if necessary
         if action == "add" and not reaction:
             create_values = {
@@ -1036,6 +1051,7 @@ class MailMessage(models.Model):
             }
             self.env["mail.message.reaction"].create(create_values)
         if action == "remove" and reaction:
+            content = reaction.content
             reaction.unlink()
         if store:
             # fill the store to use for non logged in portal users in mail_message_reaction()
