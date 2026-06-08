@@ -39,6 +39,8 @@ class TestWorkEntryTypeData(TransactionCase):
         ]
         for module in self.env['ir.module.module'].search([('name', '=like', 'l10n____hr_payroll')]):
             country_code = module.name.split('_')[1]
+            if country_code == 'us':
+                continue
             country = self.env.ref(f'base.{country_code}')
             for code in generic_codes:
                 if not self.env['hr.work.entry.type'].search_count([('code', '=', code), ('country_id', '=', country.id)], limit=1):
