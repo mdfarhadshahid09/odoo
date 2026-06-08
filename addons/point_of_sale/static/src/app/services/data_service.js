@@ -553,18 +553,20 @@ export class PosData {
         try {
             for (const sync of payload) {
                 const { event, model, data: records } = sync;
+                const key = this.opts.databaseTable[model]?.key || "id";
 
                 recordsByModel[model] ||= {};
                 deletionsByModel[model] ||= new Set();
 
                 for (const record of records) {
+                    const recordKey = record[key] ?? record.id;
                     if (event === "create") {
-                        recordsByModel[model][record.id] ||= record;
+                        recordsByModel[model][recordKey] ||= record;
                     } else if (event === "update") {
-                        recordsByModel[model][record.id] = record;
+                        recordsByModel[model][recordKey] = record;
                     } else if (event === "delete") {
-                        delete recordsByModel[model][record.id];
-                        deletionsByModel[model].add(record.id);
+                        delete recordsByModel[model][recordKey];
+                        deletionsByModel[model].add(recordKey);
                     }
                 }
             }
@@ -578,9 +580,10 @@ export class PosData {
             const missing = await this.missingRecursive(preloadData);
             this.models.loadConnectedData(missing, []);
 
-            for (const [model, idsSet] of Object.entries(deletionsByModel)) {
-                const ids = [...idsSet];
-                const records = this.models[model].readMany(ids).filter(Boolean);
+            for (const [model, keysSet] of Object.entries(deletionsByModel)) {
+                const keys = [...keysSet];
+                const keyField = this.opts.databaseTable[model]?.key || "id";
+                const records = this.models[model].filter((r) => keys.includes(r[keyField]));
                 if (records.length) {
                     this.models[model].deleteMany(records, { silent: true });
                 }
