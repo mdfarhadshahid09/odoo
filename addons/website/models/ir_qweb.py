@@ -96,3 +96,9 @@ class IrQweb(models.AbstractModel):
         if isinstance(atts.get('style'), str) and 'background-image' in atts['style']:
             atts['style'] = re_background_image.sub(lambda m: '%s%s' % (m[1], url_adapter(m[2])), atts['style'])
         return atts
+
+    def _pregenerate_assets_bundles(self):
+        if not self.env.website:
+            website_id = self.env.context.get('host_id') or self.env.ref('base.default_website').id
+            return super(IrQweb, self.with_context(website_id=website_id))._pregenerate_assets_bundles()
+        return super()._pregenerate_assets_bundles()
