@@ -95,7 +95,6 @@ const printNodes = (nodes, asList = false) =>
  * @typedef {((insertedNodes: Node[]) => void)[]} on_inserted_handlers
  * @typedef {((el: HTMLElement) => void)[]} on_will_set_tag_handlers
  * @typedef {((nodesToInsert: Node[]) => container)[]} on_will_insert_handlers
- * @typedef {((nodeToInsert: Node, reference: HTMLElement) => void)[]} on_will_insert_node_handlers
  *
  * @typedef {((fragment: DocumentFragment) => DocumentFragment)[]} fragment_to_insert_processors
  * @typedef {((nodeToInsert: Node, reference: HTMLElement) => Node)[]} node_to_insert_processors
@@ -656,7 +655,7 @@ export class DomPlugin extends Plugin {
                 }
                 if (node) {
                     node = this.processThrough("node_to_insert_processors", node, reference);
-                    this.trigger("on_will_insert_node_handlers", node, reference);
+                    console.log("node processed:", printNode(node, false));
                     const block = closestBlock(reference);
                     const wasShrunkBlock = reference === block && isShrunkBlock(block);
                     // Maybe instead check if reference is a fakelinebreak and

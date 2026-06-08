@@ -9,7 +9,6 @@ import {
     unwrapContents,
 } from "@html_editor/utils/dom";
 import {
-    allowsParagraphRelatedElements,
     getDeepestEditablePosition,
     getDeepestPosition,
     isElement,
@@ -181,7 +180,6 @@ export class ListPlugin extends Plugin {
         /** Handlers */
         on_deleted_handlers: this.adjustListPaddingOnDelete.bind(this),
         on_will_insert_separator_handlers: this.exitList.bind(this),
-        on_will_insert_node_handlers: this.onWillInsertNode.bind(this),
 
         /** Processors */
         normalize_processors: this.normalize.bind(this),
@@ -848,17 +846,6 @@ export class ListPlugin extends Plugin {
     // Handlers of other plugins commands
     // --------------------------------------------------------------------------
 
-    onWillInsertNode(nodeToInsert, reference) {
-        if (
-            isBlock(nodeToInsert) &&
-            !allowsParagraphRelatedElements(reference) &&
-            isListItemElement(reference.parentElement) &&
-            this.dependencies.split.isUnsplittable(nodeToInsert)
-        ) {
-            const br = document.createElement("br");
-            reference.before(br);
-        }
-    }
     processNodeToInsert(nodeToInsert, reference) {
         const container = closestBlock(reference);
         if (container && isListItemElement(container) && isParagraphRelatedElement(nodeToInsert)) {
