@@ -23,9 +23,9 @@ import {
     isVisible,
     getDeepestEditablePosition,
     isEditionBoundary,
-    // isProtecting,
-    // isProtected,
-    // isUnprotecting,
+    isProtecting,
+    isProtected,
+    isUnprotecting,
 } from "../utils/dom_info";
 import {
     childNodes,
@@ -33,7 +33,7 @@ import {
     closestElement,
     descendants,
     firstLeaf,
-    // getConnectedParents,
+    getConnectedParents,
     lastLeaf,
 } from "../utils/dom_traversal";
 import { FONT_SIZE_CLASSES, TEXT_STYLE_CLASSES } from "../utils/formatting";
@@ -283,23 +283,25 @@ export class DomPlugin extends Plugin {
 
         // Clean up.
 
-        // for (const parent of getConnectedParents(insertedContent)) {
-        //     // Remove empty text nodes.
-        //     const treeWalker = this.document.createTreeWalker(parent, NodeFilter.SHOW_TEXT);
-        //     while (treeWalker.nextNode()) {
-        //         if (!treeWalker.currentNode.textContent) {
-        //             treeWalker.currentNode.remove();
-        //         }
-        //     }
-        //     // Remove trailing line breaks.
-        //     if (
-        //         !isProtecting(parent) &&
-        //         !(isProtected(parent) && !isUnprotecting(parent)) &&
-        //         parent.isContentEditable
-        //     ) {
-        //         cleanTrailingBR(parent);
-        //     }
-        // }
+        for (const parent of getConnectedParents(insertedContent)) {
+            // Remove empty text nodes.
+            const treeWalker = this.document.createTreeWalker(parent, NodeFilter.SHOW_TEXT);
+            while (treeWalker.nextNode()) {
+                if (!treeWalker.currentNode.textContent) {
+                    treeWalker.currentNode.remove();
+                }
+            }
+            // Remove trailing line breaks.
+            // TODO AGE: instead, call cleanTrailingBR on the previously
+            // inserted node (we already deal with the reference).
+            if (
+                !isProtecting(parent) &&
+                !(isProtected(parent) && !isUnprotecting(parent)) &&
+                parent.isContentEditable
+            ) {
+                cleanTrailingBR(parent);
+            }
+        }
 
         // Restore the cursor.
 
@@ -582,9 +584,9 @@ export class DomPlugin extends Plugin {
                         this.isAtEndOfBlock(reference) &&
                         !isEditionBoundary(reference.parentElement, this.editable)
                     ) {
-                            // Will have to be removed later.
-                            reference.parentElement.after(this.document.createTextNode(""));
-                            console.log("no next => create empty text node");
+                        // Will have to be removed later.
+                        reference.parentElement.after(this.document.createTextNode(""));
+                        console.log("no next => create empty text node");
                         reference = reference.parentElement.nextSibling;
                         console.log(`=> ref to next = ${printNode(reference)}`);
                     } else if (this.dependencies.split.isSplittable(reference.parentElement)) {
