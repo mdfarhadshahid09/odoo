@@ -10,6 +10,7 @@ import { getContent } from "./_helpers/selection";
 import { insertText } from "./_helpers/user_actions";
 import { execCommand } from "./_helpers/userCommands";
 import { nodeSize } from "@html_editor/utils/position";
+import { expectElementCount } from "./_helpers/ui_expectations";
 
 const configWithEmbeddedFile = {
     Plugins: [
@@ -232,6 +233,26 @@ describe("file command", () => {
             await press(["shift", "Enter"]);
             expect(getContent(fileNameEl)).toBe("file.txt[]");
         });
+    });
+
+    test.tags("desktop");
+    test("should not open powerbox inside a static file box", async () => {
+        const { editor } = await setupEditor("<p>[]<br></p>");
+        patchUpload(editor);
+        execCommand(editor, "uploadFile");
+        // Wait until the file name is rendered.
+        await waitFor('.o_file_box .o_file_name_container:contains("file.txt")');
+
+        // Enable editing on the file name.
+        const fileNameEl = queryOne(".o_file_box .o_file_name_container .o_link_readonly");
+        await click(fileNameEl);
+        await animationFrame();
+        expect(fileNameEl).toHaveAttribute("contenteditable", "true");
+
+        // Typing "/" inside the file name should NOT open the powerbox.
+        await insertText(editor, "/");
+        await animationFrame();
+        await expectElementCount(".o-we-powerbox", 0);
     });
 });
 
