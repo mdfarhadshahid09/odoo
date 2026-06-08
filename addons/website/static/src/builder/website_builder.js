@@ -14,6 +14,7 @@ import { revertPreview } from "@html_builder/core/utils";
 import { rpc } from "@web/core/network/rpc";
 import { redirect } from "@web/core/utils/urls";
 import { browser } from "@web/core/browser/browser";
+import { useRef } from "@web/owl2/utils";
 import {
     localStorageNoDialogKey,
     TranslatorInfoDialog,
@@ -40,8 +41,11 @@ export class WebsiteBuilder extends Component {
     setup() {
         this.websiteService = useService("website");
         this.dialog = useService("dialog");
+        this.tooltip = useService("tooltip");
         this.websiteEditService =
             this.websiteService.websiteRootInstance?.env.services["website_edit"];
+        this.discardTextRef = useRef("discardText");
+        this.saveTextRef = useRef("saveText");
         useSetupAction({
             beforeUnload: (ev) => this.onBeforeUnload(ev),
             beforeLeave: () => this.onBeforeLeave(),
@@ -57,6 +61,40 @@ export class WebsiteBuilder extends Component {
             }
             this.websiteEditService?.clearRpcCache();
         });
+    }
+
+    openTitleTooltip(textRef) {
+        const textEl = textRef.el;
+        const text = textEl?.textContent.trim();
+        this.textEl = textEl;
+        this.buttonEl = textEl.closest("button");
+        if (this.buttonTitle === undefined) {
+            if (textEl.offsetWidth < textEl.scrollWidth) {
+                this.buttonOldTitle = this.buttonEl.getAttribute("title");
+                this.buttonTitle = this.buttonOldTitle ? `${text}\n${this.buttonOldTitle}` : text;
+                this.buttonEl.removeAttribute("title");
+            }
+        }
+        if (this.buttonTitle) {
+            this.removeTooltip = this.tooltip.add(textEl, {
+                tooltip: this.buttonTitle,
+            });
+        }
+    }
+
+    closeTitleTooltip() {
+        if (this.removeTooltip) {
+            if (this.buttonOldTitle && this.buttonTitle) {
+                this.buttonEl.setAttribute("title", this.buttonOldTitle);
+            }
+            this.removeTooltip();
+            this.textEl.removeAttribute("title");
+            this.buttonEl = undefined;
+            this.buttonOldTitle = undefined;
+            this.buttonTitle = undefined;
+            this.textEl = undefined;
+            this.removeTooltip = undefined;
+        }
     }
 
     async discard() {
