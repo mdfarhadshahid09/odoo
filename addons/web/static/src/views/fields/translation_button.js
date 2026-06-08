@@ -55,6 +55,11 @@ export class TranslationButton extends Component {
     get isMultiLang() {
         return localization.multiLang;
     }
+    get canTranslate() {
+        // a new record still created inside an x2many has no id of its own to translate
+        const { record } = this.props;
+        return !(record.isNew && record.model.root instanceof Record && record.model.root !== record);
+    }
     get lang() {
         return new Intl.Locale(user.lang).language.toUpperCase();
     }
