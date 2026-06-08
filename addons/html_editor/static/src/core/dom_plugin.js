@@ -23,9 +23,9 @@ import {
     isVisible,
     getDeepestEditablePosition,
     isEditionBoundary,
-    isProtecting,
-    isProtected,
-    isUnprotecting,
+    // isProtecting,
+    // isProtected,
+    // isUnprotecting,
 } from "../utils/dom_info";
 import {
     childNodes,
@@ -33,7 +33,7 @@ import {
     closestElement,
     descendants,
     firstLeaf,
-    getConnectedParents,
+    // getConnectedParents,
     lastLeaf,
 } from "../utils/dom_traversal";
 import { FONT_SIZE_CLASSES, TEXT_STYLE_CLASSES } from "../utils/formatting";
@@ -283,15 +283,23 @@ export class DomPlugin extends Plugin {
 
         // Clean up.
 
-        for (const parent of getConnectedParents(insertedContent)) {
-            if (
-                !isProtecting(parent) &&
-                !(isProtected(parent) && !isUnprotecting(parent)) &&
-                parent.isContentEditable
-            ) {
-                cleanTrailingBR(parent);
-            }
-        }
+        // for (const parent of getConnectedParents(insertedContent)) {
+        //     // Remove empty text nodes.
+        //     const treeWalker = this.document.createTreeWalker(parent, NodeFilter.SHOW_TEXT);
+        //     while (treeWalker.nextNode()) {
+        //         if (!treeWalker.currentNode.textContent) {
+        //             treeWalker.currentNode.remove();
+        //         }
+        //     }
+        //     // Remove trailing line breaks.
+        //     if (
+        //         !isProtecting(parent) &&
+        //         !(isProtected(parent) && !isUnprotecting(parent)) &&
+        //         parent.isContentEditable
+        //     ) {
+        //         cleanTrailingBR(parent);
+        //     }
+        // }
 
         // Restore the cursor.
 
@@ -662,7 +670,20 @@ export class DomPlugin extends Plugin {
                         )}`,
                         "color: lightgreen"
                     );
-                    if (wasShrunkBlock) {
+                    const cleanedTrailingBr = cleanTrailingBR(reference.parentElement);
+                    if (cleanedTrailingBr === reference) {
+                        if (!node.nextSibling) {
+                            // Will have to be removed later.
+                            node.after(this.document.createTextNode(""));
+                        }
+                        reference = node.nextSibling;
+                        console.log(
+                            `reference was unnecessary BR => removed => dom: ${printNode(
+                                this.editable
+                            )}`
+                        );
+                        console.log(`=> ref = ${printNode(reference)}`);
+                    } else if (wasShrunkBlock) {
                         if (!reference.nextSibling) {
                             // Will have to be removed later.
                             reference.after(this.document.createTextNode(""));
