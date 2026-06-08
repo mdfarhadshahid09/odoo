@@ -531,8 +531,7 @@ export class DomPlugin extends Plugin {
                     didUnwrap = true;
                 } else if (
                     isLast &&
-                    startRef &&
-                    isBlock(startRef) &&
+                    startRef?.childNodes?.length &&
                     startRef.previousSibling &&
                     currentNode.nodeType !== Node.TEXT_NODE
                 ) {
@@ -583,11 +582,9 @@ export class DomPlugin extends Plugin {
                         this.isAtEndOfBlock(reference) &&
                         !isEditionBoundary(reference.parentElement, this.editable)
                     ) {
-                        if (!reference.parentElement.nextSibling) {
                             // Will have to be removed later.
                             reference.parentElement.after(this.document.createTextNode(""));
                             console.log("no next => create empty text node");
-                        }
                         reference = reference.parentElement.nextSibling;
                         console.log(`=> ref to next = ${printNode(reference)}`);
                     } else if (this.dependencies.split.isSplittable(reference.parentElement)) {
