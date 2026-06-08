@@ -375,29 +375,37 @@ class JSTooling:
         return pattern.sub(replacer, content)
 
     @staticmethod
-    def has_active_usage(content: str, word: str) -> bool:
+    def has_active_usage(content: str, word: str, word_boundary: bool = True, escape: bool = False, match_call: bool = True) -> bool:
         """Checks if a word is used outside of a comment line.
 
         Args:
             content: The file content.
             word: The word to look for (e.g., 'useEffect').
+            word_boundary: Whether to use word boundaries in the pattern.
+            escape: Whether to escape regex metacharacters in word.
+            match_call: Whether to require a '(' after the word (function call).
 
         Returns:
             True if at least one usage is not commented out.
         """
-        for match in re.finditer(rf'\b{word}\(', content):
+        b = r'\b' if word_boundary else ''
+        pattern = re.escape(word) if escape else word
+        suffix = r'\(' if match_call else ''
+        for match in re.finditer(rf'{b}{pattern}{suffix}', content):
             if not JSTooling.is_commented(content, match.start()):
                 return True
         return False
 
     @staticmethod
-    def replace_usage(content: str, old_name: str, new_name: str) -> str:
+    def replace_usage(content: str, old_name: str, new_name: str, word_boundary: bool = True, escape: bool = False) -> str:
         """Replaces usage on lines that aren't comments.
 
         Args:
             content: The file content.
             old_name: Original variable name.
             new_name: New variable name.
+            word_boundary: Whether to use word boundaries in the pattern.
+            escape: Whether to escape regex metacharacters in old_name.
         Returns:
             The updated content.
         """
@@ -406,7 +414,9 @@ class JSTooling:
                 return match.group(0)  # Return unchanged
             return new_name
 
-        return re.sub(rf'\b{old_name}\b', replacer, content)
+        b = r'\b' if word_boundary else ''
+        pattern = re.escape(old_name) if escape else old_name
+        return re.sub(rf'{b}{pattern}{b}', replacer, content)
 
     @staticmethod
     def clean_whitespace(content: str) -> str:
@@ -967,6 +977,10 @@ MISC_WHITELIST = {
     "website.form_checkbox": {'record_index', 'record'},  # dynamic t-calls from loops
     "website_sale.DynamicSnippetProductsOption": {'filteredTemplates', 'isSingleMode'},  # dynamic t-calls from loops
 }
+# serviceName: [PluginClass, ImportPath]
+SERVICES_MAPPING = {
+    "notification": ['NotificationPlugin', '@web/core/notifications/notification_plugin'],
+}
 
 
 def upgrade_parametric_tcall(file_manager, log_info, log_error):
@@ -1114,6 +1128,34 @@ def upgrade_t_slot(file_manager, log_info, log_error):
         file_manager.print_progress(fileno, len(files))
 
 
+def upgrade_useservice(file_manager, log_info, log_error):
+    """Sub-task: Migrate useService to plugin, ignoring comments."""
+    js_files = JSTooling.get_js_files(file_manager)
+
+    for fileno, file in enumerate(js_files, start=1):
+        try:
+            # Skip the whole file if useService is not present
+            if not JSTooling.has_active_usage(file.content, 'useService'):
+                continue
+
+            for service_name, (plugin_class, import_path) in SERVICES_MAPPING.items():
+                pattern = fr'useService\(([\'"]){service_name}\1\)'
+                # Skip the file if the service_name is not used with useService
+                if not JSTooling.has_active_usage(file.content, pattern, word_boundary=False, match_call=False):
+                    continue
+
+                file.content = JSTooling.replace_usage(file.content, pattern, f'plugin({plugin_class})', word_boundary=False)
+                file.content = JSTooling.add_import(file.content, 'plugin', '@odoo/owl')
+                file.content = JSTooling.add_import(file.content, plugin_class, import_path)
+
+            if not JSTooling.has_active_usage(file.content, 'useService'):
+                file.content = JSTooling.remove_import(file.content, 'useService', '@web/core/utils/hooks')
+        except Exception as e:  # noqa: BLE001
+            log_error(file.path, e)
+
+        file_manager.print_progress(fileno, len(js_files))
+
+
 def upgrade(file_manager) -> str:
     """Main upgrade_code entry point."""
     collector = MigrationCollector(file_manager)
@@ -1138,5 +1180,6 @@ def upgrade(file_manager) -> str:
     collector.run_sub("Migrating this. in test.js xml fragments", upgrade_this_in_js, targets=[])
     collector.run_sub("Migrating t-slot", upgrade_t_slot)
     collector.run_sub("Migrating parametric t-call", upgrade_parametric_tcall)
+    collector.run_sub("Migrating useService", upgrade_useservice)
 
     collector.finalize()
