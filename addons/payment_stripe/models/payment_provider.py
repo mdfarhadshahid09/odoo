@@ -133,13 +133,6 @@ class PaymentProvider(models.Model):
             return super()._get_default_payment_method_codes()
         return const.DEFAULT_PAYMENT_METHOD_CODES
 
-    def _get_display_payment_brands(self, payment_method):
-        self.ensure_one()
-        if self.code != "stripe":
-            return super()._get_display_payment_brands(payment_method)
-        pbs = payment_method.brand_ids or payment_method
-        return pbs[:4]
-
     # === ACTION METHODS === #
 
     def action_start_onboarding(self, menu_id=None):
