@@ -560,48 +560,56 @@ export class DomPlugin extends Plugin {
                         )}`,
                         "color: lightred"
                     );
-                    if (
-                        this.isAtStartOfBlock(reference) &&
-                        !isEditionBoundary(reference.parentElement, this.editable)
-                    ) {
-                        reference = reference.parentElement;
-                        console.log(`=> ref = ${printNode(reference)}`);
-                        if (numberToInsert === 1 && isBlock(reference) && isEmptyBlock(reference)) {
-                            // Will have to be removed later.
-                            reference.before(this.document.createTextNode(""));
-                            const next = reference.previousSibling;
-                            reference.remove();
-                            reference = next;
-                            console.log(
-                                "inserting 1 before an empty block => remove the empty block"
-                            );
-                            console.log(`=> ref = ${printNode(reference)}`);
-                            console.log(`dom: ${printNode(this.editable)}`);
-                        }
-                    } else if (
-                        nodeSize(reference) === 0 &&
-                        this.isAtEndOfBlock(reference) &&
-                        !isEditionBoundary(reference.parentElement, this.editable)
-                    ) {
-                        // Will have to be removed later.
-                        reference.parentElement.after(this.document.createTextNode(""));
-                        console.log("no next => create empty text node");
-                        reference = reference.parentElement.nextSibling;
-                        console.log(`=> ref to next = ${printNode(reference)}`);
-                    } else if (this.dependencies.split.isSplittable(reference.parentElement)) {
-                        // Will this work or do I have to look for the
-                        // nearest block?
-                        this.dependencies.split.splitElement(
-                            reference.parentElement,
-                            childNodeIndex(reference)
-                        );
-                        console.log(`=> split => dom: ${printNode(this.editable)}`);
-                        if (!isBlock(reference.parentElement)) {
+                    if (!isEditionBoundary(reference.parentElement, this.editable)) {
+                        if (this.isAtStartOfBlock(reference)) {
                             reference = reference.parentElement;
+                            console.log(`=> ref = ${printNode(reference)}`);
+                            if (
+                                numberToInsert === 1 &&
+                                isBlock(reference) &&
+                                isEmptyBlock(reference)
+                            ) {
+                                // Will have to be removed later.
+                                reference.before(this.document.createTextNode(""));
+                                const next = reference.previousSibling;
+                                reference.remove();
+                                reference = next;
+                                console.log(
+                                    "inserting 1 before an empty block => remove the empty block"
+                                );
+                                console.log(`=> ref = ${printNode(reference)}`);
+                                console.log(`dom: ${printNode(this.editable)}`);
+                            }
+                        } else if (nodeSize(reference) === 0 && this.isAtEndOfBlock(reference)) {
+                            // Will have to be removed later.
+                            reference.parentElement.after(this.document.createTextNode(""));
+                            console.log("no next => create empty text node");
+                            reference = reference.parentElement.nextSibling;
+                            console.log(`=> ref to next = ${printNode(reference)}`);
+                        } else if (this.dependencies.split.isSplittable(reference.parentElement)) {
+                            // Will this work or do I have to look for the
+                            // nearest block?
+                            this.dependencies.split.splitElement(
+                                reference.parentElement,
+                                childNodeIndex(reference)
+                            );
+                            console.log(`=> split => dom: ${printNode(this.editable)}`);
+                            if (!isBlock(reference.parentElement)) {
+                                reference = reference.parentElement;
+                            }
+                            // The reference shouldn't have changed, it just moved
+                            // into a new parent.
+                            // What to do with the potential empty block at the end?
+                        } else {
+                            // Inline the content to insert.
+                            // There will be more nodes to insert after this.
+                            makeContentsInline(node);
+                            if (isBlock(node) && this.dependencies.split.isSplittable(node)) {
+                                nodes.unshift(...node.childNodes);
+                                didUnwrap = true;
+                            }
+                            node = nodes.shift();
                         }
-                        // The reference shouldn't have changed, it just moved
-                        // into a new parent.
-                        // What to do with the potential empty block at the end?
                     } else {
                         // Inline the content to insert.
                         // There will be more nodes to insert after this.
