@@ -513,6 +513,8 @@ export class PosData {
                 .then(() => this._handleSync(from, payload));
         });
 
+        this.connectWebSocket("SYNCHRONISATION", this._handleSync2.bind(this));
+
         for (const model of relationModels) {
             this.webrtcListener(model);
             if (dynamicModels.includes(model)) {
@@ -540,6 +542,20 @@ export class PosData {
                 });
                 this.webrtc.debounceSendMessages();
             });
+        }
+    }
+
+    async _handleSync2(payload) {
+        const records = payload.records;
+        const deletedRecordsIds = payload.deleted_record_ids || [];
+
+        const preloadData = await this.preLoadData(records);
+        const missing = await this.missingRecursive(preloadData);
+        this.models.loadConnectedData(missing, []);
+
+        for (const [model, ids] of Object.entries(deletedRecordsIds)) {
+            const records = this.models[model].readMany(ids);
+            this.models[model].deleteMany(records, { silent: true });
         }
     }
 
@@ -1070,7 +1086,6 @@ export class PosData {
         }
 
         if (data) {
-            this.deviceSync?.dispatch && this.deviceSync.dispatch(data);
             const result = this.models.connectNewData(data);
             this.synchronizeServerDataInIndexedDB(data);
             return result;
@@ -1083,10 +1098,7 @@ export class PosData {
     }
 
     async ormWrite(model, ids, values, queue = true) {
-        const result = await this.execute({ type: "write", model, ids, values, queue });
-        this.deviceSync?.dispatch &&
-            this.deviceSync.dispatch({ [model]: ids.map((id) => ({ id })) });
-        return result;
+        return await this.execute({ type: "write", model, ids, values, queue });
     }
 
     async ormDelete(model, ids, queue = true) {
