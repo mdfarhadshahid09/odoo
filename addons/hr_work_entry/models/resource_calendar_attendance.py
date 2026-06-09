@@ -3,6 +3,7 @@
 from odoo import models, fields, api
 from odoo.tools import format_time
 from odoo.tools.date_utils import float_to_time
+from odoo.tools.misc import format_duration
 
 
 class ResourceCalendarAttendance(models.Model):
@@ -31,7 +32,7 @@ class ResourceCalendarAttendance(models.Model):
             if not attendance.work_entry_type_id:
                 super()._compute_display_name()
             else:
-                duration = format_time(self.env, float_to_time(attendance.duration_hours), time_format="HH:mm")
+                duration = format_duration(attendance.duration_hours)
                 work_entry = attendance.work_entry_type_id.display_code or attendance.work_entry_type_id.display_name
                 if attendance.duration_based:
                     attendance.display_name = self.env._("%(duration)s hours %(work_entry_type)s",
@@ -44,11 +45,11 @@ class ResourceCalendarAttendance(models.Model):
                                                         duration=duration,
                                                         work_entry_type=work_entry)
 
-    def _to_dict(self):
-        res = super()._to_dict()
-        res['work_entry_type_id'] = self.work_entry_type_id.id
-        return res
+    @classmethod
+    def _to_dict_fields(cls):
+        return super()._to_dict_fields() + ['work_entry_type_id']
 
     def _is_work_period(self):
         self.ensure_one()
-        return ((not self.sudo().work_entry_type_id) or self.sudo().work_entry_type_id.count_as == 'working_time') and super()._is_work_period()
+        work_entry_type_sudo = self.sudo().work_entry_type_id
+        return ((not work_entry_type_sudo) or work_entry_type_sudo.count_as == 'working_time') and super()._is_work_period()

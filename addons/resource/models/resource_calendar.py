@@ -81,7 +81,9 @@ class ResourceCalendar(models.Model):
         string='Calendar Type', default='fixed', required=True)
 
     def _get_attendances_to_unlink(self, next_calendar_type=None):
-        return self.attendance_ids.filtered(lambda a: bool(a.date) if (next_calendar_type or a.calendar_id.calendar_type) != "variable" else not a.date)
+        """ To retrieve attendances with date, to unlink when the calendar will be/is fixed
+            Or attendance without date, to unlink when the calendar will be/is variable"""
+        return self.attendance_ids.filtered(lambda a: a.date if (next_calendar_type or a.calendar_id.calendar_type) == "fixed" else not a.date)
 
     @api.autovacuum
     def _auto_attendance_clean(self):
@@ -99,13 +101,9 @@ class ResourceCalendar(models.Model):
     @api.depends('company_id', 'calendar_type')
     def _compute_attendance_ids(self):
         for calendar in self:
-            if not calendar.id:
-                if calendar.calendar_type == "fixed" and not calendar.attendance_ids:
-                    calendar.attendance_ids = calendar._get_default_attendance_ids(calendar.company_id)
-            if calendar._origin:
-                if (calendar._origin.company_id != calendar.company_id):
-                    if calendar.calendar_type == 'fixed' and not calendar.attendance_ids:
-                        calendar.attendance_ids = calendar._get_default_attendance_ids(calendar.company_id)
+            calendar_changed = calendar._origin and calendar._origin.company_id != calendar.company_id
+            if (not calendar.id or calendar_changed) and calendar.calendar_type == "fixed" and not calendar.attendance_ids:
+                calendar.attendance_ids = calendar._get_default_attendance_ids(calendar.company_id)
 
     @api.depends('company_id')
     def _compute_global_leave_ids(self):
@@ -117,7 +115,9 @@ class ResourceCalendar(models.Model):
 
     @api.depends('attendance_ids.dayofweek', 'calendar_type')
     def _compute_days_per_week(self):
-        for calendar in self.filtered(lambda c: c.calendar_type == 'fixed'):
+        for calendar in self:
+            if calendar.calendar_type == 'variable':
+                continue
             calendar.days_per_week = len(set(calendar._get_working_attendances().mapped('dayofweek')))
 
     @api.depends('attendance_ids.dayofweek', 'attendance_ids.duration_hours', 'calendar_type', 'days_per_week', 'hours_per_week')
@@ -130,7 +130,9 @@ class ResourceCalendar(models.Model):
     @api.depends('attendance_ids.duration_hours', 'calendar_type')
     def _compute_hours_per_week(self):
         """ Compute the average hours per week """
-        for calendar in self.filtered(lambda c: c.calendar_type == 'fixed'):
+        for calendar in self:
+            if calendar.calendar_type == 'variable':
+                continue
             attendances = calendar._get_working_attendances()
             calendar.hours_per_week = float_round(sum(attendances.mapped('duration_hours')), precision_digits=2)
 
@@ -157,7 +159,7 @@ class ResourceCalendar(models.Model):
 
     def is_calendar_referenced(self):
         self.ensure_one()
-        relations = self.env['ir.model.fields'].search([
+        relations = self.env['ir.model.fields'].sudo().search([
             ('ttype', '=', 'many2one'),
             ('store', '=', True),
             ('model', 'not ilike', 'resource.calendar'),
@@ -166,7 +168,7 @@ class ResourceCalendar(models.Model):
         ])
         for field in relations:
             count = self.env[field.model].sudo().search_count([(field.name, '=', self.id)], limit=1)
-            if count > 0:
+            if count:
                 return True
         return False
 
@@ -180,9 +182,9 @@ class ResourceCalendar(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        new_ids = super().create(vals_list)
-        new_ids._get_attendances_to_unlink().unlink()
-        return new_ids
+        calendars = super().create(vals_list)
+        calendars._get_attendances_to_unlink().unlink()
+        return calendars
 
     def write(self, vals):
         res = super().write(vals)
@@ -215,8 +217,13 @@ class ResourceCalendar(models.Model):
             end = max(end, high.replace(tzinfo=UTC))
 
         domain = Domain(domain or Domain.TRUE)
-        attendances_per_day = (self._get_attendances_by_date(start.date(), end.date(), domain=domain | Domain([('duration_based', '=', True)])) if self
-                                else defaultdict(lambda: self.env['resource.calendar.attendance']))
+        if self:
+            attendances_per_day = self._get_attendances_by_date(
+                start.date(),
+                end.date(),
+                domain=domain | Domain([('duration_based', '=', True)]))
+        else:
+            attendances_per_day = defaultdict(lambda: self.env['resource.calendar.attendance'])
 
         # Generate once with utc as timezone
         base_result = []
@@ -554,8 +561,11 @@ class ResourceCalendar(models.Model):
         # If the calendar is variable, we want all attendances that have a date.
         # If the calendar is fixed, we want all attendances that don't have a date.
         return self.attendance_ids.filtered(lambda attendance:
-            bool(attendance.date) == (attendance.calendar_id.calendar_type == 'variable')
-            and attendance._is_work_period())
+            attendance._is_work_period() and (
+                (attendance.calendar_id.calendar_type == 'fixed' and not attendance.date) or
+                (attendance.calendar_id.calendar_type == 'variable' and attendance.date)
+            ),
+        )
 
     def _get_unusual_days(self, start_dt, end_dt, company_id=False, resource=None):
         if self:
@@ -580,7 +590,7 @@ class ResourceCalendar(models.Model):
     def _get_default_attendance_ids(self, company_id=None):
         """ return a copy of the company's calendar attendance or default 40 hours/week """
         if company_id and company_id.resource_calendar_id.calendar_type == "fixed" and (attendances := company_id.resource_calendar_id.attendance_ids):
-            return [Command.clear()] + [Command.create(attendance._to_dict()) for attendance in attendances]
+            return [Command.clear()] + [Command.create(attendance) for attendance in attendances._to_dict()]
         return [Command.clear()] + [
             Command.create({'dayofweek': str(dayofweek), 'duration_hours': 8, 'hour_from': 0, 'hour_to': 0})
             for dayofweek in range(5)

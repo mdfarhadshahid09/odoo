@@ -1,6 +1,7 @@
+import { Component } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { buildM2OFieldDescription, Many2OneField } from "@web/views/fields/many2one/many2one_field";
-import { Many2One } from "@web/views/fields/many2one/many2one";
+import { computeM2OProps, Many2One } from "@web/views/fields/many2one/many2one";
 
 export class WorkEntryTypeMany2One extends Many2One {
     /**
@@ -30,24 +31,15 @@ export class WorkEntryTypeMany2One extends Many2One {
     }
 }
 
-export class Many2OneWorkEntryTypeField extends Many2OneField {
+export class Many2OneWorkEntryTypeField extends Component {
     static template = "hr_work_entry.Many2OneWorkEntryTypeField";
     static components = {
-        ...Many2OneField.components,
-        Many2One: WorkEntryTypeMany2One,
+        WorkEntryTypeMany2One,
     };
-
-    get data() {
-        const recordData = this.props.record.data;
-        return recordData.work_entry_type_id.color != null
-            ? recordData.work_entry_type_id
-            : recordData;
-    }
-
+    static props = Many2OneField.props;
     get m2oProps() {
-        const props = super.m2oProps;
         return {
-            ...props,
+            ...computeM2OProps(this.props),
             specification: { display_code: 1, color: 1 },
         };
     }
