@@ -542,15 +542,18 @@ export class DomPlugin extends Plugin {
                     // I wanted to use !isUnremovable but that didn't work!
                     !isEditionBoundary(parent, this.editable) &&
                     isBlock(currentNode) &&
+                    isParagraphRelatedElement(parent) &&
                     isEmptyBlock(parent)
                 ) {
                     // Will have to be removed later.
                     parent.before(this.document.createTextNode(""));
                     const next = parent.previousSibling;
-                    parent.remove();
                     console.log(
-                        `${actionIndex++}) inserting 1 before an empty block => remove the empty block`
+                        `${actionIndex++}) inserting 1 before an empty block => remove the empty block (${printNode(
+                            parent
+                        )})`
                     );
+                    parent.remove();
                     console.log(`=> ref = ${printNode(next)}`);
                     console.log(`dom: ${printNode(this.editable)}`);
                     reference = next;
@@ -658,7 +661,10 @@ export class DomPlugin extends Plugin {
                         console.log(`=> ref = ${printNode(reference)}`);
                     } else if (
                         wasShrunkBlock ||
-                        (!index && isBlock(node) && isEmptyBlock(reference))
+                        (!index &&
+                            isBlock(node) &&
+                            isParagraphRelatedElement(reference) &&
+                            isEmptyBlock(reference))
                     ) {
                         if (!reference.nextSibling) {
                             // Will have to be removed later.
@@ -675,6 +681,7 @@ export class DomPlugin extends Plugin {
                             );
                         } else {
                             // Replace the old empty block with the new one.
+                            // TODO: centralize the two places where we do that!
                             console.log(
                                 `started with inserting block before empty block => the new one replaces the old one => dom: ${printNode(
                                     this.editable
