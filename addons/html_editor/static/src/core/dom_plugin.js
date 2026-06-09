@@ -559,11 +559,7 @@ export class DomPlugin extends Plugin {
             while (nodes.length) {
                 // See if we can insert it there.
                 let node = nodes.shift();
-                while (
-                    reference.parentElement &&
-                    isBlock(node) &&
-                    !this.isParentCompatible(reference.parentElement, node)
-                ) {
+                while (!this.canInsertNodeBefore(node, reference)) {
                     console.log(
                         `%c${actionIndex++}) can't insert ${printNode(node)} in ${printNode(
                             reference.parentElement
@@ -1137,14 +1133,15 @@ export class DomPlugin extends Plugin {
         return true;
     }
 
-    isParentCompatible(parent, blockToInsert) {
+    canInsertNodeBefore(node, reference) {
+        if (!isBlock(node)) {
+            return true;
+        }
+        const parent = reference.parentElement;
         return (
+            isBlock(parent) &&
             allowsParagraphRelatedElements(parent) &&
-            (this.checkPredicates(
-                "is_parent_compatible_for_insertion_predicates",
-                parent,
-                blockToInsert
-            ) ??
+            (this.checkPredicates("is_parent_compatible_for_insertion_predicates", parent, node) ??
                 true)
         );
     }
