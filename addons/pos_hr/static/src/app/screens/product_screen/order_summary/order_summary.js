@@ -15,4 +15,11 @@ patch(OrderSummary.prototype, {
             body: _t("You are not allowed to change the price of a product."),
         });
     },
+
+    async updateSelectedOrderline({ buffer, key }) {
+        if (buffer === "-0" && key == "-" && this.pos.cashier._role === "minimal") {
+            return;
+        }
+        return super.updateSelectedOrderline({ buffer, key });
+    },
 });
