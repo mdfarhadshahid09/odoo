@@ -594,6 +594,19 @@ export class PosData {
                 data[model] = Object.values(records);
             }
 
+            for (const [model, records] of Object.entries(data)) {
+                const key = this.opts.databaseTable[model]?.key || "id";
+                if (model === "pos.order") {
+                    const emptyOrders = records.filter((record) => record.lines.length === 0);
+                    const emptyOrderKeys = emptyOrders.map((o) => o[key]);
+                    deletionsByModel["pos.order"] = new Set([
+                        ...deletionsByModel["pos.order"],
+                        ...emptyOrderKeys,
+                    ]);
+                    data[model] = records.filter((record) => record.lines.length > 0);
+                }
+            }
+
             const preloadData = await this.preLoadData(data);
             const missing = this.network.offline
                 ? preloadData
