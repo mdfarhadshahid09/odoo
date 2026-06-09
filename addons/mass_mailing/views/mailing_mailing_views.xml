@@ -98,7 +98,7 @@
                                 </strong>
                             </div>
 
-                            <div class="o_mails_sent" invisible="sent == 0 and state in ('draft', 'test', 'in_queue')">
+                            <div class="o_mails_sent" invisible="sent != 0 or state in ('draft', 'test', 'in_queue')">
                                 <strong class="d-block" invisible="mailing_type == 'mail' or not ab_testing_enabled or state != 'done' or sent != 0 or failed != 0 or canceled != 0">
                                     <span name="ab_test_text">There wasn't enough recipients given to this mailing. </span>
                                 </strong>
@@ -203,7 +203,7 @@
                                         <field name="mailing_model_id" options="{'no_open': True, 'no_create': True}"
                                             readonly="state in ('sending', 'done')" placeholder="Select a Target"/>
                                     </div>
-                                    <div invisible="not mailing_on_mailing_list" class="o_mass_mailing_contact_list_ids col-md-auto pt-1">
+                                    <div invisible="not mailing_on_mailing_list" class="o_mass_mailing_contact_list_ids col-md-auto">
                                         <label for="contact_list_ids" string="Mailing Lists:" class="oe_edit_only pe-3"/>
                                         <div class="d-inline-flex flex-row align-items-center">
                                             <field name="contact_list_ids" widget="many2many_tags"
@@ -229,7 +229,7 @@
                             </div>
                             <label for="mailing_domain" string="Domain" invisible="mailing_on_mailing_list or not mailing_model_id"/>
                             <div name="mailing_domain_container" class="row" invisible="mailing_on_mailing_list or not mailing_model_id">
-                                <div class="col-md-auto flex-grow-1 pt-1">
+                                <div class="col-md-auto flex-grow-1">
                                     <field name="mailing_domain" widget="mass_mailing_domain"
                                         options="{'model': 'mailing_model_real', 'foldable': True}"
                                         readonly="state in ('sending', 'done')"/>
