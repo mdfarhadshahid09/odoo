@@ -520,23 +520,37 @@ export class DomPlugin extends Plugin {
             let nodes = [currentNode];
             const startRef = reference;
             reference = this.getInsertionReference(reference);
+            console.log(`${actionIndex++}) ref = ${printNode(reference)}`);
             let didUnwrap = false;
             const isOnly = numberToInsert === 1;
             const isLast = index === numberToInsert - 1;
             const isFirst = index === 0;
             if (isOnly || isLast || (isFirst && !this.oldIsAtStartOfBlock(reference))) {
+                console.log(
+                    `is ${isOnly ? "only" : isLast ? "last" : "first"} node to insert${
+                        isFirst ? " (and reference is not at start of block)" : ""
+                    }`
+                );
                 const parent = reference.parentElement;
                 if (this.isBoundaryInsertionNodeMergeable(reference, currentNode)) {
                     this.processThrough("element_to_isolate_processors", currentNode, index === 0);
                     nodes = [...currentNode.childNodes]; // unwrap
-                    console.log(`${actionIndex++}) unwrap => ${printNodes(nodes)}`);
+                    console.log(`${actionIndex++}) mergeable => unwrap => ${printNodes(nodes)}`);
                     didUnwrap = true;
-                } else if (isOnly && isBlock(currentNode) && isEmptyBlock(parent)) {
+                } else if (
+                    isOnly &&
+                    // I wanted to use !isUnremovable but that didn't work!
+                    !isEditionBoundary(parent, this.editable) &&
+                    isBlock(currentNode) &&
+                    isEmptyBlock(parent)
+                ) {
                     // Will have to be removed later.
                     parent.before(this.document.createTextNode(""));
                     const next = parent.previousSibling;
                     parent.remove();
-                    console.log("inserting 1 before an empty block => remove the empty block");
+                    console.log(
+                        `${actionIndex++}) inserting 1 before an empty block => remove the empty block`
+                    );
                     console.log(`=> ref = ${printNode(next)}`);
                     console.log(`dom: ${printNode(this.editable)}`);
                     reference = next;
@@ -546,16 +560,19 @@ export class DomPlugin extends Plugin {
                     startRef.previousSibling &&
                     currentNode.nodeType !== Node.TEXT_NODE
                 ) {
+                    // todo: use previousLeaf...
                     reference = rightPos(lastLeaf(startRef.previousSibling))[0];
                     if (reference.nodeType !== Node.TEXT_NODE || reference.length) {
                         // Will have to be removed later.
                         reference.after(this.document.createTextNode(""));
                         reference = reference.nextSibling;
                     }
+                    console.log(
+                        "last element to insert and ref has no children => move ref to previous leaf"
+                    );
                     console.log(`=> ref = ${printNode(reference)}`);
                 }
             }
-            console.log(`${actionIndex++}) ref = ${printNode(reference)}`);
             while (nodes.length) {
                 let node = nodes.shift();
                 // See if we can insert it there.
@@ -939,7 +956,7 @@ export class DomPlugin extends Plugin {
                 console.log("(ref = split text)");
             }
             return offset === 0 ? node : node.splitText(offset);
-        } else if (!reference) {
+        } else if (!reference && !isEditionBoundary(node, this.editable)) {
             // Only go deeper once we're working off a previously computed
             // reference. The first time, just find the actual location where we
             // want to start inserting.
