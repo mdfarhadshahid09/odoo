@@ -752,7 +752,7 @@ export class DomPlugin extends Plugin {
             // What to do with the potential empty block at the end?
             return this.adjustReferenceToNode(
                 node,
-                isBlock(parent) ? reference : parent,
+                isBlock(reference.parentElement) ? reference : reference.parentElement,
                 actionIndex
             );
         }
