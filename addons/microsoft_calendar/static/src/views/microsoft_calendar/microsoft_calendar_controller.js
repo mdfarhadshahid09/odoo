@@ -42,6 +42,15 @@ patch(AttendeeCalendarController.prototype, {
         await this.actionService.doAction("microsoft_calendar.microsoft_calendar_reset_account_action");
     },
 
+    async onRetryGoogleSync() {
+        await this.orm.call(
+            "res.users",
+            "stop_microsoft_synchronization",
+            [[user.userId]],
+        );
+        await this.onGoogleSyncCalendar();
+    },
+
     async onUnpauseMicrosoftSynchronization() {
         await this.orm.call(
             "res.users",

@@ -37,5 +37,4 @@ class GoogleCalendarAccountReset(models.TransientModel):
             events.unlink()
 
         self.user_id.stop_google_synchronization()
-        self.user_id.res_users_settings_id._set_google_auth_tokens(False, False, 0)
         return {'type': 'ir.actions.client', 'tag': 'reload'}

@@ -43,6 +43,15 @@ patch(AttendeeCalendarController.prototype, {
         await this.actionService.doAction("google_calendar.google_calendar_reset_account_action");
     },
 
+    async onRetryGoogleSync() {
+        await this.orm.call(
+            "res.users",
+            "stop_google_synchronization",
+            [[user.userId]],
+        );
+        await this.onGoogleSyncCalendar();
+    },
+
     async onUnpauseGoogleSynchronization() {
         await this.orm.call(
             "res.users",
