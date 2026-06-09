@@ -40,4 +40,28 @@ patch(TicketScreen.prototype, {
         }
         return super.isDefaultOrderEmpty(...arguments);
     },
+    //@override
+    _getEmptyOrder(partner) {
+        if (this.pos.config.module_pos_restaurant) {
+            let emptyOrderForPartner = null;
+            let emptyOrder = null;
+            for (const order of this.pos.models["pos.order"].filter((order) => !order.finalized)) {
+                if (order.table_id) {
+                    continue;
+                }
+                if (order.getOrderlines().length === 0 && order.payment_ids.length === 0) {
+                    if (order.getPartner() === partner) {
+                        emptyOrderForPartner = order;
+                        break;
+                    } else if (!order.getPartner() && emptyOrder === null) {
+                        emptyOrder = order;
+                    }
+                }
+            }
+            return (
+                emptyOrderForPartner || emptyOrder || this.pos.addNewOrder({ partner_id: partner })
+            );
+        }
+        return super._getEmptyOrder(...arguments);
+    },
 });
