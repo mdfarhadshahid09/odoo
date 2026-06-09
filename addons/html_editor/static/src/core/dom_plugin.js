@@ -632,6 +632,7 @@ export class DomPlugin extends Plugin {
                     }
                 }
                 if (node) {
+                    console.log(`final ref = ${printNode(reference)}`);
                     node = this.processThrough("node_to_insert_processors", node, reference);
                     console.log("node processed:", printNode(node, false));
                     const block = closestBlock(reference);
@@ -732,14 +733,14 @@ export class DomPlugin extends Plugin {
             "color: lightred"
         );
         if (this.isAtStartOfBlock(reference)) {
-            console.log(`=> ref = ${printNode(reference)}`);
+            console.log(`=> ref = ${printNode(parent)}`);
             return this.adjustReferenceToNode(node, parent, actionIndex);
         }
         if (nodeSize(reference) === 0 && this.isAtEndOfBlock(reference)) {
             // Will have to be removed later.
             parent.after(this.document.createTextNode(""));
             console.log("no next => create empty text node");
-            console.log(`=> ref to next = ${printNode(reference)}`);
+            console.log(`=> ref to next = ${printNode(parent.nextSibling)}`);
             return this.adjustReferenceToNode(node, parent.nextSibling, actionIndex);
         }
         if (this.dependencies.split.isSplittable(parent)) {
