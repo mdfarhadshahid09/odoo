@@ -14,7 +14,7 @@
                         </DropdownItem>
                         <DropdownItem t-if="this.state.embeddedInfos.embeddedActions?.length and !this.env.isSmall"
                             class="this.state.embeddedInfos.showEmbedded ? 'selected' : ''"
-                            onSelected="() => this.onClickShowEmbedded()"
+                            onSelected="() => this.state.onClickShowEmbedded()"
                         >
                             Top Menu
                         </DropdownItem>

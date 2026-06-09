@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="web.EmbeddedActionsPanel">
+        <Transition t-if="!this.env.isSmall" visible="this.props.manager.embeddedInfos.showEmbedded" name="'o-fade'" t-slot-scope="transition" leaveDuration="500">
+            <div class="o_embedded_actions d-flex flex-wrap w-100 align-items-center justify-content-center gap-2" t-att-class="transition.className" t-custom-ref="root">
+                <t t-foreach="this.props.manager.embeddedInfos.embeddedActions" t-as="action" t-key="action.id">
+                    <t t-if="this.props.manager.isEmbeddedActionVisible(action)">
+                        <button class="btn btn-secondary o_draggable"
+                                t-att-class="{ 'active': this.props.manager.embeddedInfos.currentEmbeddedAction?.id === action.id}"
+                                t-on-click="() => this.props.manager.onEmbeddedActionClick(action)"
+                                t-att-data-id="action.id"
+                        >
+                            <span t-out="action.name"/>
+                        </button>
+                    </t>
+                </t>
+                <t t-call="web.EmbeddedActionsDropdown" />
+            </div>
+        </Transition>
+    </t>
+
+    <t t-name="web.EmbeddedActionsDropdown">
+        <Dropdown menuClass="'o_embedded_actions_dropdown_menu'">
+            <button name="openEmbeddedActions" class="btn btn-secondary">
+                <i class="fa fa-fw fa-sliders"/>
+            </button>
+            <t t-set-slot="content">
+                <t t-foreach="this.props.manager.embeddedInfos.embeddedActions" t-as="action" t-key="action.id">
+                    <DropdownItem
+                        class="this.getDropdownClass(action)"
+                        onSelected="() => this.env.isSmall ? this.props.manager.onEmbeddedActionClick(action) : this.props.manager.setVisibility(action.id)"
+                        closingMode="'none'"
+                    >
+                        <div class="d-flex p-0 pe-1 align-items-center justify-content-between">
+                            <span t-out="action.name"/>
+                            <i t-if="action.is_deletable" class="o_icon_right btn btn-link text-danger p-0 position-absolute end-0 fa fa-trash-o" title="Delete item" t-on-click.stop="() => this.props.manager.openConfirmationDialog(action)" />
+                        </div>
+                    </DropdownItem>
+                </t>
+                <div role="separator" class="dropdown-divider"/>
+                <AccordionItem class="'o_save_current_view'" description.translate="Save View">
+                    <div class="px-2 py-2">
+                        <input type="text"
+                            t-custom-ref="newActionNameRef"
+                            class="o_input mb-2"
+                            t-custom-model.trim="this.props.manager.embeddedInfos.newActionName"
+                        />
+                        <CheckBox value="this.props.manager.embeddedInfos.newActionIsShared" onChange="() => this.props.manager.onShareCheckboxChange()">
+                            <span data-tooltip="Make this embedded action available to other users">Shared</span>
+                        </CheckBox>
+                    </div>
+                    <div class="px-3 py-2">
+                        <button class="o_save_favorite btn btn-primary w-100" t-on-click="(ev) => this.props.manager.saveNewAction(ev, this.newActionNameRef)">
+                            Save
+                        </button>
+                    </div>
+                </AccordionItem>
+            </t>
+        </Dropdown>
+    </t>
+
+</templates>
