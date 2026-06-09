@@ -2,9 +2,8 @@
 
 from odoo import http
 from odoo.http import request
-from odoo.addons.google_calendar.utils.google_calendar import GoogleCalendarService
+from odoo.addons.google_calendar.utils.google_calendar_service import GoogleCalendarService
 from odoo.addons.calendar.controllers.main import CalendarController
-from odoo.addons.google_account.models.google_service import _get_client_secret
 
 
 class GoogleCalendarController(CalendarController):
@@ -43,6 +42,10 @@ class GoogleCalendarController(CalendarController):
                     "url": url
                 }
             # If App authorized, and user access accepted, We launch the synchronization
+            request.env.user.sudo()._sync_google_calendars(GoogleCal)
+            # Commit calendar changes so that the @after_commit calls to the Google API are performed before
+            # continuing with event sync.
+            request.env.cr.commit()
             need_refresh = request.env.user.sudo()._sync_google_calendar(GoogleCal)
 
             # If synchronization has been stopped or paused

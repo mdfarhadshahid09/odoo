@@ -2,66 +2,56 @@
 
 from odoo import fields, models
 
-from odoo.addons.google_calendar.models.google_sync import google_calendar_token
-from odoo.addons.google_calendar.utils.google_calendar import GoogleCalendarService
-
 
 class GoogleCalendarAccountReset(models.TransientModel):
     _name = 'google.calendar.account.reset'
     _description = 'Google Calendar Account Reset'
 
-    user_id = fields.Many2one('res.users', required=True)
+    user_id = fields.Many2one('res.users', required=True, default=lambda self: self.env.user)
     delete_policy = fields.Selection(
-        [('dont_delete', "Leave them untouched"),
-         ('delete_google', "Delete from the current Google Calendar account"),
-         ('delete_odoo', "Delete from Odoo"),
-         ('delete_both', "Delete from both"),
-        ], string="User's Existing Events", required=True, default='dont_delete',
+        [("dont_delete", "Keep all events (recommended)"),
+         ("delete_odoo", "Delete synced events from Odoo"),
+        ], string="User's Existing Events", required=True, default="dont_delete",
         help="This will only affect events for which the user is the owner")
-    sync_policy = fields.Selection([
-        ('new', "Synchronize only new events"),
-        ('all', "Synchronize all existing events"),
-    ], string="Next Synchronization", required=True, default='new')
+
+    calendar_delete_policy = fields.Selection(
+        [('dont_delete', "Keep all calendars (they wil not be synchronized with a different account)"),
+         ('delete_odoo', "Delete synced calendars from Odoo"),
+        ], string="User's Existing Calendars", required=True, default='dont_delete',
+        help="This will only affect calendars for which the user is the owner")
 
     def reset_account(self):
-        google = GoogleCalendarService(self.env['google.service'])
+        self.user_id.res_users_settings_id._set_google_auth_tokens(False, False, 0)
+        self.user_id.res_users_settings_id.sudo().write({
+            'google_calendar_sync_token': False,
+        })
+        self.user_id.calendar_ids.sudo().write({
+            'google_sync_token': False,
+        })
 
-        events = self.env['calendar.event'].search([
-            ('user_id', '=', self.user_id.id),
-            ('google_id', '!=', False)])
-        recurrences = self.env['calendar.recurrence'].search([
-            ('base_event_id', 'in', events.ids),
-            ('google_id', '!=', False)])
+        if self.delete_policy == 'delete_odoo':
+            events = self.env['calendar.event'].search([
+                ('google_id', '!=', False),
+                '|',
+                    ('calendar_id', 'in', self.user_id.calendar_ids.ids),
+                    ('user_id', '=', self.user_id.id)
+                ])
+            recurrences = self.env['calendar.recurrence'].search([
+                ('base_event_id', 'in', events.ids),
+                ('google_id', '!=', False)])
 
-        if self.delete_policy in ('delete_google', 'delete_both'):
-            with google_calendar_token(self.user_id) as token:
-                for event in events:
-                    google.delete(event.google_id, token=token)
-
-        # Delete events according to the selected policy. If the deletion is only in
-        # Google, we won't keep track of the 'google_id' field for events and recurrences.
-        if self.delete_policy in ('delete_odoo', 'delete_both', 'delete_google'):
+            # We need to set google_id to False to 'desync' the events to avoid the deletion of the events in Google.
+            # See unlink() method in google_sync.py
             # Flag need_sync as False in order to skip the write permission when resetting.
             events.with_context(skip_event_permission=True).google_id = False
             recurrences.with_context(skip_event_permission=True).google_id = False
-            if self.delete_policy != 'delete_google':
-                events.unlink()
+            events.unlink()
 
-        # Define which events must be synchronized in the next synchronization:
-        # in 'all' sync policy we activate the sync for all events and in the 'new'
-        # sync policy we set it as False for skipping existing events synchronization.
-        next_sync_update = {}
-        if self.sync_policy == 'all':
-            next_sync_update['need_sync'] = True
-        elif self.sync_policy == 'new':
-            next_sync_update['need_sync'] = False
+        if self.calendar_delete_policy == 'delete_odoo':
+            calendars = self.user_id.calendar_ids.filtered(lambda c: c.google_id and not c.is_primary and c.owner == self.user_id)
+            calendars.google_id = False
+            calendars.unlink()
 
-        # Write the next sync update attribute on the existing events.
-        if self.delete_policy not in ('delete_odoo', 'delete_both'):
-            events.with_context(skip_event_permission=True).write(next_sync_update)
-
+        self.user_id.stop_google_synchronization()
         self.user_id.res_users_settings_id._set_google_auth_tokens(False, False, 0)
-        self.user_id.write({
-            'google_calendar_sync_token': False,
-            'google_calendar_cal_id': False,
-        })
+        return {'type': 'ir.actions.client', 'tag': 'reload'}

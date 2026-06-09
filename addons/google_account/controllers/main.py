@@ -2,10 +2,13 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import json
+import logging
 from werkzeug.exceptions import BadRequest
 
 from odoo import http
 from odoo.http import request
+
+_logger = logging.getLogger(__name__)
 
 
 class GoogleAuth(http.Controller):
@@ -31,8 +34,14 @@ class GoogleAuth(http.Controller):
                 request.env.user[service_field]._set_google_auth_tokens(access_token, refresh_token, ttl)
             else:
                 raise Warning('No callback field for service <%s>' % service)
-            return request.redirect(url_return)
+
+            self.on_google_auth_success(access_token)
+            return request.redirect("%s%s" % (url_return, "?auth_success=True"))
         elif kw.get('error'):
             return request.redirect("%s%s%s" % (url_return, "?error=", kw['error']))
         else:
             return request.redirect("%s%s" % (url_return, "?error=Unknown_error"))
+
+    def on_google_auth_success(self, token):
+        """ Hook, which can be used in overrides to do something when the user has successfully logged in with Google """
+        return

@@ -36,6 +36,7 @@ const arch = /*xml*/ `
         <field name="partner_ids" options="{'block': True, 'icon': 'fa fa-users'}"
             filters="1" widget="many2manyattendeeexpandable" write_model="calendar.filters"
             write_field="partner_id" filter_field="partner_checked" avatar_field="avatar_128"/>
+        <field name="calendar_id" write_model="calendar.calendar.user" write_field="calendar_id" filters="1" filter_field="is_filter_checked"/>
         <field name="partner_id" string="Organizer" options="{'icon': 'fa fa-user-o'}"/>
         <field name="user_id"/>
         <field name="start"/>
@@ -78,6 +79,12 @@ beforeEach(async () => {
         { partner_id: partnerId_1 },
         { partner_id: partnerId_2 },
     ]);
+    serverData.calendarIds = pyEnv["calendar.calendar"].create([
+        { name: "Primary Calendar", user_id: serverState.userId, is_primary: true },
+    ])
+    pyEnv["calendar.calendar.user"].create([
+        { calendar_id: serverData.calendarIds[0], user_id: serverState.userId, is_filter_checked: true, is_primary: true },
+    ])
     pyEnv["calendar.filters"].create([
         { partner_id: partnerId_1, partner_checked: true, user_id: serverState.userId },
         { partner_id: partnerId_2, partner_checked: true, user_id: serverData.userId },
@@ -157,6 +164,7 @@ test("Linked record rendering", async () => {
     onRpc("res.users", "has_group", () => true);
     onRpc("res.users", "check_synchronization_status", () => ({}));
     onRpc("res.partner", "get_attendee_detail", () => []);
+    onRpc("res.users", "get_calendar_email", () => false);
     onRpc("/calendar/check_credentials", () => ({}));
     const { id: modelId, display_name } = pyEnv["ir.model"].search_read(
         [["model", "=", "res.partner"]],
@@ -183,6 +191,7 @@ test("Linked record rendering", async () => {
 test("Default duration rendering", async () => {
     onRpc("res.users", "has_group", () => true);
     onRpc("res.users", "check_synchronization_status", () => ({}));
+    onRpc("res.users", "get_calendar_email", () => false);
     onRpc("res.partner", "get_attendee_detail", () => []);
     onRpc("/calendar/check_credentials", () => ({}));
     await mountView({ type: "calendar", resModel: "calendar.event", arch });
@@ -210,6 +219,7 @@ test("Activity events rendering and popover", async () => {
     onRpc("res.partner", "get_attendee_detail", () => []);
     onRpc("/calendar/check_credentials", () => ({}));
     onRpc("res.users", "check_synchronization_status", () => ({}));
+    onRpc("res.users", "get_calendar_email", () => false);
     onRpc("set_res_users_settings", (args) => {
         if ("calendar_show_activities" in args.kwargs.new_settings) {
             if (args.kwargs.new_settings.calendar_show_activities) {

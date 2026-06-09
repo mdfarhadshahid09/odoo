@@ -14,11 +14,6 @@ patch(AttendeeCalendarController.prototype, {
     },
 
     async onMicrosoftSyncCalendar() {
-        await this.orm.call(
-            "res.users",
-            "restart_microsoft_synchronization",
-            [[user.userId]],
-        );
         const syncResult = await this.model.syncMicrosoftCalendar();
         if (syncResult.status === "need_auth") {
             window.location.assign(syncResult.url);
@@ -44,13 +39,7 @@ patch(AttendeeCalendarController.prototype, {
     },
 
     async onStopMicrosoftSynchronization() {
-        await this.orm.call(
-            "res.users",
-            "stop_microsoft_synchronization",
-            [[user.userId]],
-        );
-        await this.model.load();
-        render(this, true);
+        await this.actionService.doAction("microsoft_calendar.microsoft_calendar_reset_account_action");
     },
 
     async onUnpauseMicrosoftSynchronization() {
@@ -59,7 +48,8 @@ patch(AttendeeCalendarController.prototype, {
             "unpause_microsoft_synchronization",
             [[user.userId]],
         );
-        await this.onStopMicrosoftSynchronization();
+        this.model._loaded = false;
+        await this.model.load();
         render(this, true);
     }
 });
