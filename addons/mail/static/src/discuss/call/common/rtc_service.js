@@ -10,6 +10,7 @@ import { assignDefined, closeStream } from "@mail/utils/common/misc";
 import { proxy, toRaw } from "@odoo/owl";
 
 import { browser } from "@web/core/browser/browser";
+import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { pick } from "@web/core/utils/objects";
@@ -801,13 +802,34 @@ export class Rtc extends Record {
         await this.fullscreen.exit(CALL_FULLSCREEN_ID);
     }
 
+    async askCallSwitchConfirmation() {
+        return new Promise((resolve) => {
+            this.dialog.add(ConfirmationDialog, {
+                title: _t("Confirmation"),
+                body: _t("You are already in another call. Are you sure you want to switch?"),
+                confirmLabel: _t("Confirm"),
+                cancelLabel: _t("Discard"),
+                confirm: () => resolve(true),
+                cancel: () => resolve(false),
+                dismiss: () => resolve(false),
+            });
+        });
+    }
+
     /**
      * @param {import("models").DiscussChannel} channel
      * @param {Object} [initialState={}]
      * @param {boolean} [initialState.audio]
      * @param {boolean} [initialState.camera]
+     * @param {boolean} [initialState.confirmCallSwitch]
      */
-    async toggleCall(channel, { audio = true, camera } = {}) {
+    async toggleCall(channel, { audio = true, camera, confirmCallSwitch = true } = {}) {
+        if (this.channel && channel.notEq(this.channel) && confirmCallSwitch) {
+            const shouldSwitchCall = await this.askCallSwitchConfirmation();
+            if (!shouldSwitchCall) {
+                return false;
+            }
+        }
         if (channel.id === this._remotelyHostedChannelId) {
             this._postToTabs({ type: CROSS_TAB_CLIENT_MESSAGE.LEAVE });
             this.clear();
@@ -832,6 +854,7 @@ export class Rtc extends Record {
             }
             await this.joinCall(channel, joinCallOpts);
         }
+        return true;
     }
 
     async toggleCameraFacingMode() {

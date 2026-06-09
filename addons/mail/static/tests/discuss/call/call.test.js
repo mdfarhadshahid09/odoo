@@ -1470,3 +1470,21 @@ test("show warning when blur hardware acceleration is not available", async () =
     await click("[title='Dismiss warning']");
     await contains(".o-discuss-BlurPerformanceWarning-button", { count: 0 });
 });
+
+test("confirm before switching calls", async () => {
+    const pyEnv = await startServer();
+    const channels = pyEnv["discuss.channel"].create([{ name: "channel" }, { name: "channel2" }]);
+    await start();
+    await openDiscuss(channels[0]);
+    await click("[title='Start Call']");
+    await contains(".o-discuss-CallMenu-channelInfo:text('channel')");
+    await click(".o-mail-DiscussSidebarChannel-itemName:text('channel2')");
+    await contains(".o-mail-AutoresizeInput[title='channel2']");
+    await click("[title='Start Call']");
+    await click(".modal-footer button:text('Discard')");
+    await contains(".modal-footer", { count: 0 });
+    await contains(".o-discuss-CallMenu-channelInfo:text('channel')");
+    await click("[title='Start Call']");
+    await click(".modal-footer button:text('Confirm')");
+    await contains(".o-discuss-CallMenu-channelInfo:text('channel2')");
+});

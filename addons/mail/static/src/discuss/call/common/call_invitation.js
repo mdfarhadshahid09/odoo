@@ -34,26 +34,29 @@ export class CallInvitation extends Component {
         useSubEnv({ inCallInvitation: true });
     }
 
-    joinCall() {
-        this.props.channel.open({ focus: true });
-        this.rtc.toggleCall(this.props.channel, {
+    async joinCall() {
+        const didJoinCall = await this.rtc.toggleCall(this.props.channel, {
             audio: this.state.hasMicrophone,
             camera: this.state.hasCamera,
         });
+        if (!didJoinCall) {
+            return;
+        }
+        this.props.channel.open({ focus: true });
     }
 
     get acceptOrRejectActions() {
         const joinUpdated = {
             ...joinAction,
             btnClass: joinAction.btnClass + " o-me-0_5",
-            onSelected: () => this.joinCall(),
+            onSelected: async () => await this.joinCall(),
         };
         const acceptWithCameraUpdated = {
             ...acceptWithCamera,
             btnClass: acceptWithCamera.btnClass + " o-me-0_5",
-            onSelected: () => {
+            onSelected: async () => {
                 this.state.hasCamera = true;
-                this.joinCall();
+                await this.joinCall();
             },
             condition: true,
         };
