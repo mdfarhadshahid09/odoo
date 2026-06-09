@@ -525,11 +525,21 @@ export class DomPlugin extends Plugin {
             const isLast = index === numberToInsert - 1;
             const isFirst = index === 0;
             if (isOnly || isLast || (isFirst && !this.oldIsAtStartOfBlock(reference))) {
+                const parent = reference.parentElement;
                 if (this.isBoundaryInsertionNodeMergeable(reference, currentNode)) {
                     this.processThrough("element_to_isolate_processors", currentNode, index === 0);
                     nodes = [...currentNode.childNodes]; // unwrap
                     console.log(`${actionIndex++}) unwrap => ${printNodes(nodes)}`);
                     didUnwrap = true;
+                } else if (isOnly && isBlock(currentNode) && isEmptyBlock(parent)) {
+                    // Will have to be removed later.
+                    parent.before(this.document.createTextNode(""));
+                    const next = parent.previousSibling;
+                    parent.remove();
+                    console.log("inserting 1 before an empty block => remove the empty block");
+                    console.log(`=> ref = ${printNode(next)}`);
+                    console.log(`dom: ${printNode(this.editable)}`);
+                    reference = next;
                 } else if (
                     isLast &&
                     startRef?.childNodes?.length &&
@@ -560,7 +570,7 @@ export class DomPlugin extends Plugin {
                         )}`,
                         "color: lightred"
                     );
-                    const nextReference = this.findNextPossibleReference(reference, numberToInsert);
+                    const nextReference = this.findNextPossibleReference(reference);
                     if (nextReference) {
                         reference = nextReference;
                     } else {
@@ -699,22 +709,12 @@ export class DomPlugin extends Plugin {
         return insertedContent;
     }
 
-    findNextPossibleReference(reference, numberToInsert) {
+    findNextPossibleReference(reference) {
         const parent = reference.parentElement;
         if (isEditionBoundary(parent, this.editable)) {
             return;
         }
         if (this.isAtStartOfBlock(reference)) {
-            if (numberToInsert === 1 && isBlock(parent) && isEmptyBlock(parent)) {
-                // Will have to be removed later.
-                parent.before(this.document.createTextNode(""));
-                const next = parent.previousSibling;
-                parent.remove();
-                console.log("inserting 1 before an empty block => remove the empty block");
-                console.log(`=> ref = ${printNode(next)}`);
-                console.log(`dom: ${printNode(this.editable)}`);
-                return next;
-            }
             console.log(`=> ref = ${printNode(reference)}`);
             return parent;
         }
