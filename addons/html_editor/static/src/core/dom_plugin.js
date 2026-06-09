@@ -557,33 +557,24 @@ export class DomPlugin extends Plugin {
             }
             console.log(`${actionIndex++}) ref = ${printNode(reference)}`);
             while (nodes.length) {
-                // See if we can insert it there.
                 let node = nodes.shift();
-                while (!this.canInsertNodeBefore(node, reference)) {
-                    console.log(
-                        `%c${actionIndex++}) can't insert ${printNode(node)} in ${printNode(
-                            reference.parentElement
-                        )}`,
-                        "color: lightred"
-                    );
-                    const nextReference = this.findNextPossibleReference(reference);
-                    if (nextReference) {
-                        reference = nextReference;
-                    } else {
-                        // Inline the content to insert.
-                        // There will be more nodes to insert after this.
-                        makeContentsInline(node);
-                        if (isBlock(node)) {
-                            if (this.dependencies.split.isSplittable(node)) {
-                                nodes.unshift(...node.childNodes);
-                                didUnwrap = true;
-                                console.log(`=> inlining => nodes = ${printNodes(nodes)}`);
-                            } else {
-                                console.log(`can't inline => nodes = ${printNodes(nodes)}`);
-                            }
+                // See if we can insert it there.
+                reference = this.adjustReferenceToNode(node, reference, actionIndex);
+                if (!this.canInsertNodeBefore(node, reference)) {
+                    console.log("still can't insert and options exhausted => inline node");
+                    // Inline the content to insert.
+                    // There will be more nodes to insert after this.
+                    makeContentsInline(node);
+                    if (isBlock(node)) {
+                        if (this.dependencies.split.isSplittable(node)) {
+                            nodes.unshift(...node.childNodes);
+                            didUnwrap = true;
+                            console.log(`=> inlining => nodes = ${printNodes(nodes)}`);
+                        } else {
+                            console.log(`can't inline => nodes = ${printNodes(nodes)}`);
                         }
-                        node = nodes.shift();
                     }
+                    node = nodes.shift();
                 }
                 if (didUnwrap && didUnwrapPrevious) {
                     console.log(`${actionIndex++}) previous unwrapped too`);
@@ -705,21 +696,27 @@ export class DomPlugin extends Plugin {
         return insertedContent;
     }
 
-    findNextPossibleReference(reference) {
+    adjustReferenceToNode(node, reference, actionIndex) {
         const parent = reference.parentElement;
-        if (isEditionBoundary(parent, this.editable)) {
-            return;
+        if (this.canInsertNodeBefore(node, reference) || isEditionBoundary(parent, this.editable)) {
+            return reference;
         }
+        console.log(
+            `%c${actionIndex++}) can't insert ${printNode(node)} in ${printNode(
+                reference.parentElement
+            )}`,
+            "color: lightred"
+        );
         if (this.isAtStartOfBlock(reference)) {
             console.log(`=> ref = ${printNode(reference)}`);
-            return parent;
+            return this.adjustReferenceToNode(node, parent, actionIndex);
         }
         if (nodeSize(reference) === 0 && this.isAtEndOfBlock(reference)) {
             // Will have to be removed later.
             parent.after(this.document.createTextNode(""));
             console.log("no next => create empty text node");
             console.log(`=> ref to next = ${printNode(reference)}`);
-            return parent.nextSibling;
+            return this.adjustReferenceToNode(node, parent.nextSibling, actionIndex);
         }
         if (this.dependencies.split.isSplittable(parent)) {
             // Will this work or do I have to look for the
@@ -729,8 +726,13 @@ export class DomPlugin extends Plugin {
             // The reference shouldn't have changed, it just moved
             // into a new parent.
             // What to do with the potential empty block at the end?
-            return isBlock(parent) ? reference : parent;
+            return this.adjustReferenceToNode(
+                node,
+                isBlock(parent) ? reference : parent,
+                actionIndex
+            );
         }
+        return reference;
     }
 
     oldIsAtStartOfBlock(node) {
