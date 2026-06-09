@@ -3,6 +3,7 @@ import { registry } from "@web/core/registry";
 import { session } from "@web/session";
 import { WebRtcPeer } from "./webrtc_peer";
 import { webrtcMessageHandlers } from "./webrtc_customer_display";
+import { uuidv4 } from "@point_of_sale/utils";
 
 export class WebRtcService {
     static serviceDependencies = ["orm", "bus_service"];
@@ -17,7 +18,7 @@ export class WebRtcService {
         };
         this.group = odoo.screen_type || session.screen_type;
         this.STUN = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
-        this.id = crypto.randomUUID();
+        this.id = uuidv4();
 
         this.connections = new Map();
         this._registry = new Map();
@@ -25,6 +26,10 @@ export class WebRtcService {
 
         this.debounceSendMessages = debounce(this._flush.bind(this), 300);
         this.ready = this._init();
+    }
+
+    getDebugId(peerId) {
+        return peerId.split("-")[0];
     }
 
     // ─── Public API ───────────────────────────────────────────────────────────
@@ -206,7 +211,9 @@ export class WebRtcService {
     }
 
     _onChannelOpen(peerId) {
-        console.log(`WebRTC channel with ${peerId} is open`);
+        console.log(
+            `WEBRTC channel open ${this.getDebugId(this.id)} <--> ${this.getDebugId(peerId)}`
+        );
         const peer = this.connections.get(peerId);
         if (peer) {
             peer.wasConnected = true;
@@ -214,7 +221,10 @@ export class WebRtcService {
     }
 
     _onChannelClose(peerId, args) {
-        console.log(`WebRTC channel with ${peerId} is closed`, args);
+        console.log(
+            `WEBRTC channel closed ${this.getDebugId(this.id)} <--> ${this.getDebugId(peerId)}`,
+            args
+        );
         if (this.connections.has(peerId)) {
             this._closeConnection(peerId);
         }
@@ -256,12 +266,12 @@ export class WebRtcService {
     }
 
     _onPing(from) {
-        console.log(`Received ping from ${from}, sending pong...`);
+        console.log(`${this.getDebugId(this.id)} <-- PING from ${this.getDebugId(from)}`);
         this.connections.get(from)?.send({ type: "pong" });
     }
 
     _onPong(from) {
-        console.log(`Received pong from ${from}`);
+        console.log(`${this.getDebugId(this.id)} <-- PONG from ${this.getDebugId(from)}`);
         const peer = this.connections.get(from);
         if (peer) {
             peer.lastPong = Date.now();
@@ -338,7 +348,7 @@ export class WebRtcService {
 
     _sendPing() {
         this.connections.forEach((peer) => {
-            console.log(`Pinging ${peer.id}...`);
+            console.log(`PING ${this.getDebugId(this.id)} --> ${this.getDebugId(peer.id)}`);
             peer.send({ type: "ping" });
         });
     }
@@ -364,11 +374,15 @@ export class WebRtcService {
     }
 
     _closeAllConnections() {
+        console.log(`${this.getDebugId(this.id)} Closing all connections...`);
         this.connections.forEach((peer) => peer.close());
         this.connections.clear();
     }
 
     _closeConnection(peerId) {
+        console.warn(
+            `${this.getDebugId(this.id)} <--> ${this.getDebugId(peerId)} connection closed`
+        );
         this.connections.get(peerId)?.close();
         this.connections.delete(peerId);
     }

@@ -550,8 +550,10 @@ export class PosData {
         const deletedRecordsIds = payload.deleted_record_ids || [];
 
         const preloadData = await this.preLoadData(records);
-        const missing = await this.missingRecursive(preloadData);
-        this.models.loadConnectedData(missing, []);
+        const missing = this.network.offline
+            ? preloadData
+            : await this.missingRecursive(preloadData);
+        this.models.connectNewData(missing, []);
 
         for (const [model, ids] of Object.entries(deletedRecordsIds)) {
             const records = this.models[model].readMany(ids);
@@ -593,8 +595,10 @@ export class PosData {
             }
 
             const preloadData = await this.preLoadData(data);
-            const missing = await this.missingRecursive(preloadData);
-            this.models.loadConnectedData(missing, []);
+            const missing = this.network.offline
+                ? preloadData
+                : await this.missingRecursive(preloadData);
+            this.models.connectNewData(missing, []);
 
             for (const [model, keysSet] of Object.entries(deletionsByModel)) {
                 const keys = [...keysSet];
