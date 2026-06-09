@@ -790,7 +790,10 @@ export class DomPlugin extends Plugin {
             return false;
         }
         const referenceBlock = closestBlock(reference);
-        if (isEmptyBlock(referenceBlock) || isEditionBoundary(referenceBlock, this.editable)) {
+        if (
+            (isParagraphRelatedElement(referenceBlock) && isEmptyBlock(referenceBlock)) ||
+            isEditionBoundary(referenceBlock, this.editable)
+        ) {
             return false;
         }
         if (

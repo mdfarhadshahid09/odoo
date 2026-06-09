@@ -216,6 +216,11 @@ export class ListPlugin extends Plugin {
                 }
             }
         },
+        is_boundary_insertion_block_mergeable_predicates: (referenceBlock) => {
+            if (isListItemElement(referenceBlock)) {
+                return true;
+            }
+        },
         is_parent_compatible_for_insertion_predicates: (parent, blockToInsert) => {
             if (
                 isListItemElement(parent) &&
