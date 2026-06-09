@@ -1,5 +1,7 @@
 import { fields, Record } from "@mail/model/export";
 
+import { signal } from "@odoo/owl";
+
 export class DiscussApp extends Record {
     static singleton = true;
 
@@ -7,7 +9,7 @@ export class DiscussApp extends Record {
     COMPACT_SIDEBAR_WIDTH = 60;
     /** @type {'notification'|'channel'|'chat'|'livechat'|'inbox'} */
     activeTab = "notification";
-    searchTerm = "";
+    searchTerm = signal("");
     isActive = false;
     isMemberPanelOpenByDefault = fields.Attr(true, { localStorage: true });
     isSidebarCompact = fields.Attr(false, { localStorage: true });

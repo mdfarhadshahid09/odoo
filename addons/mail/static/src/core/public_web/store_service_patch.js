@@ -15,7 +15,7 @@ patch(Store.prototype, {
             /** @this {import("models").Store} */
             compute() {
                 /** @type {import("models").Thread[]} */
-                const searchTerm = cleanTerm(this.discuss.searchTerm);
+                const searchTerm = cleanTerm(this.discuss.searchTerm());
                 let threads = Object.values(this["mail.thread"].records).filter(
                     (thread) =>
                         (thread.channel?.self_member_id?.is_pinned ||

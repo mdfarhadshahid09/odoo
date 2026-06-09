@@ -23,19 +23,16 @@ patch(MessagingMenu.prototype, {
         onExternalClick("selector", () => Object.assign(this.state, { adding: false }));
         useLayoutEffect(
             () => {
-                if (
-                    this.store.discuss.searchTerm &&
-                    this.lastSearchTerm !== this.store.discuss.searchTerm &&
-                    this.state.activeIndex
-                ) {
+                const searchTerms = this.store.discuss.searchTerm();
+                if (searchTerms && this.lastSearchTerm !== searchTerms && this.state.activeIndex) {
                     this.state.activeIndex = 0;
                 }
-                if (!this.store.discuss.searchTerm) {
+                if (!searchTerms) {
                     this.state.activeIndex = null;
                 }
-                this.lastSearchTerm = this.store.discuss.searchTerm;
+                this.lastSearchTerm = searchTerms;
             },
-            () => [this.store.discuss.searchTerm]
+            () => [this.store.discuss.searchTerm()]
         );
         useLayoutEffect(
             () => {
@@ -48,7 +45,7 @@ patch(MessagingMenu.prototype, {
     },
     beforeOpen() {
         this.state.searchOpen = false;
-        this.store.discuss.searchTerm = "";
+        this.store.discuss.searchTerm.set("");
         this.store.isReadyPromise.then(() => {
             if (
                 !this.store.inbox.isLoaded &&
@@ -162,7 +159,7 @@ patch(MessagingMenu.prototype, {
         });
     },
     toggleSearch() {
-        this.store.discuss.searchTerm = "";
+        this.store.discuss.searchTerm.set("");
         this.state.searchOpen = !this.state.searchOpen;
     },
     get counter() {
