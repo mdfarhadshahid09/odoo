@@ -130,10 +130,24 @@ patch(PosOrder.prototype, {
                     .filter((program) => program.is_nominative)
                     .map((program) => program.id)
             );
+            const removedCards = [];
             for (const [key, pointChange] of Object.entries(this.uiState.couponPointChanges)) {
                 if (loyaltyProgramIds.has(pointChange.program_id)) {
+                    const loyaltyCard = this.models["loyalty.card"].get(pointChange.coupon_id);
+                    if (loyaltyCard.points === pointChange.points) {
+                        loyaltyCard.delete();
+                    } else if (loyaltyCard.points > pointChange.points) {
+                        loyaltyCard.update({
+                            points: loyaltyCard.points - pointChange.points,
+                            _temp_points: 0,
+                        });
+                    }
                     delete this.uiState.couponPointChanges[key];
+                    removedCards.push(loyaltyCard);
                 }
+            }
+            if (removedCards.length) {
+                this.loyalty_card_ids = [["unlink", ...removedCards]];
             }
         }
     },
@@ -340,20 +354,28 @@ patch(PosOrder.prototype, {
                 continue;
             }
             const loyaltyCard =
-                this.models["loyalty.card"].get(coupon_id) ||
+                this.models["loyalty.card"].getBy(
+                    typeof coupon_id === "number" ? "id" : "uuid",
+                    coupon_id
+                ) ||
                 this.models["loyalty.card"].create({
                     id: coupon_id,
                     points: 0,
                 });
             let [won, spent, total] = [0, 0, 0];
-            const balance = loyaltyCard.points;
             won += points - this._getPointsCorrection(program);
+            let balance = loyaltyCard.points - won - this._getPointsCorrection(program);
             if (coupon_id !== 0) {
                 for (const line of this._get_reward_lines()) {
-                    if (line.coupon_id.id === coupon_id) {
+                    if (typeof coupon_id === "number" && line.coupon_id.id === coupon_id) {
+                        spent += line.points_cost;
+                    } else if (line.coupon_id.uuid === coupon_id) {
                         spent += line.points_cost;
                     }
                 }
+            }
+            if (this.isSynced && this.finalized) {
+                balance = loyaltyCard.points;
             }
             total = balance + won - spent;
             const name = program.portal_visible ? program.portal_point_name : _t("Points");
@@ -440,27 +462,31 @@ patch(PosOrder.prototype, {
      * @returns {number} The points that are left for the given coupon for this order.
      */
     _getRealCouponPoints(coupon_id) {
+        const ProductPrice = this.models["decimal.precision"].find(
+            (dp) => dp.name === "Product Price"
+        );
         let points = 0;
         const dbCoupon = this.models["loyalty.card"].get(coupon_id);
-        if (dbCoupon) {
+        if (dbCoupon && (dbCoupon.program_id.applies_on !== "future" || dbCoupon.isSynced)) {
             points += dbCoupon.points;
-        }
-        Object.values(this.uiState.couponPointChanges).some((pe) => {
-            if (pe.coupon_id === coupon_id) {
-                if (this.models["loyalty.program"].get(pe.program_id).applies_on !== "future") {
-                    points += pe.points;
+        } else {
+            Object.values(this.uiState.couponPointChanges).some((pe) => {
+                if (pe.coupon_id === coupon_id) {
+                    if (this.models["loyalty.program"].get(pe.program_id).applies_on !== "future") {
+                        points += pe.points;
+                    }
+                    // couponPointChanges is not supposed to have a coupon multiple times
+                    return true;
                 }
-                // couponPointChanges is not supposed to have a coupon multiple times
-                return true;
-            }
-            return false;
-        });
+                return false;
+            });
+        }
         for (const line of this.getOrderlines()) {
             if (line.is_reward_line && line.coupon_id?.id === coupon_id) {
                 points -= line.points_cost;
             }
         }
-        return points;
+        return ProductPrice.round(points);
     },
     _programIsApplicable(program) {
         if (
@@ -659,16 +685,10 @@ patch(PosOrder.prototype, {
                             );
                             if (pointsPerUnit > 0) {
                                 splitPoints.push(
-                                    ...range(line.getQuantity()).map(() => {
-                                        if (line._gift_barcode && line.getQuantity() == 1) {
-                                            return {
-                                                points: pointsPerUnit,
-                                                barcode: line._gift_barcode,
-                                                giftCardId: line._gift_card_id.id,
-                                            };
-                                        }
-                                        return { points: pointsPerUnit };
-                                    })
+                                    ...range(line.getQuantity()).map(() => ({
+                                        points: pointsPerUnit,
+                                        code: line._gift_code || "",
+                                    }))
                                 );
                             }
                         }
@@ -741,7 +761,7 @@ patch(PosOrder.prototype, {
     getClaimableRewards(coupon_id = false, program_id = false, auto = false) {
         const couponPointChanges = this.uiState.couponPointChanges;
         const excludedCouponIds = Object.keys(couponPointChanges)
-            .filter((id) => couponPointChanges[id].manual && couponPointChanges[id].existing_code)
+            .filter((id) => couponPointChanges[id].manual)
             .map((id) => couponPointChanges[id].coupon_id);
 
         const allCouponPrograms = Object.values(this.uiState.couponPointChanges)
@@ -919,34 +939,65 @@ patch(PosOrder.prototype, {
             this.getSelectedOrderline()._e_wallet_program_id ||
             this.models["loyalty.program"].find((p) => p.program_type === "gift_card");
 
-        let couponId;
+        const selectedLine = this.getSelectedOrderline();
+        const availableCouponChange = Object.entries(this.uiState.couponPointChanges).find(
+            ([k, p]) =>
+                p.points == selectedLine.price_unit &&
+                p.program_id == program.id &&
+                p.product_id == product_id &&
+                !p.manual
+        )?.[1];
+        let newLoyalyCard;
+        if (!availableCouponChange) {
+            newLoyalyCard = this.models["loyalty.card"].create({
+                points: points,
+                code: null,
+                source_pos_order_id: this.id,
+                program_id: program.id,
+            });
+            this.loyalty_card_ids = [["link", newLoyalyCard]];
+        } else {
+            newLoyalyCard = this.models["loyalty.card"].get(availableCouponChange.coupon_id);
+        }
         const couponData = {
             program_id: program?.id,
             points: points,
             manual: true,
             product_id: product_id,
+            code: newGiftCardCode,
+            expiration_date: expirationDate,
+            partner_id: partner_id,
         };
+        const loyaltyCard = this.models["loyalty.card"].getBy("code", newGiftCardCode);
 
-        // Fetch all coupon_ids for the specified points and not manually created, that are associated with the gift card program
-        const applicableCouponIds = Object.keys(this.uiState.couponPointChanges).filter((key) => {
-            const change = this.uiState.couponPointChanges[key];
-            return (
-                change.points === points &&
-                change.program_id === program.id &&
-                change.product_id === product_id &&
-                !change.manual
-            );
-        });
-
-        if (newGiftCardCode) {
-            couponId = applicableCouponIds.shift() || loyaltyIdsGenerator();
-            couponData.coupon_id = couponId;
-            couponData.code = newGiftCardCode;
-            couponData.partner_id = partner_id;
-            couponData.expiration_date = expirationDate;
+        if (loyaltyCard) {
+            newLoyalyCard.delete();
+            loyaltyCard.update({
+                _temp_points: points,
+                source_pos_order_id: this.id,
+            });
+            delete this.uiState.couponPointChanges[availableCouponChange.coupon_id];
+            this.loyalty_card_ids = [["link", loyaltyCard]];
+            this.uiState.couponPointChanges[loyaltyCard.id] = {
+                ...couponData,
+                coupon_id: loyaltyCard.id,
+            };
+        } else {
+            if (availableCouponChange) {
+                Object.assign(availableCouponChange, couponData);
+            } else {
+                this.uiState.couponPointChanges[newLoyalyCard.id] = {
+                    ...couponData,
+                };
+            }
+            newLoyalyCard?.update({
+                code: newGiftCardCode,
+                points: points,
+                _temp_points: points,
+                expiration_date: expirationDate,
+                partner_id: partner_id,
+            });
         }
-
-        this.uiState.couponPointChanges[couponId] = couponData;
     },
     /**
      * @param {loyalty.reward} reward
