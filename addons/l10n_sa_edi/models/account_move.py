@@ -8,6 +8,14 @@ from odoo.exceptions import UserError, ValidationError
 class AccountMove(models.Model):
     _inherit = 'account.move'
 
+    l10n_sa_edi_log_ids = fields.One2many(comodel_name='l10n_sa_edi.log', inverse_name='account_move_id')
+    l10n_sa_is_test = fields.Boolean(compute="_compute_l10n_sa_is_test", store=True)
+
+    @api.depends('l10n_sa_edi_log_ids.is_test')
+    def _compute_l10n_sa_is_test(self):
+        for record in self:
+            record.l10n_sa_is_test = all(record.l10n_sa_edi_log_ids.mapped('is_test'))
+
     def _l10n_sa_is_phase_2_applicable(self, check_document=True):
         return self._l10n_sa_is_phase_1_applicable() and self.is_sale_document() and self.state == 'posted' and \
                self.journal_id._l10n_sa_ready_to_submit_einvoices() and (self.l10n_sa_edi_document_id or not check_document)
@@ -143,7 +151,7 @@ class AccountMove(models.Model):
             # The "Reset to Draft" button should be hidden in the following cases:
             # - Invoice has been successfully submitted in Production mode.
             # - The invoice submission encountered a timed out, regardless of the API mode.
-            if move.l10n_sa_chain_index and (move.company_id.l10n_sa_edi_is_production or not move.l10n_sa_edi_document_id._l10n_sa_is_in_chain()):
+            if move.l10n_sa_chain_index and move.company_id.l10n_sa_edi_is_production:
                 move.show_reset_to_draft_button = False
 
     def _post(self, soft=True):
@@ -233,13 +241,6 @@ class AccountMove(models.Model):
     def _get_l10n_sa_journal(self):
         self.ensure_one()
         return self.journal_id
-
-    def action_open_chain_head(self):
-        """
-        Action to show the chain head of the invoice
-        """
-        self.ensure_one()
-        return self.l10n_sa_edi_document_id.l10n_sa_edi_chain_head_id._get_records_action(name=self.env._("Chain Head"))
 
     def _l10n_sa_generate_zatca_template(self):
         """Render the ZATCA UBL file"""
