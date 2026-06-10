@@ -15,6 +15,7 @@ export class MediaDialog extends Component {
     static defaultProps = {
         useMediaLibrary: true,
         extraTabs: [],
+        document: window.document,
     };
     static components = {
         Dialog,
@@ -24,6 +25,7 @@ export class MediaDialog extends Component {
         extraTabs: { type: Array, optional: true, element: Object },
         visibleTabs: { type: Array, optional: true, element: String },
         activeTab: { type: String, optional: true },
+        document: { validate: (p) => p.nodeType === Node.DOCUMENT_NODE, optional: true },
         "*": true,
     };
 
@@ -210,6 +212,7 @@ export class MediaDialog extends Component {
                 selectedMedia: selectedMedia,
                 extraClassesToAdd: this.extraClassesToAdd(),
                 extraClassesToRemove: this.initialIconClasses,
+                document: this.props.document,
             });
             elements = this.props.multiImages ? elements : elements[0];
             await this.props.save(elements, selectedMedia, this.activeTab(), this.props.media);
