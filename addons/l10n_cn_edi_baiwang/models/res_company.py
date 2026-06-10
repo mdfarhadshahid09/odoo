@@ -20,6 +20,16 @@ class ResCompany(models.Model):
         help="Unique enterprise identifier issued by Baiwang. Required for third-party apps; "
              "optional for internal enterprise apps. Found in Developer Portal → App Management → Permissions → Authorized Enterprises.",
     )
+    l10n_cn_baiwang_subscription_status = fields.Selection(
+        selection=[
+            ('not_subscribed', 'Not Subscribed'),
+            ('subscribed', 'Subscribed'),
+            ('authorized', 'Authorized'),
+        ],
+        string="Baiwang Registration Status",
+        default='not_subscribed',
+        copy=False,
+    )
 
     # Token management (auto-managed)
     l10n_cn_baiwang_cached_token = fields.Char(string="Cached Token", copy=False)

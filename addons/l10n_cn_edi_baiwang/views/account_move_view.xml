@@ -31,6 +31,9 @@
                                    decoration-danger="l10n_cn_baiwang_state == 'failed'"/>
                             <field name="l10n_cn_baiwang_invoice_no"/>
                             <field name="l10n_cn_baiwang_invoice_date"/>
+                            <field name="l10n_cn_baiwang_date_consistency_warning"
+                                   readonly="1"
+                                   invisible="not l10n_cn_baiwang_date_consistency_warning"/>
                             <field name="l10n_cn_baiwang_serial_no" invisible="not l10n_cn_baiwang_serial_no"/>
                         </group>
                         <group string="Error" invisible="not l10n_cn_baiwang_error_message">

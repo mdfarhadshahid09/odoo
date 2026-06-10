@@ -6,12 +6,13 @@ import socket
 import time
 import uuid
 from datetime import timedelta
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 import requests
 
 from odoo import fields
 from odoo.exceptions import UserError
+from odoo.modules.registry import Registry
 
 _logger = logging.getLogger(__name__)
 
@@ -88,14 +89,49 @@ class BaiwangClient:
             raise UserError("Baiwang endpoint is not configured correctly: %s" % self.endpoint)
         return self.endpoint
 
+    # ─── Logging helpers ────────────────────────────────────────────────
+
+    _SENSITIVE_KEYS = frozenset({'token', 'sign', 'client_secret', 'password', 'client_id'})
+
+    @classmethod
+    def _redact(cls, params: dict) -> dict:
+        """Return a copy of params with sensitive values masked."""
+        return {k: ('***' if k in cls._SENSITIVE_KEYS and v else v) for k, v in params.items()}
+
+    def _log_plain_request(self, method: str, url_params: dict, body: dict):
+        """Log the pre-signature request in a readable HTTP-like format.
+
+        INFO level: credentials redacted.
+        DEBUG level: full raw values (only enable in dev environments).
+        """
+        def _fmt(p, b):
+            return (
+                "Baiwang [%s] >>> PLAIN REQUEST (before signing)\n"
+                "POST %s\n"
+                "  ? %s\n"
+                "  Body:\n%s"
+            ), method, self.endpoint, urlencode(p), json.dumps(b, ensure_ascii=False, indent=2)
+
+        _logger.info(*_fmt(self._redact(url_params), self._redact(body)))
+        if _logger.isEnabledFor(logging.DEBUG):
+            _logger.debug(*_fmt(url_params, body))
+
     def _post_json(self, url_params: dict, body_str: str):
         endpoint = self._validated_endpoint()
-        log_params = dict(url_params)
-        if log_params.get('token'):
-            log_params['token'] = '***'
-        if log_params.get('sign'):
-            log_params['sign'] = '***'
-        _logger.debug("Baiwang POST %s with %s and %s", endpoint, log_params, body_str)
+        method = url_params.get('method', '?')
+
+        def _req_msg(p):
+            return (
+                "Baiwang [%s] >>> SIGNED REQUEST (as sent)\n"
+                "POST %s\n"
+                "  ? %s\n"
+                "  Body: %s"
+            ), method, endpoint, urlencode(p), body_str
+
+        _logger.info(*_req_msg(self._redact(url_params)))
+        if _logger.isEnabledFor(logging.DEBUG):
+            _logger.debug(*_req_msg(url_params))
+
         # nosemgrep: PY006 - endpoint is hard allowlisted by _validated_endpoint() and timeout is enforced.
         response = requests.post(
             endpoint,
@@ -105,6 +141,20 @@ class BaiwangClient:
             timeout=REQUEST_TIMEOUT,
         )
         response.raise_for_status()
+        try:
+            pretty_body = json.dumps(response.json(), ensure_ascii=False, indent=2)
+        except Exception:
+            pretty_body = response.text
+        _logger.info(
+            "Baiwang [%s] <<< RESPONSE\n"
+            "  HTTP %s\n"
+            "  Raw : %s\n"
+            "  Parsed:\n%s",
+            method,
+            response.status_code,
+            response.text,
+            pretty_body,
+        )
         return response
 
     def _hash_password(self) -> str:
@@ -172,6 +222,7 @@ class BaiwangClient:
 
         # Compute sign and add to URL params
         body_str = json.dumps(body, ensure_ascii=False, separators=(',', ':'))
+        self._log_plain_request('baiwang.oauth.token', url_params, body)
         url_params['sign'] = self._compute_sign(url_params, body_str)
 
         response = None
@@ -181,7 +232,6 @@ class BaiwangClient:
             raise self._network_error(exc) from exc
         result = response.json() if response else {}
 
-        _logger.debug("Baiwang auth response: %s", result)
 
         if not result.get('success'):
             error_response = result.get('errorResponse', {})
@@ -197,12 +247,21 @@ class BaiwangClient:
         access_token = token_data.get('access_token')
         refresh_token = token_data.get('refresh_token')
         expires_in = token_data.get('expires_in', 7200)
+        expiry = fields.Datetime.now() + timedelta(seconds=expires_in - 300)
 
-        self.company.sudo().write({
-            'l10n_cn_baiwang_cached_token': access_token,
-            'l10n_cn_baiwang_refresh_token': refresh_token,
-            'l10n_cn_baiwang_token_expiry': fields.Datetime.now() + timedelta(seconds=expires_in - 300),
-        })
+        # Write in an independent cursor so the token is persisted even if the
+        # calling transaction is later rolled back (e.g. due to a UserError
+        # raised by the subsequent API call).
+        try:
+            with Registry(self.company.env.cr.dbname).cursor() as new_cr:
+                self.company.with_env(self.company.env(cr=new_cr)).sudo().write({
+                    'l10n_cn_baiwang_cached_token': access_token,
+                    'l10n_cn_baiwang_refresh_token': refresh_token,
+                    'l10n_cn_baiwang_token_expiry': expiry,
+                })
+        except Exception:
+            _logger.warning("Baiwang: failed to persist token cache — will re-authenticate on next request", exc_info=True)
+
         return access_token
 
     # ─── Raw HTTP Call ──────────────────────────────────────────────────
@@ -241,6 +300,9 @@ class BaiwangClient:
         # Compact JSON body string (must match exactly what we send for signing)
         body = body or {}
         body_str = json.dumps(body, ensure_ascii=False, separators=(',', ':'))
+
+        # Log plain request before signature is added
+        self._log_plain_request(method, url_params, body)
 
         # Compute signature over URL params + body string
         url_params['sign'] = self._compute_sign(url_params, body_str)

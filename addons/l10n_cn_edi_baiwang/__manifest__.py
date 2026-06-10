@@ -15,7 +15,7 @@ Features:
 - Periodic status polling for pending red form confirmations
 - Support for both digital (01/02) and tax-controlled (004/007/026/028) invoice types
     """,
-    'depends': ['l10n_cn', 'account'],
+    'depends': ['l10n_cn', 'account', 'iap'],
     'auto_install': ['l10n_cn'],
     'data': [
         'data/ir_cron.xml',

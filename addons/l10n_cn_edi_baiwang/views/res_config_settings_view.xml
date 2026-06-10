@@ -39,12 +39,45 @@
                                 <label for="l10n_cn_baiwang_org_auth_code" class="col-lg-4 o_light_label"/>
                                 <field name="l10n_cn_baiwang_org_auth_code" placeholder="c7ed317328e8888afeeb2ac59c1b5436"/>
                             </div>
+                            <div class="row mt8">
+                                <label for="l10n_cn_baiwang_subscription_status" class="col-lg-4 o_light_label"/>
+                                <field name="l10n_cn_baiwang_subscription_status" readonly="1"/>
+                            </div>
+                            <div class="mt16" invisible="l10n_cn_baiwang_subscription_status != 'not_subscribed'">
+                                <button name="action_l10n_cn_baiwang_subscribe"
+                                        type="object"
+                                        string="Subscribe to Baiwang"
+                                        class="btn-primary"
+                                        icon="fa-external-link"/>
+                            </div>
+                            <div class="mt16" invisible="l10n_cn_baiwang_subscription_status != 'subscribed'">
+                                <button name="action_l10n_cn_baiwang_authorize"
+                                        type="object"
+                                        string="Authorize Odoo to use Baiwang"
+                                        class="btn-primary"
+                                        icon="fa-key"/>
+                                <div class="mt8 text-muted">
+                                    After clicking authorize, check your email and approve the Baiwang authorization request.
+                                </div>
+                            </div>
+                            <div class="mt16 text-success" invisible="l10n_cn_baiwang_subscription_status != 'authorized'">
+                                <i class="fa fa-check-circle"/> Baiwang is connected.
+                            </div>
+                            <div class="mt8 text-muted" invisible="not l10n_cn_baiwang_org_auth_code">
+                                <b>Org Auth Code:</b>
+                                <field name="l10n_cn_baiwang_org_auth_code" readonly="1"/>
+                            </div>
                             <div class="mt16">
                                 <button name="action_l10n_cn_baiwang_test_connection"
                                         type="object"
                                         string="Test Connection"
                                         class="btn-primary"
                                         icon="fa-plug"/>
+                                <button name="action_l10n_cn_baiwang_sync_registration_status"
+                                        type="object"
+                                        string="Sync Registration Status"
+                                        class="btn-secondary"
+                                        icon="fa-refresh"/>
                             </div>
                         </div>
                     </setting>

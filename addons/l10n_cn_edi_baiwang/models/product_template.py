@@ -34,23 +34,29 @@ class ProductTemplate(models.Model):
 
         # Call bizinfo search API
         body = {
-            'taxNo': client.tax_no,
-            'data': {'keyword': self.name},
+            # 'taxNo': client.tax_no,
+            'commodityName': self.name,
         }
 
         response = client.call_api('baiwang.bizinfo.search', body, version='6.0')
 
         if response.get('success'):
-            recommendations = response.get('response', [])
+            resp_data = response.get('response', {})
+            recommendations = resp_data.get('recommendations', [])
             if recommendations:
                 best_match = recommendations[0]
-                self.l10n_cn_tax_category_code = best_match.get('taxCode')
+                self.l10n_cn_tax_category_code = best_match.get('code')
                 return {
                     'type': 'ir.actions.client',
                     'tag': 'display_notification',
                     'params': {
                         'title': self.env._('Success'),
-                        'message': self.env._('Assigned Code: %s', self.l10n_cn_tax_category_code),
+                        'message': self.env._(
+                            'Assigned Code: %(code)s (%(name)s — %(prob)s)',
+                            code=best_match.get('code', ''),
+                            name=best_match.get('shortName', ''),
+                            prob=best_match.get('prob', ''),
+                        ),
                         'type': 'success',
                         'sticky': False,
                     },
@@ -66,5 +72,5 @@ class ProductTemplate(models.Model):
         if sub_message:
             details.append(self.env._("Details: %s", sub_message))
         if details:
-            raise UserError("Baiwang API error: %s\n%s", error_message, "\n".join(details))
-        raise UserError("Baiwang API error: %s", error_message)
+            raise UserError(self.env._("Baiwang API error: %s\n%s", error_message, "\n".join(details)))
+        raise UserError(self.env._("Baiwang API error: %s", error_message))

@@ -73,6 +73,10 @@ class AccountMove(models.Model):
 
     # Computed
     l10n_cn_baiwang_is_needed = fields.Boolean(compute='_compute_l10n_cn_baiwang_is_needed')
+    l10n_cn_baiwang_date_consistency_warning = fields.Char(
+        string="Date Consistency Warning",
+        compute='_compute_l10n_cn_baiwang_date_consistency_warning',
+    )
 
     # ─── Computed Methods ───────────────────────────────────────────────
 
@@ -85,6 +89,25 @@ class AccountMove(models.Model):
                 and move.state == 'posted'
                 and move.l10n_cn_baiwang_state not in ('issued', 'sent')
             )
+
+    @api.depends('invoice_date', 'l10n_cn_baiwang_invoice_date', 'l10n_cn_baiwang_invoice_no')
+    def _compute_l10n_cn_baiwang_date_consistency_warning(self):
+        warning_msg = self.env._(
+            "Invoice Date is different from Fapiao Date. Please be aware of the consistency between E-fapiao Date and Odoo Invoice Date.",
+        )
+        for move in self:
+            move.l10n_cn_baiwang_date_consistency_warning = False
+            if (
+                move.move_type != 'out_invoice'
+                or not move.l10n_cn_baiwang_invoice_no
+                or not move.invoice_date
+                or not move.l10n_cn_baiwang_invoice_date
+                or len(move.l10n_cn_baiwang_invoice_date) < 8
+            ):
+                continue
+            fapiao_yyyymmdd = move.l10n_cn_baiwang_invoice_date[:8]
+            if move.invoice_date.strftime('%Y%m%d') != fapiao_yyyymmdd:
+                move.l10n_cn_baiwang_date_consistency_warning = warning_msg
 
     def _l10n_cn_baiwang_generate_serial_no(self, prefix: str) -> str:
         """Generate a stable, human-readable request serial to send to Baiwang."""
