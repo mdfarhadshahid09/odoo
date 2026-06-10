@@ -85,7 +85,7 @@
         <field name="name">HR: Prevent non HR officers from accessing employee bank accounts</field>
         <field name="model_id" ref="base.model_res_partner_bank"/>
         <field name="domain_force">[('partner_id.employee_ids', '=', False)]</field>
-        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+        <field name="groups" eval="[(4, ref('base.group_user_lite'))]"/>
     </record>
 
     <record id="ir_rule_res_partner_bank_employees" model="ir.rule">
@@ -152,7 +152,7 @@
     <record id="homeworking_own_rule" model="ir.rule">
         <field name="name">homeworking: own</field>
         <field name="model_id" ref="model_hr_employee_location"/>
-        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+        <field name="groups" eval="[(4, ref('base.group_user_lite'))]"/>
         <field name="domain_force">[
             ('employee_id', '=', user.employee_id.id)
         ]</field>

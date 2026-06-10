@@ -2,7 +2,7 @@ id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_website_designer,website.website.designer,website.model_website,group_website_designer,1,1,1,1
 access_website_menu_public,access_website_menu,model_website_menu,base.group_public,1,0,0,0
 access_website_menu_portal,access_website_menu,model_website_menu,base.group_portal,1,0,0,0
-access_website_menu_employee,access_website_menu,model_website_menu,base.group_user,1,0,0,0
+access_website_menu_employee,access_website_menu,model_website_menu,base.group_user_lite,1,0,0,0
 access_website_menu_designer,Web Menu Manager,model_website_menu,group_website_designer,1,1,1,1
 access_website_rewrite,access_website_rewrite,model_website_rewrite,,0,0,0,0
 access_website_rewrite_designer,Web Rewrite Manager,model_website_rewrite,group_website_designer,1,1,1,1
