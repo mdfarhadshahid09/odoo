@@ -734,13 +734,13 @@
                         type="checkbox"
                         name="attribute_value"
                         class="form-check-input"
-                        t-att-id="'%s-%s' % (a.id,v.id)"
+                        t-att-id="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
                         t-att-value="'%s/%s' % (slug(a), slug(v))"
                         t-att-checked="v.id in attrib_set"
                     />
                     <label
                         class="form-check-label fw-normal"
-                        t-att-for="'%s-%s' % (a.id,v.id)"
+                        t-att-for="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
                         t-field="v.name"
                     />
                 </div>
@@ -761,13 +761,13 @@
                                 type="checkbox"
                                 name="attribute_value"
                                 class="form-check-input"
-                                t-att-id="'%s-%s' % (a.id,v.id)"
+                                t-att-id="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
                                 t-att-value="'%s/%s' % (slug(a), slug(v))"
                                 t-att-checked="v.id in attrib_set"
                             />
                             <label
                                 class="form-check-label fw-normal"
-                                t-att-for="'%s-%s' % (a.id,v.id)"
+                                t-att-for="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
                                 t-field="v.name"
                             />
                         </div>
@@ -812,13 +812,13 @@
                             type="checkbox"
                             name="attribute_value"
                             class="form-check-input"
-                            t-att-id="'%s-%s' % (a.id,v.id)"
+                            t-att-id="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
                             t-att-value="'%s/%s' % (slug(a), slug(v))"
                             t-att-checked="v.id in attrib_set"
                         />
                         <label
                             class="form-check-label fw-normal"
-                            t-att-for="'%s-%s' % (a.id,v.id)"
+                            t-att-for="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
                             t-field="v.name"
                         />
                     </div>
@@ -833,14 +833,14 @@
                 type="checkbox"
                 name="attribute_value"
                 class="btn-check"
-                t-att-id="'%s-%s' % (a.id,v.id)"
+                t-att-id="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
                 t-att-value="'%s/%s' % (slug(a), slug(v))"
                 t-att-checked="v.id in attrib_set"
                 autocomplete="off"
             />
             <label
                 t-attf-class="btn border {{'active bg-primary-subtle border-primary text-primary-emphasis' if v.id in attrib_set else ''}}"
-                t-att-for="'%s-%s' % (a.id,v.id)"
+                t-att-for="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
                 t-field="v.name"
             />
         </t>
@@ -1063,10 +1063,11 @@
                 </div>
             </div>
             <div class="offcanvas-body d-flex flex-column flex-grow-0 overflow-hidden">
-                <a t-attf-class="btn btn-link w-100 py-1 mb-2 {{(not attrib_values and not isFilteringByPrice and not tags) and 'disabled text-muted' or 'text-dark'}}"
-                   t-att-aria-disabled="(not attrib_values and not isFilteringByPrice and not tags) and 'true' or 'false'"
-                   t-att-href="keep(**reset_attribute_value_params, tags=0, min_price=0, max_price=0)"
-                   title="Clear Filters">
+                <a
+                    t-attf-class="btn btn-link w-100 py-1 mb-2 {{(not attrib_values and not isFilteringByPrice and not tags) and 'disabled text-muted' or 'text-dark'}}"
+                    t-att-aria-disabled="(not attrib_values and not isFilteringByPrice and not tags) and 'true' or 'false'"
+                    t-att-href="keep(**reset_attribute_value_params, tags=0, min_price=0, max_price=0)"
+                    title="Clear Filters">
                     Clear Filters
                 </a>
                 <button
@@ -1600,11 +1601,11 @@
                 <input type="checkbox"
                        name="tags"
                        class="form-check-input"
-                       t-attf-id="tag_#{tag.id}"
+                       t-att-id="'%stag_%s' % ('offcanvas-' if isMobile else '', tag.id)"
                        t-att-value="slug(tag)"
                        t-att-checked="'checked' if tag.id in tags else None"
                 />
-                <label class="form-check-label fw-normal" t-attf-for="tag_#{tag.id}" t-field="tag.name"/>
+                <label class="form-check-label fw-normal" t-att-for="'%stag_%s' % ('offcanvas-' if isMobile else '', tag.id)" t-field="tag.name"/>
             </div>
         </t>
     </template>

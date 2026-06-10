@@ -10,6 +10,7 @@ export async function updateShopContent({
     const isOffcanvas = !!document.querySelector('#o_wsale_offcanvas.show');
     if(!isOffcanvas){
         redirect(targetUrl);
+        return;
     }
 
     const productGridWrapper = document.querySelector('.o_wsale_products_grid_table_wrapper');
@@ -21,6 +22,13 @@ export async function updateShopContent({
 
         const tempDiv = document.createElement('div');
         tempDiv.innerHTML = data.html;
+
+        const newSidebar = tempDiv.querySelector('#products_grid_before');
+        const currentSidebar = document.querySelector('#products_grid_before');
+
+        if (newSidebar && currentSidebar) {
+            currentSidebar.innerHTML = newSidebar.innerHTML;
+        }
 
         const newGrid = tempDiv.querySelector('.o_wsale_products_grid_table');
         const currentGrid = document.querySelector('.o_wsale_products_grid_table');
