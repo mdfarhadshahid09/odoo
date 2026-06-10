@@ -1,5 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 import itertools
+from ast import literal_eval
 from collections import defaultdict, deque
 from datetime import timedelta
 from operator import itemgetter
@@ -2778,6 +2779,30 @@ Please change the quantity done or the rounding precision in your settings.""",
                 'context': ctx,
                 'target': 'new'
             }
+
+    def action_put_in_pack(self):
+        self.ensure_one()
+
+        # if set_package type of the operation type is false
+        # then do the same functionality as in stock_picking
+        picking_type = self.picking_id.picking_type_id
+
+        if not picking_type.set_package_type:
+            return self.picking_id.action_put_in_pack()
+
+        action = self.env["ir.actions.actions"]._for_xml_id("stock.action_put_in_pack_wizard")
+
+        action['context'] = {
+            **literal_eval(action.get('context', '{}')),
+            'limit_size': True,
+            'force_move_lines': True,
+            'default_move_line_ids': self.move_line_ids.ids,
+            'picking_ids': self.picking_id.ids,
+            'move_id': self.id,
+        }
+        action['target'] = 'new'
+
+        return action
 
     def split_move_lines(self, package_size):
         """ This function is used when user tries to Put in Pack move lines
