@@ -66,6 +66,9 @@ import { nodeSize } from "@html_editor/utils/position";
  */
 
 const DEFAULT_EMAIL_TO_VALUE = "info@yourcompany.example.com";
+const INNER_SNIPPETS_EXCLUDED_FROM_FORMS =
+    ".o_facebook_page, .s_accordion, .s_chart, .s_countdown, .s_instagram_page, .s_online_appointment";
+
 export class FormOptionPlugin extends Plugin {
     static id = "websiteFormOption";
     static dependencies = ["builderActions", "builderOptions", "savePlugin", "websiteBridge"];
@@ -187,19 +190,26 @@ export class FormOptionPlugin extends Plugin {
         },
         dropzone_selectors: [
             {
-                selector: ".s_website_form",
+                selector: `.s_website_form, ${INNER_SNIPPETS_EXCLUDED_FROM_FORMS}`,
                 excludeAncestor: "form",
             },
             {
-                selector: ".s_website_form_field, .s_website_form_submit",
+                selector:
+                    ".s_website_form_field, .s_website_form_submit, .s_website_form_inner_content",
                 exclude: ".s_website_form_dnone",
-                dropNear: ".s_website_form_field",
+                dropNear: ".s_website_form_field, .s_website_form_inner_content",
                 dropLockWithin: "form",
             },
         ],
-        so_content_addition_selectors: [".s_website_form"],
+        so_content_addition_selectors: [
+            ".s_website_form, .s_website_form_field, .s_website_form_inner_content",
+        ],
         submit_button_selectors: [".s_website_form_send", ".s_website_form_submit"],
         on_snippet_dropped_handlers: this.onSnippetDropped.bind(this),
+        on_element_dropped_handlers: ({ droppedEl }) => this.wrapFormElement(droppedEl),
+        on_snippet_over_dropzone_handlers: this.onSnippetOverDropzone.bind(this),
+        on_snippet_out_dropzone_handlers: ({ dragState }) =>
+            this.clearEmptyWrappersAfterDrag(dragState),
         on_cloned_handlers: this.onCloned.bind(this),
         is_unremovable_selectors: ".s_website_form_send, .s_website_form_submit",
         immutable_link_selectors: [".s_website_form_send"],
@@ -290,7 +300,7 @@ export class FormOptionPlugin extends Plugin {
                 field.relation,
                 field.domain || [],
                 fieldNames,
-                { context: this.dependencies.websiteBridge.getWebsiteContextLang() },
+                { context: this.dependencies.websiteBridge.getWebsiteContextLang() }
             );
             if (field.fieldName) {
                 field.records.forEach((r) => (r["display_name"] = r[field.fieldName]));
@@ -508,7 +518,7 @@ export class FormOptionPlugin extends Plugin {
             newSnippetEl = renderField(field);
         } else {
             newSnippetEl = document.createElement("div");
-            newSnippetEl.className = "col-lg-12";
+            newSnippetEl.className = "s_website_form_inner_content col-lg-12";
             const snippetConfig = this.config.snippetModel.getSnippetByName(
                 "snippet_content",
                 snippet.id
@@ -803,9 +813,45 @@ export class FormOptionPlugin extends Plugin {
      * @param {Object} params
      * @param {HTMLElement} params.snippetEl - The dropped snippet element.
      */
-    async onSnippetDropped({ snippetEl }) {
+    async onSnippetDropped({ dragState, snippetEl }) {
+        // Manage the wrapping into columns
+        this.wrapFormElement(snippetEl);
+        this.clearEmptyWrappersAfterDrag(dragState);
+
         // Re-render the fields to ensure each field gets a unique ID.
         await this.rerenderFieldsInElement(snippetEl);
+    }
+    /**
+     * Called when the snippet is dragged over a dropzone.
+     *
+     * @param {Object}
+     */
+    onSnippetOverDropzone({ snippetEl, dragState }) {
+        const dropzoneEl = dragState.currentDropzoneEl;
+        // Skip if dropzone is outside a form or inside a form inner snippet
+        if (!dropzoneEl.matches(".s_website_form_rows > *")) {
+            return;
+        }
+        // Wrap `snippetEl` in a column element to get a realistic preview,
+        // and store the wrapper element in `dragState` to cleanup later on
+        snippetEl = this.wrapFormElement(snippetEl);
+        dragState.previewWrapper = snippetEl;
+    }
+    /**
+     * Checks if the drag state contains a `previewWrapper` element and remove
+     * it if present.
+     *
+     * `dragState.previewWrapper` is an empty element left over by the drag
+     * mechanism (see `onSnippetOverDropzone` and `wrapFormElement`).
+     *
+     * @param {Object} dragState - The state provided by drag handlers
+     */
+    clearEmptyWrappersAfterDrag(dragState) {
+        const previewWrapper = dragState.previewWrapper;
+        if (previewWrapper) {
+            previewWrapper.remove();
+            delete dragState.previewWrapper;
+        }
     }
     /**
      * Handler called when an element is cloned.
@@ -872,6 +918,41 @@ export class FormOptionPlugin extends Plugin {
         delete fieldEl.dataset.errorMessage;
         delete fieldEl.dataset.requirementBetween;
         delete fieldEl.dataset.requirementCondition;
+    }
+
+    /**
+     * If the element is positioned inside a website form, wraps it in a `div`
+     * having classes `col-12` and `s_website_form_inner_content`.
+     * `col-12` is to get a column that is both displayed and edited correctly.
+     * `s_website_form_inner_content` is used in dropzone_selectors rules.
+     *
+     * @param {HTMLElement} el - The element to check.
+     * @returns {HTMLElement} The element, or the wrapper if wrapping is applied
+     *
+     */
+    wrapFormElement(el) {
+        if (el.matches(".s_website_form_rows > p > *")) {
+            // Some inner blocks such as buttons are wrapped inside a `p`. In
+            // that case we should wrap the `p`
+            el = el.parentElement;
+        } else if (!el.matches(".s_website_form_rows > *")) {
+            // Skip if el was dropped outside a form or inside a form inner snippet
+            return el;
+        }
+
+        // Snippet doesn't need wrapping if it already has a 'col' class.
+        // This is the case, e.g., for cards that could be dragged from
+        // s_three_columns snippets inside a form.
+        if ([...el.classList].some((c) => c.startsWith("col-"))) {
+            el.classList.add("s_website_form_inner_content");
+            return el;
+        }
+
+        const wrapper = document.createElement("div");
+        wrapper.classList.add("s_website_form_inner_content", "col-12");
+        el.parentNode.replaceChild(wrapper, el);
+        wrapper.appendChild(el);
+        return wrapper;
     }
 }
 
