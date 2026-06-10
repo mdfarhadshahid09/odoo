@@ -4,6 +4,7 @@ import { mockDate } from "@odoo/hoot-mock";
 import { registry } from "@web/core/registry";
 import { definePosSelfModels } from "../data/generate_model_definitions";
 import { patchWithCleanup } from "@web/../tests/web_test_helpers";
+import { GeneratePrinterData } from "@point_of_sale/app/utils/printer/generate_printer_data";
 
 definePosSelfModels();
 
@@ -599,4 +600,16 @@ test("product with single 'is_custom' attr is not configurable in 'kiosk' mode",
     expect(ptv.length).toBe(1);
     expect(ptv[0].is_custom).toBe(true);
     expect(!!store.isProductConfigurable(product)).toBe(false);
+});
+
+test("check receipt data from GeneratePrinterData", async () => {
+    const store = await setupSelfPosEnv();
+    const order = await getFilledSelfOrder(store);
+    const generator = new GeneratePrinterData({ models: store.data.models, order });
+    const data = generator.generateReceiptData();
+    const invoiceUrl = data.extra_data.self_invoicing_url;
+    expect(invoiceUrl).toBe(`${store.config._base_url}/pos/ticket`);
+    expect(data.config.email).not.toBeEmpty();
+    expect(data.config.phone).not.toBeEmpty();
+    expect(data.config.website).not.toBeEmpty();
 });
