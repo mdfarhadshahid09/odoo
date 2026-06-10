@@ -41,6 +41,8 @@ class DiscussChannel(models.Model):
         else:
             lead = self._convert_visitor_to_lead(self.env.user.partner_id, key)
             msg = _("Created a new lead: %s", lead._get_html_link())
+            if self.env["crm.lead"].has_access("read"):
+                Store(bus_channel=self).add(self, fields=self._get_livechat_session_fields_to_store()).bus_send()
         self.env.user._bus_send_transient_message(self, msg)
 
     def _convert_visitor_to_lead(self, partner, key):
@@ -49,15 +51,11 @@ class DiscussChannel(models.Model):
         :param key: operator input in chat ('/lead Lead about Product')
         """
         # if public user is part of the chat: consider lead to be linked to an
-        # anonymous user whatever the participants. Otherwise keep only share
-        # partners (no user or portal user) to link to the lead.
-        customers = self.env['res.partner']
-        for customer in self.with_context(active_test=False).channel_partner_ids.filtered(lambda p: p != partner and p.partner_share):
-            if customer.is_public:
-                customers = self.env['res.partner']
-                break
-            else:
-                customers |= customer
+        # anonymous user whatever the participants. Otherwise keep livechat customers
+        # (portal or logged-in user) to link to the lead.
+        customers = self.livechat_customer_partner_ids
+        if self.with_context(active_test=False).channel_partner_ids.filtered(lambda p: p != partner and p.is_public):
+            customers = self.env["res.partner"]
 
         utm_source = self.env.ref('crm_livechat.utm_source_livechat', raise_if_not_found=False)
         return self.env['crm.lead'].create({
