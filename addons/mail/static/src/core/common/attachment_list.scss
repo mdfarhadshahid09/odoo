@@ -2,18 +2,15 @@ $o-mail-attachment-height: 10em;
 
 .o-mail-AttachmentContainer {
     &.o-inMessage.o-isImage:not(.o-inChatter) {
-        min-width: 13em;
+        min-width: MIN(calc(50% - 0.50em), 13em ) ;
         min-height: $o-mail-attachment-height;
     }
     &:not(.o-inMessage.o-isImage),&.o-inChatter.o-inMessage.o-isImage {
-        width: 13em;
+        width: MIN(calc(50% - 0.50em), 13em );
         height: $o-mail-attachment-height;
     }
     background-color: $gray-200;
 
-    @include media-breakpoint-down(sm) {
-        width: 12em;
-    }
     .o_image, .fa {
         z-index: 1;
     }
