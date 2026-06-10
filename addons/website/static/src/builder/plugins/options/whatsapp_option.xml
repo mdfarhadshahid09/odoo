@@ -34,7 +34,7 @@
 		</BuilderRow>
 
 		<BuilderRow label.translate="Show on">
-			<BuilderSelect action="'moveBlock'" actionParam="'.s_whatsapp'">
+			<BuilderSelect action="'moveBlock'">
 				<BuilderSelectItem actionValue="'currentPage'">This page</BuilderSelectItem>
 				<BuilderSelectItem actionValue="'allPages'">All pages</BuilderSelectItem>
 			</BuilderSelect>

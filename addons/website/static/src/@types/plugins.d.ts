@@ -4,6 +4,7 @@ declare module "plugins" {
     import { on_content_manually_updated_handlers, EditInteractionShared } from "@website/builder/plugins/edit_interaction_plugin";
     import { WebsiteFontShared } from "@website/builder/plugins/font/font_plugin";
     import { FormOptionShared } from "@website/builder/plugins/form/form_option_plugin";
+    import { FloatingSnippetsShared } from "@website/builder/plugins/floating_snippets_plugin";
     import { ImageHoverShared } from "@website/builder/plugins/image/image_hover_plugin";
     import { MenuDataShared } from "@website/builder/plugins/menu_data_plugin";
     import { can_have_hover_effect_predicates } from "@website/builder/plugins/options/animate_option";
@@ -22,6 +23,7 @@ declare module "plugins" {
     import { InstagramOptionShared } from "@website/builder/plugins/options/instagram_option_plugin";
     import { MegaMenuOptionShared } from "@website/builder/plugins/options/mega_menu_option_plugin";
     import { NavTabsStyleOptionShared } from "@website/builder/plugins/options/navtabs_style_option_plugin";
+    import { popup_show_on_options } from "@website/builder/plugins/options/popup_option_plugin";
     import { WebsiteParallaxShared } from "@website/builder/plugins/options/parallax_option_plugin";
     import { searchbar_option_order_by_items } from "@website/builder/plugins/options/searchbar_option_plugin";
     import { SocialMediaOptionShared } from "@website/builder/plugins/options/social_media_option_plugin";
@@ -46,6 +48,7 @@ declare module "plugins" {
         dynamicSnippetCarouselOption: DynamicSnippetCarouselOptionShared;
         dynamicSnippetOption: DynamicSnippetOptionShared;
         edit_interaction: EditInteractionShared;
+        floatingSnippets: FloatingSnippetsShared;
         footerOption: FooterOptionShared;
         googleMapsOption: GoogleMapsOptionShared;
         headerOption: HeaderOptionShared;
@@ -94,6 +97,7 @@ declare module "plugins" {
         header_templates_providers: header_templates_providers;
 
         // Data
+        popup_show_on_options: popup_show_on_options;
         searchbar_option_order_by_items: searchbar_option_order_by_items;
         force_background_translation_state_selectors: force_background_translation_state_selectors;
         theme_options: theme_options;

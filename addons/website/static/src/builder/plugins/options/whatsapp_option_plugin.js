@@ -24,6 +24,7 @@ class WhatsappOptionPlugin extends Plugin {
             ReplaceAgentAvatarAction,
             WhatsappNumberAction,
         },
+        floating_snippets_selectors: ".s_whatsapp",
         system_attributes: ["data-should-show-chatbox"],
         should_remove_overlay_options_predicates: (el) => {
             if (el.matches(".s_whatsapp")) {
