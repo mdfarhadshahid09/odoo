@@ -113,7 +113,7 @@ patch(PaymentForm.prototype, {
             `&components=buttons,payment-fields,funding-eligibility` +
             `&buyer-country=${country_code}` +
             `&currency=${currency_code}` +
-            `&enable-funding=paypal,paylater,bancontact,venmo` +
+            `&enable-funding=paypal,paylater,bancontact,blik,venmo` +
             `&intent=capture`;
             this.paypalData[paymentOptionId]['sdkURL'] = paypalSDKURL;
             await this.waitFor(this._paypalLoadSDK(paypalSDKURL));
@@ -131,16 +131,21 @@ patch(PaymentForm.prototype, {
                     label: 'pay',
                     color: 'gold'
                 },
+                'bancontact': {
+                    fundingSource: paypal.FUNDING.BANCONTACT,
+                    label: 'pay',
+                    color: 'default'
+                },
+                'blik': {
+                    fundingSource: paypal.FUNDING.BLIK,
+                    label: 'pay',
+                    color: 'default'
+                },
                 'venmo': {
                     fundingSource: paypal.FUNDING.VENMO,
                     label: 'pay',
                     color: 'default'
                 },
-                'bancontact': {
-                    fundingSource: paypal.FUNDING.BANCONTACT,
-                    label: 'pay',
-                    color: 'default'
-                }
             };
             const activeConfig = METHOD_CONFIG[paymentMethodCode] || METHOD_CONFIG['paypal'];
 
