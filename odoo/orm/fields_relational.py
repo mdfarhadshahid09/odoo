@@ -349,6 +349,12 @@ class Many2one(_Relational):
             # if all records are new, then so is the parent
             id_ = id_ and NewId(id_)
 
+        if not record.env.su and self.bypass_search_access:
+            try:
+                record.env[self.comodel_name].browse(id_).check_access('read')
+            except AccessError as e:
+                raise AccessError(record.env._("Failed to write field %s", self) + "\n" + str(e)) from e
+
         return id_
 
     def convert_to_record(self, value, record):
