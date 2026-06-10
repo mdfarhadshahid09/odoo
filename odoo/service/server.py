@@ -428,6 +428,10 @@ class ThreadedServer(CommonServer):
         # Variable keeping track of the number of calls to the signal handler defined
         # below. This variable is monitored by ``quit_on_signals()``.
         self.quit_signals_received = 0
+        # SIGHUP-during-startup guard (see signal_handler / run): defer a SIGHUP
+        # that arrives while the startup section runs and replay it afterwards.
+        self._in_preload = False
+        self._sighup_deferred = False
 
         #self.socket = None
         self.httpd = None
@@ -449,6 +453,20 @@ class ThreadedServer(CommonServer):
             sys.stderr.flush()
             os._exit(0)
         elif sig == signal.SIGHUP:
+            # A SIGHUP requests a phoenix restart; it is raised as a
+            # KeyboardInterrupt for run()'s wait-loop to catch. Two windows are
+            # unsafe to raise from, as the exception would escape run() and exit
+            # the process with code 130 (killing the container under Docker's
+            # default restart policy):
+            #  - while the start() / preload_registries() startup section runs;
+            #  - once a restart is already pending, where a duplicate SIGHUP
+            #    (e.g. two FSWatcher events from a single save) would land during
+            #    the teardown/re-exec that runs outside the wait-loop try/except.
+            if self._in_preload:
+                self._sighup_deferred = True
+                return
+            if self.quit_signals_received:
+                return
             # restart on kill -HUP
             odoo.phoenix = True
             self.quit_signals_received += 1
@@ -635,9 +653,21 @@ class ThreadedServer(CommonServer):
         The first SIGINT or SIGTERM signal will initiate a graceful shutdown while
         a second one if any will force an immediate exit.
         """
-        self.start(stop=stop)
-
-        rc = preload_registries(preload)
+        # Guard the startup critical section against the SIGHUP-during-boot
+        # race: a SIGHUP delivered while start() or preload_registries() is
+        # running would raise KeyboardInterrupt outside the wait-loop try/except
+        # below and exit the process with code 130. Defer it here, then replay
+        # it afterwards so the normal phoenix-restart path runs.
+        self._in_preload = True
+        try:
+            self.start(stop=stop)
+            rc = preload_registries(preload)
+        finally:
+            self._in_preload = False
+        if self._sighup_deferred:
+            self._sighup_deferred = False
+            odoo.phoenix = True
+            self.quit_signals_received += 1
 
         if stop:
             if config['test_enable']:
