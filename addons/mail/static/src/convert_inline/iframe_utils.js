@@ -15,7 +15,7 @@ import { loadBundle } from "@web/core/assets";
  */
 export function loadIframe(iframe, callback = () => {}) {
     const { promise: iframeLoaded, resolve, reject } = Promise.withResolvers();
-    const onIframeLoaded = async () => {
+    const onIframeLoaded = () => {
         if (iframe.isConnected) {
             Promise.resolve(callback(iframe))
                 .then(resolve)
