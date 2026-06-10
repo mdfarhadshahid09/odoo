@@ -673,9 +673,9 @@ Implementation order for this task. Not "phases" — these are prioritized work 
 | **WI-1** | Registration flow with callbacks hosted on IAP (`order_complete`, `org_auth_code`) + Odoo sync action | ✅ | IAP callback module added and Odoo settings wired to sync |
 | **WI-2** | IAP proxy build + refactor client to thin `iap_jsonrpc` | 🔲 | Core infra |
 | **WI-3** | Blue invoice E2E (Send & Print → IAP → Baiwang → fapiao number stored) | 🔲 | Main business value |
-| **WI-4** | Baiwang E-Fapiao tab UI, date warning banner, ribbons | 🔲 | UX polish |
+| **WI-4** | Baiwang E-Fapiao tab UI, date warning banner, ribbons | 🟡 In progress | Date warning + ribbons implemented; finalize layout polishing |
 | **WI-5** | Credit note wizard (red form type selection replacing reason field) | 🔲 | |
-| **WI-6** | Outgoing red form E2E (blocking Confirm, redinvoice.add, hourly cron) | 🔲 | |
+| **WI-6** | Outgoing red form E2E (blocking Confirm, redinvoice.add, hourly cron) | 🟡 In progress | Draft-stage send + Confirm blocking implemented; end-to-end verification pending |
 | **WI-7** | Incoming vendor red forms (daily formlist poll, activity, confirm/reject) | 🔲 | |
 
 ### Project-Level Phases (Separate Tasks, Different Scope)

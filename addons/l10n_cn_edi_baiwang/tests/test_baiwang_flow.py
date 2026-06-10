@@ -1,5 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlparse
 
 from odoo.exceptions import UserError
 from odoo.tests import tagged
@@ -79,3 +80,52 @@ class TestL10nCnBaiwangFlow(TestAccountMoveSendCommon):
         ):
             with self.assertRaisesRegex(UserError, 'No network'):
                 client.call_api('baiwang.output.invoice.query', body={}, version='6.0')
+
+    def test_04_subscribe_action_uses_iap_callback_url(self):
+        company = self.company_data['company']
+        settings = self.env['res.config.settings'].create({'company_id': company.id})
+
+        action = settings.action_l10n_cn_baiwang_subscribe()
+
+        self.assertEqual(action['type'], 'ir.actions.act_url')
+        parsed = urlparse(action['url'])
+        query = parse_qs(parsed.query)
+        self.assertEqual(query.get('taxNo'), [company.vat])
+        self.assertTrue(query.get('callbackUrl'))
+        self.assertIn('/l10n_cn_edi_baiwang/callback/order_complete', query['callbackUrl'][0])
+
+    def test_05_sync_registration_status_updates_company(self):
+        company = self.company_data['company']
+        settings = self.env['res.config.settings'].create({'company_id': company.id})
+
+        with patch(
+            'odoo.addons.l10n_cn_edi_baiwang.models.res_config_settings.iap_tools.iap_jsonrpc',
+            return_value={
+                'success': True,
+                'subscription_status': 'authorized',
+                'org_auth_code': 'org-from-iap',
+            },
+        ):
+            settings.action_l10n_cn_baiwang_sync_registration_status()
+
+        self.assertEqual(company.l10n_cn_baiwang_subscription_status, 'authorized')
+        self.assertEqual(company.l10n_cn_baiwang_org_auth_code, 'org-from-iap')
+
+    def test_06_red_form_required_only_for_draft_refund_of_issued_invoice(self):
+        invoice = self._create_posted_invoice()
+        invoice.l10n_cn_baiwang_invoice_no = '24442000000071309399'
+
+        wizard = self.env['account.move.reversal'].with_context(
+            active_ids=invoice.ids,
+            active_model='account.move',
+        ).create({
+            'journal_id': invoice.journal_id.id,
+            'reason': 'placeholder',
+            'l10n_cn_baiwang_red_form_type': '01',
+        })
+        wizard.reverse_moves()
+        credit_note = wizard.new_move_ids
+
+        self.assertEqual(credit_note.state, 'draft')
+        self.assertTrue(credit_note.l10n_cn_baiwang_red_form_required)
+

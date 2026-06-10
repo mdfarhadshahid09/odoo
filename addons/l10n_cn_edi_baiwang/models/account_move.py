@@ -73,6 +73,9 @@ class AccountMove(models.Model):
 
     # Computed
     l10n_cn_baiwang_is_needed = fields.Boolean(compute='_compute_l10n_cn_baiwang_is_needed')
+    l10n_cn_baiwang_red_form_required = fields.Boolean(
+        compute='_compute_l10n_cn_baiwang_red_form_required',
+    )
     l10n_cn_baiwang_date_consistency_warning = fields.Char(
         string="Date Consistency Warning",
         compute='_compute_l10n_cn_baiwang_date_consistency_warning',
@@ -88,6 +91,24 @@ class AccountMove(models.Model):
                 and move.move_type in ('out_invoice', 'out_refund')
                 and move.state == 'posted'
                 and move.l10n_cn_baiwang_state not in ('issued', 'sent')
+            )
+
+    @api.depends(
+        'country_code',
+        'move_type',
+        'state',
+        'l10n_cn_baiwang_original_invoice_id.l10n_cn_baiwang_invoice_no',
+        'reversed_entry_id.l10n_cn_baiwang_invoice_no',
+    )
+    def _compute_l10n_cn_baiwang_red_form_required(self):
+        for move in self:
+            original_move = move.l10n_cn_baiwang_original_invoice_id or move.reversed_entry_id
+            move.l10n_cn_baiwang_red_form_required = bool(
+                move.country_code == 'CN'
+                and move.move_type == 'out_refund'
+                and move.state == 'draft'
+                and original_move
+                and original_move.l10n_cn_baiwang_invoice_no
             )
 
     @api.depends('invoice_date', 'l10n_cn_baiwang_invoice_date', 'l10n_cn_baiwang_invoice_no')
@@ -278,8 +299,8 @@ class AccountMove(models.Model):
 
         if self.move_type != 'out_refund':
             raise UserError(self.env._("Red Form can only be requested for Credit Notes."))
-        if self.state != 'posted':
-            raise UserError(self.env._("Credit Note must be posted before requesting a Red Form."))
+        if self.state != 'draft':
+            raise UserError(self.env._("Credit Note must be in draft before requesting a Red Form."))
         if not self.l10n_cn_baiwang_red_form_type:
             raise UserError(self.env._("Please select a Red Form Reason before requesting."))
 
