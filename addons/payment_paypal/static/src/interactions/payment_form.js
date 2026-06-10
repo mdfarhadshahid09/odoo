@@ -108,7 +108,13 @@ patch(PaymentForm.prototype, {
 
             // https://developer.paypal.com/sdk/js/configuration/#link-queryparameters
             const { client_id, currency_code, country_code } = inlineFormValues;
-            const paypalSDKURL = `https://www.paypal.com/sdk/js?client-id=${client_id}&components=buttons,payment-fields,funding-eligibility&buyer-country=${country_code}&currency=${currency_code}&enable-funding=paypal,bancontact,venmo&intent=capture`;
+            const paypalSDKURL =
+            `https://www.paypal.com/sdk/js?client-id=${client_id}` +
+            `&components=buttons,payment-fields,funding-eligibility` +
+            `&buyer-country=${country_code}` +
+            `&currency=${currency_code}` +
+            `&enable-funding=paypal,paylater,bancontact,venmo` +
+            `&intent=capture`;
             this.paypalData[paymentOptionId]['sdkURL'] = paypalSDKURL;
             await this.waitFor(this._paypalLoadSDK(paypalSDKURL));
 
@@ -120,10 +126,10 @@ patch(PaymentForm.prototype, {
                     label: 'paypal',
                     color: paypalColor
                 },
-                'pay_later': {
+                'paypal_paylater': {
                     fundingSource: paypal.FUNDING.PAYLATER,
                     label: 'pay',
-                    color: 'default'
+                    color: 'gold'
                 },
                 'venmo': {
                     fundingSource: paypal.FUNDING.VENMO,
