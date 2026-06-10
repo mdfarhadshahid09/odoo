@@ -23,7 +23,7 @@ class StockTraceabilityReport(models.TransientModel):
     _description = 'Traceability Report'
 
     @api.model
-    def _get_move_lines(self, move_lines):
+    def _get_parent_move_lines(self, move_lines):
         lines_seen = move_lines
         lines_todo = list(move_lines)
         while lines_todo:
@@ -49,6 +49,48 @@ class StockTraceabilityReport(models.TransientModel):
         return lines_seen - move_lines
 
     @api.model
+    def _get_child_move_lines(self, move_lines):
+        lines_seen = move_lines
+        lines_todo = list(move_lines)
+        while lines_todo:
+            move_line = lines_todo.pop(0)
+            if move_line.move_id.move_dest_ids:
+                lines = move_line.move_id.move_dest_ids.move_line_ids.filtered(
+                    lambda m: m.lot_id == move_line.lot_id and m.state == 'done'
+                ) - lines_seen
+            elif move_line.location_dest_id.usage in ('internal', 'transit'):
+                lines = self.env['stock.move.line'].search([
+                    ('product_id', '=', move_line.product_id.id),
+                    ('lot_id', '=', move_line.lot_id.id),
+                    ('location_id', '=', move_line.location_dest_id.id),
+                    ('id', 'not in', lines_seen.ids),
+                    ('date', '>=', move_line.date),
+                    ('state', '=', 'done')
+                ])
+            else:
+                continue
+            lines_seen |= lines
+        return lines_seen - move_lines
+
+    @api.model
+    def _get_line_type(self, move_line, model):
+        if model == 'stock.picking':
+            if move_line.picking_code == 'incoming':
+                return 'child'
+            elif move_line.picking_code == 'outgoing':
+                return 'parent'
+        elif model == 'mrp.production':
+            return 'child' if move_line.consume_line_ids else 'parent'
+        elif model == 'repair.order':
+            return 'child' if move_line.consume_line_ids else 'parent'
+        elif model == 'stock.move':
+            return 'child' if move_line.move_id.is_inventory else 'parent'
+        elif model == 'mrp.unbuild':
+            return 'parent' if move_line.consume_line_ids else 'child'
+        return False
+
+
+    @api.model
     def get_lines(self, line_type=False, **kw):
         context = dict(self.env.context)
         model = kw and kw['model_name'] or context.get('model')
@@ -60,11 +102,20 @@ class StockTraceabilityReport(models.TransientModel):
                 ('lot_id', '=', context.get('lot_name') or record_id),
                 ('state', '=', 'done'),
             ])
-        elif record_id and model == 'stock.move.line' and context.get('lot_name'):
-            record = self.env[model].browse(record_id)
-            dummy, children_lines = self._get_linked_move_lines(record)
-            if children_lines:
-                lines = children_lines
+        elif record_id and model == 'stock.move.line' and line_type:
+            move_line = self.env[model].browse(record_id)
+            parent_lines, children_lines = self._get_linked_move_lines(move_line)
+            if line_type == 'parent':
+                if parent_lines:
+                    lines = parent_lines
+                else:
+                    # Traceability in case of consumed in.
+                    lines = self._get_parent_move_lines(move_line)
+            elif line_type == 'child':
+                if children_lines:
+                    lines = children_lines
+                else:
+                    lines = self._get_child_move_lines(move_line)
         elif record_id and model in ('stock.picking', 'mrp.production'):
             record = self.env[model].browse(record_id)
             if model == 'stock.picking':
@@ -72,7 +123,7 @@ class StockTraceabilityReport(models.TransientModel):
             else:
                 # move this part to mrp
                 lines = (record.move_raw_ids + record.move_finished_ids).move_line_ids.filtered(lambda m: m.lot_id and m.state == 'done')
-        return self._lines(line_type, record_id=record_id, model=model, level=level, move_lines=lines)
+        return self._lines(move_lines=lines, line_type=line_type, level=level)
 
     @api.model
     def _get_reference(self, move_line):
@@ -117,16 +168,16 @@ class StockTraceabilityReport(models.TransientModel):
             return source_name, destination_name
 
     @api.model
-    def _make_dict_move(self, level, line_type, move_line, unfoldable=False):
+    def _make_dict_move(self, move_line, line_type, level, unfoldable=False):
         res_model, res_id, reference = self._get_reference(move_line)
-        dummy, children_lines = self._get_linked_move_lines(move_line)
+        if not line_type:
+            line_type = self._get_line_type(move_line, res_model)
         source_name, destination_name = self._get_location_names(move_line)
         return {
             'id': autoIncrement(),
             'model': 'stock.move.line',
             'record_id': move_line.id,
             'line_type': line_type,
-            'has_children': bool(children_lines),
             'lot_name': move_line.lot_id.name,
             'lot_id': move_line.lot_id.id,
             'reference': reference,
@@ -155,32 +206,21 @@ class StockTraceabilityReport(models.TransientModel):
         return False, False
 
     @api.model
-    def _lines(self, line_type=False, record_id=False, model=False, level=0, move_lines=None, **kw):
+    def _lines(self, move_lines=None, line_type=False, level=0, **kw):
         final_vals = []
         lines = move_lines or []
-        if model and line_type:
-            move_line = self.env[model].browse(record_id)
-            parent_lines, dummy = self._get_linked_move_lines(move_line)
-            if parent_lines:
-                lines = parent_lines
-            else:
-                # Traceability in case of consumed in.
-                lines = self._get_move_lines(move_line)
         for line in sorted(lines, key=lambda l: l.move_id.date):
-            unfoldable = False
-            if line.consume_line_ids or line.produce_line_ids or self._get_move_lines(line):
-                unfoldable = True
-            final_vals.append(self._make_dict_move(level, line_type=line_type, move_line=line, unfoldable=unfoldable))
+            unfoldable = bool((line_type != 'child' and (line.consume_line_ids or self._get_parent_move_lines(line)))
+                        or(line_type != 'parent' and (line.produce_line_ids or self._get_child_move_lines(line))))
+            final_vals.append(self._make_dict_move(move_line=line, line_type=line_type, level=level, unfoldable=unfoldable))
         return final_vals
 
     def get_pdf_lines(self, line_data=[]):
         lines = []
         for line in line_data:
-            model = self.env[line['model_name']].browse(line['record_id'])
-            unfoldable = False
-            if line.get('unfoldable'):
-                unfoldable = True
-            lines.append(self._make_dict_move(line['level'], line_type=line['line_type'], move_line=model, unfoldable=unfoldable))
+            move_line = self.env[line['model_name']].browse(line['record_id'])
+            unfoldable = line.get('unfoldable')
+            lines.append(self._make_dict_move(move_line=move_line, line_type=line['line_type'], level=line['level'], unfoldable=unfoldable))
         return lines
 
     def get_pdf(self, line_data=None):
