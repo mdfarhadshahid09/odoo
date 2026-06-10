@@ -113,7 +113,7 @@ patch(PaymentForm.prototype, {
             `&components=buttons,payment-fields,funding-eligibility` +
             `&buyer-country=${country_code}` +
             `&currency=${currency_code}` +
-            `&enable-funding=paypal,paylater,bancontact,blik,eps,ideal,multibanco,venmo` +
+            `&enable-funding=paypal,paylater,bancontact,blik,eps,ideal,multibanco,p24,venmo` +
             `&intent=capture`;
             this.paypalData[paymentOptionId]['sdkURL'] = paypalSDKURL;
             await this.waitFor(this._paypalLoadSDK(paypalSDKURL));
@@ -153,6 +153,11 @@ patch(PaymentForm.prototype, {
                 },
                 'multibanco': {
                     fundingSource: paypal.FUNDING.MULTIBANCO,
+                    label: 'pay',
+                    color: 'default'
+                },
+                'p24': {
+                    fundingSource: paypal.FUNDING.P24,
                     label: 'pay',
                     color: 'default'
                 },
