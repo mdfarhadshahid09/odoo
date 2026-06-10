@@ -1509,10 +1509,20 @@ class SaleOrder(models.Model):
                 if not code_matched:
                     program_result["error"] = _("This program requires a code to be applied.")
                 elif not minimum_amount_matched:
+<<<<<<< 4eb8c662e5cc9c14f0360d0b31032cdc72a015a9
                     program_result["error"] = _(
                         "A minimum of %(amount)s %(currency)s should be purchased to get the"
                         " reward",
                         amount=min(program.rule_ids.mapped("minimum_amount")),
+||||||| 9746f06af8cea4fead6824740743ea973f1c4067
+                    program_result['error'] = _(
+                        "A minimum of %(amount)s %(currency)s should be purchased to get the reward",
+                        amount=min(program.rule_ids.mapped('minimum_amount')),
+=======
+                    program_result['error'] = _(
+                        "To take advantage of this offer, your order must include at least %(amount)s %(currency)s of the eligible products.",
+                        amount=min(program.rule_ids.mapped('minimum_amount')),
+>>>>>>> 566674b8be81b43c9a38627548828599d07dd292
                         currency=program.currency_id.name,
                     )
                 elif not product_qty_matched:
