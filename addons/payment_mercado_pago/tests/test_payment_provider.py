@@ -1,5 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+import json
+
 from odoo.exceptions import ValidationError
 from odoo.tests import tagged
 
@@ -29,3 +31,35 @@ class TestPaymentProvider(MercadoPagoCommon):
             self.company_id, self.partner.id, self.amount, currency_id=self.env.ref('base.AFN').id
         )
         self.assertNotIn(self.provider, compatible_providers)
+
+    def test_brick_locale_resolves_from_website_language(self):
+        """ Test that a supported website language maps to its country's Bricks locale. """
+        for lang, expected in [('pt_BR', 'pt-BR'), ('es_AR', 'es-AR'), ('es_MX', 'es-MX')]:
+            with self.subTest(lang=lang):
+                locale = self.provider.with_context(lang=lang)._mercado_pago_get_brick_locale()
+                self.assertEqual(locale, expected)
+
+    def test_brick_locale_falls_back_to_company_country_for_es_419(self):
+        """ Test that es_419, which carries no country, resolves via the company's country. """
+        self.env['res.lang']._activate_lang('es_419')
+        self.provider.company_id.country_id = self.env.ref('base.mx')
+        locale = self.provider.with_context(lang='es_419')._mercado_pago_get_brick_locale()
+        self.assertEqual(locale, 'es-MX')
+
+    def test_brick_locale_defaults_for_unsupported_or_missing_language(self):
+        """ Test that unsupported or absent website languages fall back to the default locale. """
+        self.assertEqual(
+            self.provider.with_context(lang='fr_FR')._mercado_pago_get_brick_locale(), 'en-US'
+        )
+        self.assertEqual(
+            self.provider.with_context(lang=None)._mercado_pago_get_brick_locale(), 'en-US'
+        )
+
+    def test_inline_form_values_include_locale(self):
+        """ Test that the resolved locale is serialized into the inline form values. """
+        self.env['res.lang']._activate_lang('pt_BR')
+        inline_form_values = json.loads(
+            self.provider.with_context(lang='pt_BR')
+            ._mercado_pago_get_inline_form_values(self.partner.id)
+        )
+        self.assertEqual(inline_form_values['locale'], 'pt-BR')
