@@ -380,6 +380,7 @@
                eval="[Command.set([
                          ref('payment.payment_method_bancontact'),
                          ref('payment.payment_method_blik'),
+                         ref('payment.payment_method_eps'),
                          ref('payment.payment_method_paypal'),
                          ref('payment.payment_method_paypal_paylater'),
                          ref('payment.payment_method_venmo'),
