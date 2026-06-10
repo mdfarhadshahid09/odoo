@@ -3572,7 +3572,6 @@
                          ref('base.SEK'),
                          ref('base.NOK'),
                          ref('base.EUR'),
-                         ref('base.CZK'),
                      ])]"
         />
     </record>
