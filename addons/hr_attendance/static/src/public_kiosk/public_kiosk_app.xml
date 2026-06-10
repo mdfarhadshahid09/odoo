@@ -174,7 +174,7 @@
         </t>
         <t t-if="this.state.active_display === 'confirmation'">
             <KioskConfirmation
-                employeeData="this.employeeData"
+                employeeData="this.state.employeeData"
                 kioskConfirm.bind="this.onManualSelection"
                 backToManualSelection.bind="() => this.switchDisplay('manual')"
                 captureCheckInImage="this.props.captureCheckInImage"
@@ -182,11 +182,14 @@
             />
         </t>
         <t t-if="this.state.active_display === 'greet'">
-            <KioskGreetings employeeData="this.employeeData" kioskReturn="() => this.kioskReturn(true)"/>
+            <KioskGreetings
+                employeeData="this.state.employeeData"
+                kioskReturn="() => this.kioskReturn(true)"
+                kioskContinueBreak.bind="this.continueAsBreakTime"/>
         </t>
         <t t-if="this.state.active_display === 'pin'">
             <KioskPinCode
-                employeeData="this.employeeData"
+                employeeData="this.state.employeeData"
                 onPinConfirm="(id, pin) => this.onManualSelection(id, pin)"
                 onClickBack="() => this.kioskReturn()"
                 captureCheckInImage="this.props.captureCheckInImage"
