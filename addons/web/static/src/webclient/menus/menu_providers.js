@@ -32,7 +32,7 @@ commandProviderRegistry.add("menu", {
     async provide(env, options) {
         const result = [];
         const menuService = env.services.menu;
-        let { apps, menuItems } = computeAppsAndMenuItems(menuService.getMenuAsTree("root"));
+        let { apps, menuItems } = computeAppsAndMenuItems(menuService.getMenuAsTree("root"), env);
         function isAvailable(menu) {
             return (
                 env.services.offline.offline &&
