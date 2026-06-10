@@ -49,7 +49,7 @@ class StockTraceabilityReport(models.TransientModel):
         return lines_seen - move_lines
 
     @api.model
-    def get_lines(self, line_id=False, **kw):
+    def get_lines(self, line_type=False, **kw):
         context = dict(self.env.context)
         model = kw and kw['model_name'] or context.get('model')
         record_id = kw and kw['record_id'] or context.get('active_id')
@@ -70,8 +70,9 @@ class StockTraceabilityReport(models.TransientModel):
             if model == 'stock.picking':
                 lines = record.move_ids.move_line_ids.filtered(lambda m: m.lot_id and m.state == 'done')
             else:
-                lines = record.move_finished_ids.move_line_ids.filtered(lambda m: m.state == 'done')
-        return self._lines(line_id, record_id=record_id, model=model, level=level, move_lines=lines)
+                # move this part to mrp
+                lines = (record.move_raw_ids + record.move_finished_ids).move_line_ids.filtered(lambda m: m.lot_id and m.state == 'done')
+        return self._lines(line_type, record_id=record_id, model=model, level=level, move_lines=lines)
 
     @api.model
     def _get_reference(self, move_line):
@@ -116,7 +117,7 @@ class StockTraceabilityReport(models.TransientModel):
             return source_name, destination_name
 
     @api.model
-    def _make_dict_move(self, level, line_id, move_line, unfoldable=False):
+    def _make_dict_move(self, level, line_type, move_line, unfoldable=False):
         res_model, res_id, reference = self._get_reference(move_line)
         dummy, children_lines = self._get_linked_move_lines(move_line)
         source_name, destination_name = self._get_location_names(move_line)
@@ -124,7 +125,7 @@ class StockTraceabilityReport(models.TransientModel):
             'id': autoIncrement(),
             'model': 'stock.move.line',
             'record_id': move_line.id,
-            'parent_id': line_id,
+            'line_type': line_type,
             'has_children': bool(children_lines),
             'lot_name': move_line.lot_id.name,
             'lot_id': move_line.lot_id.id,
@@ -154,10 +155,10 @@ class StockTraceabilityReport(models.TransientModel):
         return False, False
 
     @api.model
-    def _lines(self, line_id=False, record_id=False, model=False, level=0, move_lines=None, **kw):
+    def _lines(self, line_type=False, record_id=False, model=False, level=0, move_lines=None, **kw):
         final_vals = []
         lines = move_lines or []
-        if model and line_id:
+        if model and line_type:
             move_line = self.env[model].browse(record_id)
             parent_lines, dummy = self._get_linked_move_lines(move_line)
             if parent_lines:
@@ -165,11 +166,11 @@ class StockTraceabilityReport(models.TransientModel):
             else:
                 # Traceability in case of consumed in.
                 lines = self._get_move_lines(move_line)
-        for line in sorted(lines, key=lambda l: l.move_id.date, reverse=True):
+        for line in sorted(lines, key=lambda l: l.move_id.date):
             unfoldable = False
-            if line.consume_line_ids or (model != "stock.lot" and line.lot_id and self._get_move_lines(line)):
+            if line.consume_line_ids or line.produce_line_ids or self._get_move_lines(line):
                 unfoldable = True
-            final_vals.append(self._make_dict_move(level, line_id=line_id, move_line=line, unfoldable=unfoldable))
+            final_vals.append(self._make_dict_move(level, line_type=line_type, move_line=line, unfoldable=unfoldable))
         return final_vals
 
     def get_pdf_lines(self, line_data=[]):
@@ -179,7 +180,7 @@ class StockTraceabilityReport(models.TransientModel):
             unfoldable = False
             if line.get('unfoldable'):
                 unfoldable = True
-            lines.append(self._make_dict_move(line['level'], line_id=line['id'], move_line=model, unfoldable=unfoldable))
+            lines.append(self._make_dict_move(line['level'], line_type=line['line_type'], move_line=model, unfoldable=unfoldable))
         return lines
 
     def get_pdf(self, line_data=None):

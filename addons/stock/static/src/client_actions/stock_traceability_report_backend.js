@@ -14,12 +14,13 @@ function processLine(line) {
 function extractPrintData(lines) {
     const data = [];
     for (const line of lines) {
-        const { id, record_id, model, unfoldable, level } = line;
+        const { id, record_id, model, line_type, unfoldable, level } = line;
         data.push({
             id: id,
             record_id: record_id,
             model_name: model,
-            unfoldable,
+            line_type: line_type,
+            unfoldable: unfoldable,
             level: level || 1,
         });
         if (!line.isFolded) {
@@ -112,21 +113,6 @@ export class TraceabilityReport extends Component {
         });
     }
 
-    onClickUpDownStream(line) {
-        this.actionService.doAction({
-            type: "ir.actions.client",
-            tag: "stock_report_generic",
-            name: _t("Traceability Report"),
-            context: {
-                active_id: line.model_id,
-                active_model: line.model,
-                auto_unfold: true,
-                lot_name: line.lot_name !== undefined && line.lot_name,
-                url: "/stock/output_format/stock/active_id",
-            },
-        });
-    }
-
     onClickPrint() {
         const data = JSON.stringify(extractPrintData(this.state.lines));
         const url = this.controllerUrl
@@ -140,11 +126,11 @@ export class TraceabilityReport extends Component {
         });
     }
 
-    async toggleLine(line) {
+    async toggleLine(line, line_type=false) {
         line.isFolded = !line.isFolded;
         if (!line.lines.length) {
             line.lines = (
-                await this.orm.call("stock.traceability.report", "get_lines", [line.id], {
+                await this.orm.call("stock.traceability.report", "get_lines", [line_type], {
                     record_id: line.record_id,
                     model_name: line.model,
                     level: line.level + 30 || 1,
