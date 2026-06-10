@@ -28,7 +28,7 @@ class TestMailingContactToList(MassMailCommon):
         self.assertEqual(wizard_form.contact_ids.ids, contacts.ids)
 
         # set mailing list and add contacts
-        wizard_form.mailing_list_id = mailing
+        wizard_form.mailing_list_ids.add(mailing)
         wizard = wizard_form.save()
         frozen_time = datetime(2025, 1, 1, 0, 0)
         with self.mock_datetime_and_now(frozen_time):
@@ -42,6 +42,11 @@ class TestMailingContactToList(MassMailCommon):
 @tagged('mailing_list')
 class TestMailingContactToListAddPartners(MassMailCommon, ContactFromPartnerCommon):
     """Tests for mailing.contact._from_partners and related pairing/creation logic."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._create_mailing_list()
 
     def _setup_too_many_partners(self):
         vals = [
@@ -58,7 +63,6 @@ class TestMailingContactToListAddPartners(MassMailCommon, ContactFromPartnerComm
     @users('user_marketing')
     @warmup
     def test_from_partners_and_compute_use_context_contact(self):
-        self._create_mailing_list()
         mailing_list_context = {'default_list_ids': self.mailing_list_1.ids}
 
         partner = self.env['res.partner'].create({
@@ -260,7 +264,6 @@ class TestMailingContactToListAddPartners(MassMailCommon, ContactFromPartnerComm
     @users('user_marketing')
     @warmup
     def test_from_partners_prefer_contact_already_subscribed_to_context_list(self):
-        self._create_mailing_list()
         mailing_list_context = {"default_list_ids": self.mailing_list_1.ids}
 
         partner = self.env['res.partner'].create({
@@ -296,3 +299,90 @@ class TestMailingContactToListAddPartners(MassMailCommon, ContactFromPartnerComm
         )
         self.assertEqual(subscribed_contact._get_sort_key(self.mailing_list_1.id), (1, 1, 0, 0, subscribed_contact.id))
         self.assertEqual(newer_contact._get_sort_key(self.mailing_list_1.id), (0, 0, 0, 0, newer_contact.id))
+
+    @users('user_marketing')
+    @warmup
+    def test_from_partners_wizard_multiple_lists(self):
+        """Check the subscriptions and notification returned when adding partners to multiple lists."""
+
+        partner_new, partner_in_a, partner_in_both = partners = self.env['res.partner'].create([
+            {'name': 'Partner New', 'email': 'new@test.example.com'},
+            {'name': 'Partner In A', 'email': 'in_a@test.example.com'},
+            {'name': 'Partner In Both', 'email': 'in_both@test.example.com'},
+        ])
+        contact_in_a, contact_in_both = self.env["mailing.contact"].create([
+            {"name": partner_in_a.name, "email": partner_in_a.email, "partner_id": partner_in_a.id},
+            {"name": partner_in_both.name, "email": partner_in_both.email, "partner_id": partner_in_both.id},
+        ])
+        self.env["mailing.subscription"].create([
+            {'contact_id': contact_in_a.id, 'list_id': self.mailing_list_1.id},
+            {'contact_id': contact_in_both.id, 'list_id': self.mailing_list_1.id},
+            {'contact_id': contact_in_both.id, 'list_id': self.mailing_list_2.id},
+        ])
+        wizard = self.env['mailing.contact.to.list'].create({
+            'partner_ids': partners.ids,
+            'mailing_list_ids': [Command.set((self.mailing_list_1 | self.mailing_list_2).ids)],
+        })
+        with RecordCapturer(self.env['mailing.subscription']) as capture:
+            action = wizard._action_add_res_partners()
+
+        self.assertEqual(len(capture.records), 3)
+        new_contact = partner_new.mailing_contact_ids
+        self.assertEqual(len(new_contact), 1)
+        new_subscriptions_per_contact = capture.records.grouped('contact_id')
+        new_contact_subscriptions = new_contact.subscription_ids
+        self.assertEqual(new_contact_subscriptions.list_id, self.mailing_list_1 | self.mailing_list_2)
+        self.assertEqual(new_subscriptions_per_contact[new_contact], new_contact_subscriptions)
+        self.assertEqual(new_subscriptions_per_contact[contact_in_a].list_id, self.mailing_list_2)
+        self.assertFalse(new_subscriptions_per_contact.get(contact_in_both))
+
+        new_subscriptions_per_contact[contact_in_a].opt_out = True
+
+        params = action['params']
+        self.assertEqual(params['type'], 'success')
+        self.assertIn('added', params['message'])
+        self.assertIn('2 added! 1 already subscribed.', params['message'])
+
+        wizard = self.env['mailing.contact.to.list'].create({
+            'partner_ids': partners.ids,
+            'mailing_list_ids': [Command.set((self.mailing_list_1 | self.mailing_list_2).ids)],
+        })
+
+        with RecordCapturer(self.env['mailing.contact']) as capture:
+            action = wizard._action_add_res_partners()
+        self.assertFalse(capture.records)
+
+        params = action['params']
+        self.assertEqual(params['type'], 'info')
+        self.assertIn('None added. 3 already subscribed. 1 opted out.', params['message'])
+
+    @users('user_marketing')
+    @warmup
+    def test_from_partners_wizard_multiple_lists_perf(self):
+        """Check the performance of creating subscriptions for multiple mailing lists at once."""
+        all_test_lists = self.mailing_list_1 | self.mailing_list_2
+        for n_lists, n_queries in [(1, 26), (2, 29)]:
+            with self.subTest(n_lists=n_lists):
+                test_lists = all_test_lists[:n_lists]
+                partners = self.env['res.partner'].create([
+                    {
+                        'name': f'Name {idx}',
+                        'email': f'email_{n_lists}_{idx}@test.example.com',
+                        'mailing_contact_ids': [Command.create({'email': f'email_{n_lists}_{idx}@test.example.com'})]
+                    }
+                    for idx in range(20)
+                ])
+
+                partners.invalidate_recordset()
+                partners.mailing_contact_ids.invalidate_recordset()
+                test_lists.invalidate_recordset()
+
+                wizard = self.env['mailing.contact.to.list'].create(
+                    {'partner_ids': partners.ids, 'mailing_list_ids': test_lists.ids})
+                with (
+                    RecordCapturer(self.env['mailing.subscription']) as mailing_subscription_capture,
+                    self.assertQueryCount(n_queries),
+                ):
+                    wizard._action_add_res_partners()
+
+                self.assertEqual(len(mailing_subscription_capture.records), 20 * n_lists)
