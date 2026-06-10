@@ -978,10 +978,9 @@ class BaseAutomation(models.Model):
         def make_onchange(automation_rule_id):
             """ Instanciate an onchange method for the given automation rule. """
             def base_automation_onchange(self):
-                automation_rule = self.env['base.automation'].browse(automation_rule_id)
+                automation_rule = self.env['base.automation'].browse(automation_rule_id).exists()
 
-                if not automation_rule._filter_post(self):
-                    # Do nothing if onchange record does not satisfy the filter_domain
+                if not automation_rule or not automation_rule._filter_post(self):
                     return
 
                 result = {}
