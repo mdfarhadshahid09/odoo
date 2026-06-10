@@ -146,6 +146,11 @@ patch(PaymentForm.prototype, {
                     label: 'pay',
                     color: 'default'
                 },
+                'mybank': {
+                    fundingSource: paypal.FUNDING.MYBANK,
+                    label: 'pay',
+                    color: 'default'
+                },
                 'multibanco': {
                     fundingSource: paypal.FUNDING.MULTIBANCO,
                     label: 'pay',
