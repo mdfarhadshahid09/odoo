@@ -9,7 +9,10 @@ export class PortalCardsEdit extends Interaction {
         // are no matching records. In edit mode, show them anyway so they can be
         // identified, ordered, and toggled from the option.
         for (const placeholderEl of this.el.querySelectorAll("[data-placeholder_count]")) {
-            placeholderEl.closest(".o_portal_index_card")?.classList.remove("d-none");
+            const cardEl = placeholderEl.closest(".o_portal_index_card");
+            if (cardEl.dataset.showInPortal !== "false") {
+                cardEl.classList.remove("d-none");
+            }
         }
     }
 }

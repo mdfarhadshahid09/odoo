@@ -5,7 +5,8 @@ import { BuilderAction } from "@html_builder/core/builder_action";
 
 export class PortalOptionPlugin extends Plugin {
     static id = "portalOption";
-    static dependencies = ["customizeWebsite"];
+    static dependencies = ["customizeWebsite", "domObserver", "savePlugin"];
+    static shared = ["getPortalCards", "updatePortalCards"];
     /** @type {import("plugins").WebsiteResources} */
     resources = {
         builder_actions: {
@@ -13,7 +14,55 @@ export class PortalOptionPlugin extends Plugin {
             UpdatePortalCardListAction,
         },
         immutable_link_selectors: [".o_portal_index_card > *"],
+        on_will_save_handlers: this.savePortalCards.bind(this),
     };
+
+    getPortalCards(entries) {
+        return this.pendingPortalCards ?? entries;
+    }
+
+    async updatePortalCards(entries) {
+        const portalCardsEl = this.document.querySelector(".o_portal_cards");
+        const previousEntries = this.pendingPortalCards;
+        this.pendingPortalCards = entries;
+        this.dependencies.domObserver.stageCustomMutation({
+            apply: () => (this.pendingPortalCards = entries),
+            revert: () => (this.pendingPortalCards = previousEntries),
+        });
+        let shouldReload = false;
+        for (const entry of entries) {
+            const cardEl = portalCardsEl?.querySelector(
+                `.o_portal_index_card[data-id='${entry.id}']`
+            );
+            if (!cardEl) {
+                shouldReload ||= entry.show_in_portal;
+                continue;
+            }
+            cardEl.dataset.showInPortal = entry.show_in_portal;
+            cardEl.classList.toggle("d-none", !entry.show_in_portal);
+            portalCardsEl.append(cardEl);
+        }
+        if (shouldReload) {
+            await this.dependencies.savePlugin.save();
+            await this.config.reloadEditor();
+        }
+    }
+
+    async savePortalCards() {
+        const entries = this.pendingPortalCards;
+        if (!entries) {
+            return;
+        }
+        await this.services.orm.webSaveMulti(
+            "portal.entry",
+            entries.map((entry) => entry.id),
+            entries.map((entry, index) => ({
+                sequence: (index + 1) * 10,
+                show_in_portal: entry.show_in_portal,
+            })),
+            { specification: {} }
+        );
+    }
 }
 
 export class SetStylePortalCardAction extends StyleAction {
@@ -55,24 +104,16 @@ export class SetStylePortalCardAction extends StyleAction {
 
 export class UpdatePortalCardListAction extends BuilderAction {
     static id = "updatePortalCardList";
+    static dependencies = ["portalOption"];
 
     setup() {
-        this.reload = {};
+        this.preview = false;
     }
-    async apply({ value }) {
-        const entries = JSON.parse(value);
-        await this.services.orm.webSaveMulti(
-            "portal.entry",
-            entries.map((entry) => parseInt(entry.id)),
-            entries.map((entry, index) => ({
-                sequence: (index + 1) * 10,
-                show_in_portal: entry.show_in_portal,
-            })),
-            { specification: {} }
-        );
+    apply({ value }) {
+        return this.dependencies.portalOption.updatePortalCards(JSON.parse(value));
     }
     getValue({ params: { mainParam: entries } }) {
-        return JSON.stringify(entries);
+        return JSON.stringify(this.dependencies.portalOption.getPortalCards(entries));
     }
 }
 

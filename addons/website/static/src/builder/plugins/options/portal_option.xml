@@ -26,12 +26,14 @@
     </t>
 
     <t t-name="website.PortalCardDisplayOption">
-        <BuilderList
-            action="'updatePortalCardList'"
-            actionParam="this.entries"
-            itemShape="{ id: 'number', name: 'text', show_in_portal: 'boolean' }"
-            hiddenProperties="['id']"
-            isEditable="false"/>
+        <div class="no_scrollbar">
+            <BuilderList
+                action="'updatePortalCardList'"
+                actionParam="this.entries"
+                itemShape="{ id: 'number', name: 'text', show_in_portal: 'boolean' }"
+                hiddenProperties="['id']"
+                isEditable="false"/>
+        </div>
     </t>
 
     <t t-inherit="website.BuilderOptions" t-inherit-mode="extension">
@@ -44,7 +46,6 @@
             <portal_card_display_option
                 selector=".o_portal_wrap"
                 editableOnly="false"
-                reloadTarget="true"
                 groups='["website.group_website_designer"]'/>
         </xpath>
     </t>
