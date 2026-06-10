@@ -28,7 +28,7 @@
     </t>
 
     <t t-name="web.SelectMenu">
-        <div t-att-class="`o_select_menu w-auto position-relative ${this.props.multiSelect ? 'o_select_menu_multi_select' : ''} ${this.displayInputInToggler ? 'o_input_dropdown' : ''} ${this.props.class || ''}`" t-att-data-id="this.selectMenuId">
+        <div t-att-class="`o_select_menu position-relative ${this.props.multiSelect ? 'o_select_menu_multi_select' : ''} ${this.displayInputInToggler ? 'o_input_dropdown' : ''} ${this.props.class || ''}`" t-att-data-id="this.selectMenuId">
             <Dropdown
                 menuClass="this.menuClass"
                 menuRef="this.menuRef"
@@ -102,7 +102,7 @@
         >
             <t t-if="this.props.slots and this.props.slots.choice" t-call-slot="choice" data="choice"/>
             <t t-else="">
-                <div t-out="choice.label" />
+                <t t-out="choice.label" />
             </t>
         </DropdownItem>
     </t>

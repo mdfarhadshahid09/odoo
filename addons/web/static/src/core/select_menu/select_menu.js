@@ -350,7 +350,7 @@ export class SelectMenu extends Component {
     }
 
     getItemClass(choice) {
-        return mergeClasses("o_select_menu_item text-wrap", {
+        return mergeClasses("o_select_menu_item text-truncate", {
             "fw-bolder selected": this.isOptionSelected(choice),
             "text-muted": !choice.enabled,
         });
