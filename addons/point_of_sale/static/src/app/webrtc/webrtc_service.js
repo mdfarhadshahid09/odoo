@@ -12,10 +12,7 @@ export class WebRtcService {
         this.env = env;
         this.orm = deps.orm;
         this.bus = deps.bus_service;
-        this.config = {
-            id: odoo.pos_config_id || session.config_id,
-            access_token: odoo.access_token || session.access_token,
-        };
+        this.configId = odoo.pos_config_id || session.config_id;
         this.group = odoo.screen_type || session.screen_type;
         this.STUN = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
         this.id = uuidv4();
@@ -65,7 +62,7 @@ export class WebRtcService {
     }
 
     leave() {
-        // this._stopHeartbeat();
+        this._stopHeartbeat();
         this._closeAllConnections();
     }
 
@@ -123,8 +120,8 @@ export class WebRtcService {
     // ─── Init ─────────────────────────────────────────────────────────────────
 
     async _init() {
-        await this._announce();
         this._populateRegistry();
+        await this._announce();
         return this;
     }
 
@@ -136,7 +133,7 @@ export class WebRtcService {
 
     async _announce() {
         const result = await this.orm.call("pos.config", "webrtc_announce", [
-            this.config.id,
+            this.configId,
             this.id,
             this.group,
         ]);
@@ -225,9 +222,7 @@ export class WebRtcService {
             `WEBRTC channel closed ${this.getDebugId(this.id)} <--> ${this.getDebugId(peerId)}`,
             args
         );
-        if (this.connections.has(peerId)) {
-            this._closeConnection(peerId);
-        }
+        this._closeConnection(peerId);
     }
 
     _onChannelMessage(peerId, data) {
@@ -282,7 +277,7 @@ export class WebRtcService {
 
     async _signal(target, msg) {
         await this.orm.call("pos.config", "webrtc_signal", [
-            this.config.id,
+            this.configId,
             { ...msg, to: target, from: this.id },
         ]);
     }

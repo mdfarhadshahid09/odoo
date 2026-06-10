@@ -504,6 +504,7 @@ export class PosData {
     initListeners() {
         const dynamicModels = this.opts.dynamicModels;
         const relationModels = Object.keys(this.relations);
+
         this.ignoredSyncs = new Set();
         this._syncQueue = Promise.resolve();
         this._mutations = {};
@@ -511,13 +512,13 @@ export class PosData {
         this.webrtc.register("sync", (from, payload) => {
             this._syncQueue = this._syncQueue
                 .catch(() => {})
-                .then(() => this._handleSync(from, payload));
+                .then(() => this._handlePeerSync(from, payload));
         });
 
-        this.connectWebSocket("SYNCHRONISATION", this._handleSync2.bind(this));
+        this.connectWebSocket("SERVER_SYNCHRONISATION", this._handleServerSync.bind(this));
 
         for (const model of relationModels) {
-            this.webrtcListener(model);
+            this._registerModelBroadcaster(model);
             if (dynamicModels.includes(model)) {
                 this.dynamicModelListener(model);
             } else {
@@ -525,6 +526,8 @@ export class PosData {
             }
         }
     }
+
+    // ─── Mutation tracking ────────────────────────────────────────────────────────
 
     getMutations(model, key) {
         return this._mutations[model]?.get(key) || {};
@@ -542,39 +545,42 @@ export class PosData {
         this._mutations[model].set(key, null);
     }
 
-    webrtcListener(model) {
+    _trackMutation(model, modelKey, event, params) {
+        if (event === "update") {
+            const record = this.models[model].get(params.id);
+            const key = record?.[modelKey] ?? params.id;
+            const now = Date.now();
+            for (const field of params.fields) {
+                this.setMutation(model, key, field, now);
+            }
+        } else if (event === "delete") {
+            const record = this.models[model].get(params.id);
+            const key = record?.[modelKey] ?? params.id;
+            this.deleteMutation(model, key);
+        }
+    }
+
+    // ─── WebRTC broadcasting ──────────────────────────────────────────────────────
+
+    _registerModelBroadcaster(model) {
         const modelKey = this.opts.databaseTable[model]?.key || "id";
-        const watchedEvents = ["update", "create", "delete"];
-        for (const event of watchedEvents) {
+
+        for (const event of ["update", "create", "delete"]) {
             this.models[model].addEventListener(event, (params) => {
-                if (event === "update") {
-                    const now = Date.now();
-                    const record = this.models[model].get(params.id);
-                    const key = record ? record[modelKey] : params.id;
-                    for (const field of params.fields) {
-                        this.setMutation(model, key, field, now);
-                    }
-                } else if (event === "delete") {
-                    const record = this.models[model].get(params.id);
-                    const key = record ? record[modelKey] : params.id;
-                    this.deleteMutation(model, key);
-                }
+                this._trackMutation(model, modelKey, event, params);
 
                 if (this.ignoredSyncs.has(params.syncId)) {
                     return;
                 }
 
-                const ids = params.ids || [params.id];
+                const ids = params.ids ?? [params.id];
                 const records = ids.map((id) => {
                     const record = this.models[model].get(id);
-                    const serialized = record ? record.serializeForIndexedDB() : { id };
-                    const mutationsKey = record ? record[modelKey] : id;
-                    const mutations = this.getMutations(model, mutationsKey);
-                    return {
-                        data: serialized,
-                        meta: { mutations },
-                    };
+                    const data = record ? record.serializeForIndexedDB() : { id };
+                    const key = record?.[modelKey] ?? id;
+                    return { data, meta: { mutations: this.getMutations(model, key) } };
                 });
+
                 this.webrtc.pushMessage("sync", [{ event, model, key: modelKey, records }], {
                     group: "terminal",
                 });
@@ -583,75 +589,90 @@ export class PosData {
         }
     }
 
-    async _handleSync2(payload) {
-        const records = payload.records;
-        const deletedRecordsIds = payload.deleted_record_ids || [];
+    // ─── Incoming sync handlers ───────────────────────────────────────────────────
+
+    async _handleServerSync({ records, deleted_record_ids: deletedRecordIds = {} }) {
+        const syncId = this.models.generateSyncId();
 
         const preloadData = await this.preLoadData(records);
-        const missing = this.network.offline
-            ? preloadData
-            : await this.missingRecursive(preloadData);
+        const missing = await this.missingRecursive(preloadData);
         this.models.connectNewData(missing, []);
 
-        for (const [model, ids] of Object.entries(deletedRecordsIds)) {
-            const records = this.models[model].readMany(ids);
-            this.models[model].deleteMany(records, { silent: true });
+        for (const [model, ids] of Object.entries(deletedRecordIds)) {
+            const toDelete = this.models[model].readMany(ids);
+            this.models[model].deleteMany(toDelete, { silent: true });
+        }
+
+        queueMicrotask(() => this.ignoredSyncs.delete(syncId));
+    }
+
+    async _handlePeerSync(from, payload) {
+        const syncId = this.models.generateSyncId();
+        this.ignoredSyncs.add(syncId);
+
+        try {
+            const { recordsByModel, deletionsByModel } = this._mergePeerSyncs(payload);
+            const resolved = this._resolveConflicts(recordsByModel);
+            const preloadData = await this.preLoadData(resolved);
+            const missing = this.network.offline
+                ? preloadData
+                : await this.missingRecursive(preloadData);
+
+            this.models.connectNewData(missing, []);
+            this._applyDeletions(deletionsByModel);
+        } finally {
+            this.models.clearSyncId();
+            queueMicrotask(() => this.ignoredSyncs.delete(syncId));
         }
     }
 
-    mergeSyncs(syncs) {
+    _applyDeletions(deletionsByModel) {
+        for (const [model, keysSet] of Object.entries(deletionsByModel)) {
+            const keyField = this.opts.databaseTable[model]?.key || "id";
+            const toDelete = this.models[model].filter((r) => keysSet.has(r[keyField]));
+            if (toDelete.length) {
+                this.models[model].deleteMany(toDelete, { silent: true });
+            }
+        }
+    }
+
+    // ─── Sync merging & conflict resolution ──────────────────────────────────────
+
+    _isDeletedOrder(model, data) {
+        return model === "pos.order" && data.lines?.length === 0;
+    }
+
+    _mergePeerSyncs(syncs) {
         const recordsByModel = {};
         const deletionsByModel = {};
 
-        for (const sync of syncs) {
-            const { event, model, key, records } = sync;
-
+        for (const { event, model, key, records } of syncs) {
             recordsByModel[model] ||= {};
             deletionsByModel[model] ||= new Set();
 
             for (const record of records) {
                 const { data, meta } = record;
                 const { mutations } = meta;
-
                 const recordKey = data[key] ?? data.id;
-                const recordId = data.id;
 
-                // Already deleted
                 if (deletionsByModel[model].has(recordKey)) {
                     continue;
                 }
 
-                // Deleted
-                if (event === "delete" || (model === "pos.order" && data.lines.length === 0)) {
+                if (event === "delete" || this._isDeletedOrder(model, data)) {
                     delete recordsByModel[model][recordKey];
-                    deletionsByModel[model].add(recordId);
+                    deletionsByModel[model].add(data.id);
+                    continue;
                 }
 
-                // Created
-                else if (event === "create") {
-                    if (!recordsByModel[model][recordKey]) {
-                        recordsByModel[model][recordKey] = {
-                            data: {},
-                            meta: { mutations: {} },
-                        };
-                    }
+                recordsByModel[model][recordKey] ||= { data: {}, meta: { mutations: {} } };
+                const entry = recordsByModel[model][recordKey];
 
-                    recordsByModel[model][recordKey].data ||= data;
-                }
-
-                // Updated
-                else if (event === "update") {
-                    if (!recordsByModel[model][recordKey]) {
-                        recordsByModel[model][recordKey] = {
-                            data: {},
-                            meta: { mutations: {} },
-                        };
-                    }
-                    recordsByModel[model][recordKey].data = data;
-                    recordsByModel[model][recordKey].meta.mutations = {
-                        ...recordsByModel[model][recordKey].meta.mutations,
-                        ...mutations,
-                    };
+                if (event === "create" && Object.keys(entry.data).length === 0) {
+                    entry.data = data;
+                } else if (event === "update") {
+                    entry.data = data;
+                    Object.assign(entry.meta.mutations, mutations);
                 }
             }
         }
@@ -659,76 +680,40 @@ export class PosData {
         return { recordsByModel, deletionsByModel };
     }
 
-    resolveSyncConflicts(recordsByModel) {
-        const resolvedData = {};
+    _resolveConflicts(recordsByModel) {
+        const resolved = {};
 
         for (const [model, records] of Object.entries(recordsByModel)) {
-            resolvedData[model] = {};
+            resolved[model] = [];
 
             for (const [recordKey, record] of Object.entries(records)) {
                 const { data, meta } = record;
                 const { mutations } = meta;
                 const localMutations = this.getMutations(model, recordKey);
-
-                // Can't update a record that has been deleted
                 if (localMutations === null) {
-                    continue;
+                    continue; // record was deleted locally
                 }
 
-                resolvedData[model][recordKey] = data;
-
-                // Create the new record
                 const localRecord = this.models[model].get(recordKey);
-                if (!localRecord) {
-                    continue;
-                }
+                const finalData = { ...data };
 
-                // If the record has been updated both locally and remotely, we keep the most recent change for each fields
-                for (const [field, mutationDate] of Object.entries(mutations)) {
-                    const localMutationDate = localMutations[field];
-                    if (localMutationDate && localMutationDate > mutationDate) {
-                        resolvedData[model][recordKey][field] = localRecord[field];
+                if (localRecord) {
+                    for (const [field, remoteDate] of Object.entries(mutations)) {
+                        const localDate = localMutations[field];
+                        if (localDate && localDate > remoteDate) {
+                            finalData[field] = localRecord[field]; // local wins
+                        }
                     }
                 }
+
+                resolved[model].push(finalData);
             }
         }
 
-        for (const [model, records] of Object.entries(resolvedData)) {
-            resolvedData[model] = Object.values(records);
-        }
-
-        return resolvedData;
+        return resolved;
     }
 
-    async _handleSync(from, payload) {
-        const syncId = this.models.generateSyncId();
-        this.ignoredSyncs.add(syncId);
-
-        try {
-            const { recordsByModel, deletionsByModel } = this.mergeSyncs(payload);
-            const data = this.resolveSyncConflicts(recordsByModel);
-            const preloadData = await this.preLoadData(data);
-
-            const missing = this.network.offline
-                ? preloadData
-                : await this.missingRecursive(preloadData);
-            this.models.connectNewData(missing, []);
-
-            for (const [model, keysSet] of Object.entries(deletionsByModel)) {
-                const keys = [...keysSet];
-                const keyField = this.opts.databaseTable[model]?.key || "id";
-                const records = this.models[model].filter((r) => keys.includes(r[keyField]));
-                if (records.length) {
-                    this.models[model].deleteMany(records, { silent: true });
-                }
-            }
-        } finally {
-            this.models.clearSyncId();
-            queueMicrotask(() => {
-                this.ignoredSyncs.delete(syncId);
-            });
-        }
-    }
+    // ─── IndexedDB sync ───────────────────────────────────────────────────────────
 
     dynamicModelListener(model) {
         this.models[model].addEventListener(
@@ -738,12 +723,12 @@ export class PosData {
     }
 
     staticModelListener(model) {
-        this.models[model].addEventListener("delete", (params) => {
-            this.indexedDB.delete(model, [params.key]);
+        this.models[model].addEventListener("delete", ({ key }) => {
+            this.indexedDB.delete(model, [key]);
         });
 
-        this.models[model].addEventListener("update", (params) => {
-            const record = this.models[model].get(params.id)?.raw;
+        this.models[model].addEventListener("update", ({ id }) => {
+            const record = this.models[model].get(id)?.raw;
             if (!record) {
                 return; // the record may be deleted
             }

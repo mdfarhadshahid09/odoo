@@ -230,7 +230,7 @@ class PosConfig(models.Model):
         if deleted_record_ids is not None:
             payload['deleted_record_ids'] = deleted_record_ids
         if payload:
-            self._notify('SYNCHRONISATION', payload)
+            self._notify('SERVER_SYNCHRONISATION', payload)
 
     @api.model
     def _load_pos_data_domain(self, data, config):
@@ -1308,5 +1308,15 @@ class PosConfig(models.Model):
         ], limit=1)
         if not session:
             raise AccessError()
+
+        sig_type = msg.get("type")
+        if sig_type not in ("offer", "answer", "ice"):
+            raise ValidationError(_("Invalid WebRTC signal type."))
+        if not isinstance(msg.get("to"), str) or not isinstance(msg.get("from"), str):
+            raise ValidationError(_("Invalid WebRTC signal payload."))
+        if sig_type in ("offer", "answer") and not isinstance(msg.get("sdp"), dict):
+            raise ValidationError(_("Invalid WebRTC signal payload."))
+        if sig_type == "ice" and not isinstance(msg.get("candidate"), dict):
+            raise ValidationError(_("Invalid WebRTC signal payload."))
 
         self._notify("WEBRTC_SIGNAL", msg)
