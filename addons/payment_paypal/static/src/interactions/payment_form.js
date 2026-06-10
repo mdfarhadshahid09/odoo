@@ -113,7 +113,7 @@ patch(PaymentForm.prototype, {
             `&components=buttons,payment-fields,funding-eligibility` +
             `&buyer-country=${country_code}` +
             `&currency=${currency_code}` +
-            `&enable-funding=paypal,paylater,bancontact,blik,eps,venmo` +
+            `&enable-funding=paypal,paylater,bancontact,blik,eps,ideal,venmo` +
             `&intent=capture`;
             this.paypalData[paymentOptionId]['sdkURL'] = paypalSDKURL;
             await this.waitFor(this._paypalLoadSDK(paypalSDKURL));
@@ -143,6 +143,11 @@ patch(PaymentForm.prototype, {
                 },
                 'eps': {
                     fundingSource: paypal.FUNDING.EPS,
+                    label: 'pay',
+                    color: 'default'
+                },
+                'ideal': {
+                    fundingSource: paypal.FUNDING.IDEAL,
                     label: 'pay',
                     color: 'default'
                 },

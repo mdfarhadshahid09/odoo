@@ -1425,7 +1425,7 @@
         <field name="code">ideal</field>
         <field name="sequence">1000</field>
         <field name="active">False</field>
-        <field name="image" type="bytes" file="payment/static/img/ideal_wero.png"/>
+        <field name="image" type="bytes" file="payment/static/img/ideal.png"/>
         <field name="support_tokenization">False</field>
         <field name="support_express_checkout">False</field>
         <field name="support_manual_capture">none</field>
