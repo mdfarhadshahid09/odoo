@@ -1396,6 +1396,10 @@ class Website(models.CachedModel):
             # the current thread.
             website_id = self.env['ir.http']._get_host_id()
 
+        if (website_id in existing_ids and self.browse(website_id).company_id != self.env.company):
+            # Do not let the request host select another company's website in the backend.
+            return self.browse(False).with_context(website_id=False)
+
         if website_id not in existing_ids:
             if fallback and existing_ids:
                 # TODO: check if we can remove it
