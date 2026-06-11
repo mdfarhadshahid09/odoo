@@ -1018,10 +1018,10 @@ class HrEmployee(models.Model):
                 employees_without_work_contact += employee
             else:
                 if len(employee.work_contact_id.employee_ids) <= 1:
-                    employee.work_contact_id.sudo().write({
-                        'email': employee.work_email,
-                        'phone': employee.work_phone,
-                    })
+                    vals = {'phone': employee.work_phone}
+                    if employee.work_email:
+                        vals['email'] = employee.work_email
+                    employee.work_contact_id.sudo().write(vals)
         if employees_without_work_contact:
             employees_without_work_contact.sudo()._create_work_contacts()
 
