@@ -26,15 +26,15 @@ patch(TicketScreen.prototype, {
     //  Todo: remove in master -->
     getFilteredOrderList() {
         const orders = super.getFilteredOrderList();
-        orders.forEach((order) => {
-            if (
-                ["kiosk", "mobile"].includes(order.source) &&
-                !order.online_payment_method_id &&
-                !order.prep_order_ids.length
-            ) {
+        const selfOrders = orders.filter((o) => ["kiosk", "mobile"].includes(o.source));
+        selfOrders.forEach((order) => {
+            if (!order.online_payment_method_id && !order.prep_order_ids.length) {
                 order.updateLastOrderChange();
             }
         });
+        if (this.state.search.fieldName == "SELF") {
+            return selfOrders;
+        }
         return orders;
     },
 });

@@ -5,7 +5,7 @@ const REFRESH_DELAY = 1000;
 
 export class SnoozedProductTracker {
     constructor(snoozes) {
-        this.state = proxy({ activeSnoozes: new Set(), snoozedProductIds: new Set() });
+        this.state = proxy({ activeSnoozes: new Array(), snoozedProductIds: new Set() });
         if (snoozes) {
             this.setSnoozes(snoozes);
         }
@@ -69,13 +69,18 @@ export class SnoozedProductTracker {
     }
 
     getActiveSnooze(product) {
-        if (!this.isProductSnoozed(product)) {
-            return null;
-        }
-        for (const snooze of this.state.activeSnoozes) {
-            if (snooze.product_template_id?.id === product.id) {
-                return snooze;
+        // If a product is found, its snooze record returned; otherwise, the self-order snooze record returned.
+        if (product) {
+            if (!this.isProductSnoozed(product)) {
+                return null;
             }
+            for (const snooze of this.state.activeSnoozes) {
+                if (snooze.product_template_id?.id === product.id) {
+                    return snooze;
+                }
+            }
+        } else {
+            return this.state.activeSnoozes.find((s) => s.is_self_snoozed);
         }
         return null;
     }
