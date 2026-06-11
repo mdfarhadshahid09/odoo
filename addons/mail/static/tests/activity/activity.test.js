@@ -1,4 +1,4 @@
-import { describe, expect, test } from "@odoo/hoot";
+import { describe, expect, test, runAllTimers } from "@odoo/hoot";
 
 import {
     click,
@@ -11,6 +11,7 @@ import {
     startServer,
     triggerHotkey,
 } from "@mail/../tests/mail_test_helpers";
+import { hover } from "@odoo/hoot-dom";
 import { advanceTime, mockDate } from "@odoo/hoot-mock";
 import { mockService, onRpc, serverState } from "@web/../tests/web_test_helpers";
 import { deserializeDateTime, serializeDate, today } from "@web/core/l10n/dates";
@@ -211,7 +212,7 @@ test("activity with a summary layout", async () => {
     });
     await start();
     await openFormView("res.partner", partnerId);
-    await contains(".o-mail-Activity .o-mail-Activity-info span:text('“test summary”')");
+    await contains(".o-mail-Activity .o-mail-Activity-info span:text('test summary')");
 });
 
 test("activity without summary layout", async () => {
@@ -241,13 +242,13 @@ test("activity details toggle", async () => {
     });
     await start();
     await openFormView("res.partner", partnerId);
-    await contains(".o-mail-Activity");
-    await contains(".o-mail-Activity-details", { count: 0 });
     await contains(".o-mail-Activity i[aria-label='Info']");
-    await click(".o-mail-Activity i[aria-label='Info']");
-    await contains(".o-mail-Activity-details");
-    await click(".o-mail-Activity i[aria-label='Info']");
-    await contains(".o-mail-Activity-details", { count: 0 });
+    expect(".o_popover").toHaveCount(0);
+
+    await hover(".o-mail-Activity i[aria-label='Info']");
+    await runAllTimers();
+    expect(".o_popover").toHaveCount(1);
+    expect(".o_popover").toHaveText(/Created on: /);
 });
 
 test("activity with mail template layout", async () => {
@@ -422,7 +423,7 @@ test("activity click on edit should pass correct context", async () => {
             expect(action.context).toEqual({
                 default_res_model: "res.partner",
                 default_res_id: partnerId,
-                dialog_size: "large",
+                dialog_size: "medium",
             });
             return super.doAction(...arguments);
         },
