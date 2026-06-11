@@ -98,6 +98,23 @@ export class ColorPlugin extends Plugin {
         }
     }
 
+    isFormatOnlyNode(node) {
+        return this.checkPredicates("is_node_format_only_predicates", node) ?? false;
+    }
+
+    isEditableOrFormatOnlyNode(node) {
+        return this.dependencies.selection.isNodeEditable(node) || this.isFormatOnlyNode(node);
+    }
+
+    getFormatOnlyElement(node) {
+        return closestElement(
+            node,
+            (element) =>
+                !this.dependencies.selection.isNodeEditable(element) &&
+                this.isFormatOnlyNode(element)
+        );
+    }
+
     getElementColors(el) {
         const elStyle = getComputedStyle(el);
         const backgroundImage = elStyle.backgroundImage;
@@ -130,15 +147,19 @@ export class ColorPlugin extends Plugin {
                 let max = 40;
                 const hasAnySelectedNodeColor = (mode) => {
                     const nodes = new Set();
-                    const editableTargetedNodes = this.dependencies.selection
+                    const formatTargetedNodes = this.dependencies.selection
                         .getTargetedNodes()
-                        .filter(this.dependencies.selection.isNodeEditable);
-                    for (const node of editableTargetedNodes) {
+                        .filter((node) => this.isEditableOrFormatOnlyNode(node));
+                    for (const node of formatTargetedNodes) {
                         for (const getColorNode of colorNodeProviders) {
                             const colorNode = getColorNode(node);
                             if (colorNode) {
                                 nodes.add(colorNode);
                             }
+                        }
+                        const formatOnlyElement = this.getFormatOnlyElement(node);
+                        if (formatOnlyElement) {
+                            nodes.add(formatOnlyElement);
                         }
                         if (isTextNode(node)) {
                             nodes.add(node);
@@ -200,10 +221,7 @@ export class ColorPlugin extends Plugin {
             this.dependencies.split.splitSelection();
             targetedNodes = this.dependencies.selection
                 .getTargetedNodes()
-                .filter(
-                    (node) =>
-                        this.dependencies.selection.isNodeEditable(node) && node.nodeName !== "T"
-                );
+                .filter((node) => this.isEditableOrFormatOnlyNode(node) && node.nodeName !== "T");
             if (isEmptyBlock(selection.endContainer)) {
                 targetedNodes.push(selection.endContainer, ...descendants(selection.endContainer));
             }
@@ -223,6 +241,9 @@ export class ColorPlugin extends Plugin {
                 (node) =>
                     !coloredNodes.has(node) &&
                     !(systemNodesSelector && closestElement(node, systemNodesSelector)) &&
+                    (selection.isCollapsed ||
+                        this.getFormatOnlyElement(node) ||
+                        this.dependencies.selection.areNodeContentsFullySelected(node)) &&
                     (this.checkPredicates("is_formattable_node_predicates", node) ?? true)
             )
             .map((node) => findTopMostDecoration(node));
@@ -233,6 +254,14 @@ export class ColorPlugin extends Plugin {
                 // The node is already within a newly created font so we filter
                 // it out.
                 if (alreadyWithinFont.has(node)) {
+                    return [];
+                }
+                const formatOnlyElement = this.getFormatOnlyElement(node);
+                if (formatOnlyElement) {
+                    this.colorElement(formatOnlyElement, color, mode);
+                    [formatOnlyElement, ...descendants(formatOnlyElement)].forEach((node) =>
+                        alreadyWithinFont.add(node)
+                    );
                     return [];
                 }
                 // Background gradient cannot be applied within text gradient.

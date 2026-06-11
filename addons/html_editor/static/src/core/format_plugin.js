@@ -63,6 +63,7 @@ function isFormatted(formatPlugin, format) {
  *
  * @typedef {((className: string) => boolean | undefined)[]} is_format_class_predicates
  * @typedef {((node: Node) => boolean | undefined)[]} has_format_predicates
+ * @typedef {((node: Node) => boolean | undefined)[]} is_node_format_only_predicates
  *
  * @typedef {(({
  *      node: Node,
@@ -214,18 +215,24 @@ export class FormatPlugin extends Plugin {
         },
     };
 
+    isNonEditableFormatNode(node) {
+        return this.checkPredicates("is_node_format_only_predicates", node) ?? false;
+    }
+
     /**
      * @param {string[]} formats
      * @param {Node[]} targetedNodes
      */
     removeFormats(formats, targetedNodes) {
-        const editableTargetedNodes = targetedNodes.filter(
-            this.dependencies.selection.isNodeEditable
-        );
         for (const format of formats) {
+            const formatTargetedNodes = targetedNodes.filter(
+                (node) =>
+                    this.dependencies.selection.isNodeEditable(node) ||
+                    this.isNonEditableFormatNode(node)
+            );
             if (
                 !formatsSpecs[format].removeStyle ||
-                !this.hasSelectionFormat(format, editableTargetedNodes)
+                !this.hasSelectionFormat(format, formatTargetedNodes)
             ) {
                 continue;
             }
@@ -279,7 +286,10 @@ export class FormatPlugin extends Plugin {
         const targetedTextNodes = targetedNodes.filter(
             (node) =>
                 node.matches?.(PROTECTED_QWEB_SELECTOR) ||
-                (isTextNode(node) && (isVisibleTextNode(node) || isZWS(node)))
+                (isTextNode(node) &&
+                    (isVisibleTextNode(node) || isZWS(node)) &&
+                    (this.dependencies.selection.isNodeEditable(node) ||
+                        this.isNonEditableFormatNode(node)))
         );
         const isFormatted = formatsSpecs[format].isFormatted;
         return targetedTextNodes.some((n) => isFormatted(n, { editable: this.editable }));
@@ -301,7 +311,8 @@ export class FormatPlugin extends Plugin {
             (node) =>
                 isTextNode(node) &&
                 !isNonFormattedWhiteSpaces(node) &&
-                this.dependencies.selection.isNodeEditable(node) &&
+                (this.dependencies.selection.isNodeEditable(node) ||
+                    this.isNonEditableFormatNode(node)) &&
                 (this.checkPredicates("is_formattable_node_predicates", node) ?? true)
         );
         return (
@@ -316,18 +327,20 @@ export class FormatPlugin extends Plugin {
     }
 
     hasAnyFormat(targetedNodes) {
-        const editableTargetedNodes = targetedNodes.filter(
-            this.dependencies.selection.isNodeEditable
+        const formatTargetedNodes = targetedNodes.filter(
+            (node) =>
+                this.dependencies.selection.isNodeEditable(node) ||
+                this.isNonEditableFormatNode(node)
         );
         for (const format of Object.keys(formatsSpecs)) {
             if (
                 formatsSpecs[format].removeStyle &&
-                this.hasSelectionFormat(format, editableTargetedNodes)
+                this.hasSelectionFormat(format, formatTargetedNodes)
             ) {
                 return true;
             }
         }
-        return editableTargetedNodes.some(
+        return formatTargetedNodes.some(
             (node) => this.checkPredicates("has_format_predicates", node) ?? false
         );
     }
@@ -346,7 +359,8 @@ export class FormatPlugin extends Plugin {
         if (
             anchorElement === focusElement &&
             !isContentEditable(anchorElement) &&
-            !closestElement(anchorElement, PROTECTED_QWEB_SELECTOR)
+            !closestElement(anchorElement, PROTECTED_QWEB_SELECTOR) &&
+            !this.isNonEditableFormatNode(anchorElement)
         ) {
             return;
         }

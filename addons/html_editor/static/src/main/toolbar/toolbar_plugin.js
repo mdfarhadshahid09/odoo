@@ -370,6 +370,10 @@ export class ToolbarPlugin extends Plugin {
         }
     }
 
+    isNonEditableFormatNode(node) {
+        return this.checkPredicates("is_node_format_only_predicates", node) ?? false;
+    }
+
     /**
      * Different handlers might call updateToolbar (e.g. commit added and
      * selection change) in the same tick. To avoid unnecessary updates, we
@@ -392,7 +396,13 @@ export class ToolbarPlugin extends Plugin {
         }
         // Prevent toolbar to open if the selection is only non-editable nodes.
         const targetedNodes = this.dependencies.selection.getTargetedNodes();
-        if (targetedNodes.every((node) => !this.dependencies.selection.isNodeEditable(node))) {
+        if (
+            targetedNodes.every(
+                (node) =>
+                    !this.dependencies.selection.isNodeEditable(node) &&
+                    !this.isNonEditableFormatNode(node)
+            )
+        ) {
             this.closeToolbar();
             return;
         }
@@ -432,7 +442,8 @@ export class ToolbarPlugin extends Plugin {
         return targetedNodes
             .filter(
                 (node) =>
-                    this.dependencies.selection.isNodeEditable(node) &&
+                    (this.dependencies.selection.isNodeEditable(node) ||
+                        this.isNonEditableFormatNode(node)) &&
                     (node.nodeType !== Node.TEXT_NODE || (!isEmptyTextNode(node) && !isZWS(node)))
             )
             .filter((node) => {
