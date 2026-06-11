@@ -1267,9 +1267,18 @@ class AccountMove(models.Model):
 
     def _l10n_it_edi_check_lines_for_tax_kind(self, kind_code, kind_desc, min_len=1):
         assert min_len in (0, 1)
+
+        # TODO: pass this as a parameter of the function in master
+        max_limits = {
+            'vat': 1,
+            'withholding': 1,
+            'pension_fund': 2,
+        }
+        max_len = max_limits.get(kind_code, 1)
+
         if self.invoice_line_ids.filtered(lambda line:
             line.display_type == 'product'
-            and not (min_len <= len(line.tax_ids._l10n_it_filter_kind(kind_code)) <= 1)
+            and not (min_len <= len(line.tax_ids._l10n_it_filter_kind(kind_code)) <= max_len)
         ):
             return {
                 f'move_{kind_code}_tax_per_line': {

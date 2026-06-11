@@ -472,3 +472,26 @@ class TestWithholdingAndPensionFundTaxes(TestItEdi):
             Payment amount:  Document total                            780.00
         """
         self._assert_export_invoice(self.inps_tax_invoice, 'inps_tax_invoice.xml')
+
+    def test_multiple_pension_funds_per_line(self):
+        """Test that multiple pension fund taxes can be applied to a single invoice line."""
+
+        invoice = self.env['account.move'].with_company(self.company).create({
+            'move_type': 'out_invoice',
+            'partner_id': self.italian_partner_a.id,
+            'invoice_date': fields.Date.from_string('2023-10-01'),
+            'invoice_line_ids': [
+                (0, 0, {
+                    'name': 'Servizi con multipla cassa previdenziale',
+                    'price_unit': 1000.0,
+                    'tax_ids': [(6, 0, [
+                        self.company.account_sale_tax_id.id,
+                        self.pension_fund_sale_tax.id,
+                        self.enasarco_sale_tax.id
+                    ])]
+                })
+            ]
+        })
+
+        errors = invoice._l10n_it_edi_export_taxes_check()
+        self.assertNotIn('move_pension_fund_tax_per_line', errors)
