@@ -82,7 +82,7 @@ class TestPaymentReceipt(AccountTestInvoicingWithBanksCommon):
         inv_rows = invoice._get_reconciled_invoices_partials_for_receipt()
         self.assertEqual(len(inv_rows), 2)
         self.assertAlmostEqual(inv_rows[0]['amount_invoice'], 190.0)
-        self.assertAlmostEqual(inv_rows[1]['amount_invoice'], 10.0)
+        self.assertAlmostEqual(inv_rows[1]['amount_invoice'], -10.0)
         self.assertEqual(invoice.amount_residual, 0.0)
 
         report = self.env.ref('account.action_report_payment_receipt')
@@ -222,6 +222,43 @@ class TestPaymentReceipt(AccountTestInvoicingWithBanksCommon):
         report = self.env.ref('account.action_report_payment_receipt')
         html, _ = self.env['ir.actions.report']._render_qweb_html(report.id, epd_payment.ids)
         self.assertIn('Early Payment Discount', html.decode() if isinstance(html, bytes) else html)
+
+    def test_write_off_on_cash_discount_account(self):
+        """ Test that a write-off booked on the cash discount account within the
+        discount window is reported as a write-off, not as an early payment
+        discount.
+        """
+        bill = self.env['account.move'].create({
+            'move_type': 'in_invoice',
+            'partner_id': self.partner_a.id,
+            'date': '2017-01-01',
+            'invoice_date': '2017-01-01',
+            'invoice_payment_term_id': self.epd_term.id,
+            'invoice_line_ids': [Command.create({
+                'product_id': self.product_a.id,
+                'price_unit': 100.0,
+                'tax_ids': [],
+            })],
+        })
+        bill.action_post()
+
+        gain_account = self.env.company.account_journal_early_pay_discount_gain_account_id
+        self.env['account.payment.register'].with_context(
+            active_model='account.move', active_ids=bill.ids,
+        ).create({
+            'amount': 60.0,
+            'payment_difference_handling': 'reconcile',
+            'writeoff_account_id': gain_account.id,
+            'writeoff_label': 'Write-Off',
+            'payment_date': '2017-01-05',
+        })._create_payments()
+
+        rows = bill._get_reconciled_invoices_partials_for_receipt()
+        self.assertEqual(len(rows), 2)
+        self.assertAlmostEqual(rows[0]['amount_invoice'], -60.0)
+        self.assertEqual(rows[1]['name'], 'Write-Off')
+        self.assertAlmostEqual(rows[1]['amount_invoice'], -40.0)
+        self.assertEqual(bill.amount_residual, 0.0)
 
     def test_write_off_split(self):
         """ Test that a payment below a fully-paid bill's total adds a write-off
