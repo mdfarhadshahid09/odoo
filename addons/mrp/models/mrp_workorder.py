@@ -806,7 +806,11 @@ class MrpWorkorder(models.Model):
             return self.duration_expected
         capacity, setup, cleanup = self.workcenter_id._get_capacity(self.product_id, self.product_uom_id, self.production_bom_id.product_qty or 1)
         if not self.operation_id:
-            duration_expected_working = (self.duration_expected - setup - cleanup) * self.workcenter_id.time_efficiency / 100.0
+            orig_qty = self.env.context.get('initial_qty') or self._origin.qty_production
+            base_duration = self.env.context.get('initial_duration') or self._origin.duration_expected
+            if orig_qty and orig_qty != self.qty_production:
+                base_duration = base_duration * self.qty_production / orig_qty
+            duration_expected_working = (base_duration - setup - cleanup) * self.workcenter_id.time_efficiency / 100.0
             if duration_expected_working < 0:
                 duration_expected_working = 0
             if self.qty_producing not in (0, self.qty_production, self._origin.qty_producing):
