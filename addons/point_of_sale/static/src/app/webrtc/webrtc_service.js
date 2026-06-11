@@ -61,6 +61,19 @@ export class WebRtcService {
         });
     }
 
+    sendToPeer(peerId, messages) {
+        const payload = { type: "batch", messages };
+        this.connections.get(peerId)?.send(payload);
+    }
+
+    onPeerConnected(fn) {
+        this._onConnectedCallback = fn;
+    }
+
+    async reAnnounce() {
+        await this.orm.call("pos.config", "webrtc_announce", [this.configId, this.id, this.group]);
+    }
+
     leave() {
         this._stopHeartbeat();
         this._closeAllConnections();
@@ -152,7 +165,7 @@ export class WebRtcService {
         this._startHeartbeat();
     }
 
-    async _initiateConnection(peerId, peerGroup) {
+    async _initiateConnection(peerId, peerGroup, retryCount = 0) {
         if (this.connections.has(peerId)) {
             this._closeConnection(peerId);
         }
@@ -160,14 +173,28 @@ export class WebRtcService {
         const pc = new RTCPeerConnection(this.STUN);
         const channel = pc.createDataChannel("webrtc");
 
-        this._addPeer(peerId, { pc, channel, group: peerGroup });
+        const peer = this._addPeer(peerId, { pc, channel, group: peerGroup });
+        peer.retryCount = retryCount;
+        if (retryCount > 0) {
+            peer.wasConnected = true;
+        }
 
         this._setupChannel(channel, peerId);
         this._setupPeerConnection(pc, peerId);
 
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        await this._signal(peerId, { type: "offer", sdp: pc.localDescription, group: this.group });
+        try {
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            await this._signal(peerId, {
+                type: "offer",
+                sdp: pc.localDescription,
+                group: this.group,
+            });
+        } catch {
+            // Signal failed (e.g. offline) — remove the half-open entry so
+            // the heartbeat or a future re-announce can retry cleanly.
+            this._closeConnection(peerId);
+        }
     }
 
     // ─── Peer connection setup ────────────────────────────────────────────────
@@ -214,6 +241,8 @@ export class WebRtcService {
         const peer = this.connections.get(peerId);
         if (peer) {
             peer.wasConnected = true;
+            peer.retryCount = 0;
+            this._onConnectedCallback?.(peerId);
         }
     }
 
@@ -352,9 +381,18 @@ export class WebRtcService {
         const threshold = Date.now() - WebRtcService.HEARTBEAT_INTERVAL;
         for (const [peerId, peer] of this.connections.entries()) {
             if (peer.lastPong < threshold) {
+                const { wasConnected, retryCount, group } = peer;
                 this._closeConnection(peerId);
-                if (peer.wasConnected) {
-                    this._initiateConnection(peerId, peer.group);
+                if (wasConnected) {
+                    const delay =
+                        retryCount === 0
+                            ? 0
+                            : Math.min(5_000 * Math.pow(2, retryCount - 1), 60_000);
+                    setTimeout(() => {
+                        if (!this.connections.has(peerId)) {
+                            this._initiateConnection(peerId, group, retryCount + 1);
+                        }
+                    }, delay);
                 }
             }
         }

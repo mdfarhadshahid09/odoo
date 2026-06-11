@@ -7,6 +7,7 @@ export class WebRtcPeer {
         this.pendingCandidates = [];
         this.lastPong = Date.now();
         this.wasConnected = false;
+        this.retryCount = 0;
     }
 
     send(message) {

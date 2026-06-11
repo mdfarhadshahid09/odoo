@@ -107,6 +107,7 @@ export class PosData {
 
     reconnectWebSocket() {
         this.initializeWebsocket();
+        this.webrtc.reAnnounce();
         const channels = [...this.channels];
         this.channels = [];
         while (channels.length) {
@@ -515,6 +516,13 @@ export class PosData {
                 .then(() => this._handlePeerSync(from, payload));
         });
 
+        this.webrtc.onPeerConnected((peerId) => {
+            const payload = this._buildFullSyncPayload();
+            if (payload.length) {
+                this.webrtc.sendToPeer(peerId, [{ action: "sync", args: [payload] }]);
+            }
+        });
+
         this.connectWebSocket("SERVER_SYNCHRONISATION", this._handleServerSync.bind(this));
 
         for (const model of relationModels) {
@@ -545,6 +553,21 @@ export class PosData {
             this._deletedKeys[model] ||= new Set();
             this._deletedKeys[model].add(key);
         }
+    }
+
+    _buildFullSyncPayload() {
+        const payload = [];
+        for (const model of this.opts.dynamicModels) {
+            const modelKey = this.opts.databaseTable[model].key;
+            const records = this.models[model].getAll().map((record) => ({
+                data: record.serializeForIndexedDB(),
+                meta: { mutations: record._mutations ?? {} },
+            }));
+            if (records.length) {
+                payload.push({ event: "update", model, key: modelKey, records });
+            }
+        }
+        return payload;
     }
 
     // ─── WebRTC broadcasting ──────────────────────────────────────────────────────
