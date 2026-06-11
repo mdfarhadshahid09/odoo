@@ -31,8 +31,8 @@ class TimesheetCustomerPortal(CustomerPortal):
             'parent_task_id': {'input': 'parent_task_id', 'label': _('Search in Parent Task'), 'sequence': 70},
         }
 
-    def _task_get_searchbar_sortings(self, milestones_allowed, project=False):
-        return super()._task_get_searchbar_sortings(milestones_allowed, project) | {
+    def _task_get_searchbar_sortings(self, project=False):
+        return super()._task_get_searchbar_sortings(project) | {
             'progress asc': {'label': _('Progress'), 'order': 'progress asc', 'sequence': 100},
         }
 
