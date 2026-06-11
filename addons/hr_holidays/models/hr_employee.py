@@ -593,7 +593,13 @@ class HrEmployee(models.Model):
                     allocation = precomputed_allocations.filtered(lambda alloc: alloc._origin.id == allocation.id)[0]
                     precomputed = True
             future_leaves = 0
+<<<<<<< 262cb9dc8bde2deb39aa126ee0d8c14c0abc7301
             if allocation.accrual_plan_id and not precomputed:
+||||||| bdb11b9e19ec1024e876db20c9b2ae2bddc51045
+            if allocation.allocation_type == 'accrual' and not precomputed:
+=======
+            if allocation.allocation_type == 'accrual' and not precomputed and not ignore_future:
+>>>>>>> 016bd9aa16710b96ffc07810441d144e62fed38b
                 future_leaves = allocation._get_future_leaves_on(target_date)
             max_leaves = allocation.number_of_hours_display\
                 if allocation.work_entry_type_id.unit_of_measure == 'hour'\
