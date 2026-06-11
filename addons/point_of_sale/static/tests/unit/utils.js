@@ -38,6 +38,12 @@ export const setupPosEnv = async () => {
             (operation === "create" && model === "product.product") ||
             (operation === "write" && model === "product.template"),
     });
+    patchWithCleanup(store.router, {
+        navigate(routeName, routeParams = {}) {
+            this.state.current = routeName;
+            this.state.params = routeParams;
+        },
+    });
     return store;
 };
 
