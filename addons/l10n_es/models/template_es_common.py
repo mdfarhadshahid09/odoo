@@ -119,7 +119,7 @@ class AccountChartTemplate(models.AbstractModel):
     def _post_load_data(self, template_code, company, template_data):
         super()._post_load_data(template_code, company, template_data)
         if (
-            template_data['parent'] == 'es_common'
+            'es_common' in self._get_parent_template(template_code)
             and (purchase_journal := self.ref('purchase', raise_if_not_found=False))
             and (non_decuctible_account := self.ref('account_common_544', raise_if_not_found=False))
         ):
