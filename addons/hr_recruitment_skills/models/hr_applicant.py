@@ -20,12 +20,12 @@ class HrApplicant(models.Model):
     skill_ids = fields.Many2many("hr.skill", compute="_compute_skill_ids", store=True)
     matching_skill_ids = fields.Many2many(
         comodel_name="hr.skill",
-        string="Matching Skills",
+        string="Matching Factors",
         compute="_compute_matching_skill_ids",
     )
     missing_skill_ids = fields.Many2many(
         comodel_name="hr.skill",
-        string="Missing Skills",
+        string="Missing Factors",
         compute="_compute_matching_skill_ids",
     )
     matching_score = fields.Integer(string="Matching Score", compute="_compute_matching_skill_ids")
