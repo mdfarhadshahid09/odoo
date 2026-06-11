@@ -945,7 +945,7 @@
     </record>
 
     <record id="payment_method_cetelem" model="payment.method">
-        <field name="name">Cetelem 3x/4x</field>
+        <field name="name">Cetelem 3x-4x</field>
         <field name="code">cetelem</field>
         <field name="sequence">1000</field>
         <field name="active">False</field>
@@ -954,15 +954,13 @@
         <field name="support_express_checkout">False</field>
         <field name="support_manual_capture">none</field>
         <field name="support_refund">none</field>
-        <field name="supported_country_ids"
-               eval="[Command.set([
-                         ref('base.fr'),
-                     ])]"
+        <field
+            name="supported_country_ids"
+            eval="[Command.set([ref('base.fr')])]"
         />
-        <field name="supported_currency_ids"
-               eval="[Command.set([
-                         ref('base.EUR'),
-                     ])]"
+        <field
+            name="supported_currency_ids"
+            eval="[Command.set([ref('base.EUR')])]"
         />
     </record>
 
@@ -1474,15 +1472,13 @@
         <field name="support_express_checkout">False</field>
         <field name="support_manual_capture">none</field>
         <field name="support_refund">none</field>
-        <field name="supported_country_ids"
-               eval="[Command.set([
-                         ref('base.fr'),
-                     ])]"
+        <field
+            name="supported_country_ids"
+            eval="[Command.set([ref('base.fr')])]"
         />
-        <field name="supported_currency_ids"
-               eval="[Command.set([
-                         ref('base.EUR'),
-                     ])]"
+        <field
+            name="supported_currency_ids"
+            eval="[Command.set([ref('base.EUR')])]"
         />
     </record>
 
@@ -2333,9 +2329,9 @@
         <field name="supported_currency_ids" eval="[Command.set([ref('base.OMR')])]" />
     </record>
 
-    <record id="payment_method_oney_3x-4x" model="payment.method">
+    <record id="payment_method_oney" model="payment.method">
         <field name="name">Oney 3x-4x</field>
-        <field name="code">oney_3x-4x</field>
+        <field name="code">oney</field>
         <field name="sequence">1000</field>
         <field name="active">False</field>
         <field name="image" type="bytes" file="payment/static/img/oney_3x-4x.png"/>
@@ -2343,8 +2339,9 @@
         <field name="support_express_checkout">False</field>
         <field name="support_manual_capture">none</field>
         <field name="support_refund">none</field>
-        <field name="supported_country_ids"
-               eval="[Command.set([
+        <field
+            name="supported_country_ids"
+            eval="[Command.set([
                         ref('base.be'),
                         ref('base.de'),
                         ref('base.es'),
@@ -2356,8 +2353,9 @@
                         ref('base.ro'),
                     ])]"
         />
-        <field name="supported_currency_ids"
-               eval="[Command.set([
+        <field
+            name="supported_currency_ids"
+            eval="[Command.set([
                         ref('base.EUR'),
                         ref('base.HUF'),
                         ref('base.RON'),
@@ -2375,15 +2373,13 @@
         <field name="support_express_checkout">False</field>
         <field name="support_manual_capture">none</field>
         <field name="support_refund">none</field>
-        <field name="supported_country_ids"
-               eval="[Command.set([
-                         ref('base.fr'),
-                     ])]"
+        <field
+            name="supported_country_ids"
+            eval="[Command.set([ref('base.fr')])]"
         />
-        <field name="supported_currency_ids"
-               eval="[Command.set([
-                         ref('base.EUR'),
-                     ])]"
+        <field
+            name="supported_currency_ids"
+            eval="[Command.set([ref('base.EUR')])]"
         />
     </record>
 

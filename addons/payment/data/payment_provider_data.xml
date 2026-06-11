@@ -516,7 +516,7 @@
                          ref('payment.payment_method_klarna'),
                          ref('payment.payment_method_mbway'),
                          ref('payment.payment_method_multibanco'),
-                         ref('payment.payment_method_oney_3x-4x'),
+                         ref('payment.payment_method_oney'),
                          ref('payment.payment_method_oney_financement_long'),
                          ref('payment.payment_method_p24'),
                          ref('payment.payment_method_paypal'),
