@@ -152,7 +152,7 @@ class TestPdpMessage(TestL10nFrPdpCommon, TestAccountMoveSendCommon):
 
         wizard.sending_methods = ['peppol']
         wizard.action_send_and_print()
-        self.assertEqual(self._get_mail_message(move).preview, 'The invoice has been sent to the Peppol Access Point. The following attachments were sent with the XML:')
+        self.assertEqual(self._get_mail_message(move).preview, 'The invoice has been sent to the Approved Platform. The following attachments were sent with the XML:')
 
     def test_send_pdp_not_receiver(self):
         self.env.company.account_peppol_proxy_state = False
@@ -238,10 +238,43 @@ class TestPdpMessage(TestL10nFrPdpCommon, TestAccountMoveSendCommon):
             move,
             [{
                 'peppol_move_state': 'done',
+                'pdp_ppf_move_state': 'in_progress',
                 'peppol_message_uuid': FAKE_UUID[0],
             }],
         )
         self.assertTrue(bool(move.ubl_cii_xml_id))
+
+    def test_pdp_einvoicing_chatter_uses_final_statuses(self):
+        move = self._create_french_invoice()
+        move.action_post()
+        move.peppol_message_uuid = FAKE_UUID[0]
+        move.peppol_move_state = 'done'
+        move.pdp_ppf_move_state = 'in_progress'
+
+        edi_user = self.env['account_edi_proxy_client.user']
+        initial_messages = move.message_ids
+        chatter_values = {}
+        edi_user._pdp_collect_einvoicing_chatter(chatter_values, move, details=["Intermediate state"])
+        move.peppol_move_state = 'AB'
+        move.pdp_ppf_move_state = 'sent'
+        edi_user._pdp_collect_einvoicing_chatter(chatter_values, move, details=["Receiver accepted the document"])
+        edi_user._pdp_flush_einvoicing_chatter(chatter_values)
+
+        new_messages = move.message_ids - initial_messages
+        self.assertEqual(len(new_messages), 1)
+        self.assertIn('E-Invoicing PA Status:</strong> Received', new_messages.body)
+        self.assertIn('E-Invoicing PPF Status:</strong> Sent', new_messages.body)
+        self.assertIn('Receiver accepted the document', new_messages.body)
+        self.assertNotIn('E-Invoicing PA Status:</strong> Done', new_messages.body)
+        self.assertNotIn('E-Invoicing PPF Status:</strong> In Progress', new_messages.body)
+        self.assertNotIn('Intermediate state', new_messages.body)
+
+        initial_messages = move.message_ids
+        chatter_values = {}
+        edi_user._pdp_collect_einvoicing_chatter(chatter_values, move, details=["Receiver accepted the document"])
+        edi_user._pdp_flush_einvoicing_chatter(chatter_values)
+
+        self.assertFalse(move.message_ids - initial_messages)
 
     def test_pdp_send_invalid_edi_user(self):
         # an invalid edi user should not be able to send invoices via pdp
@@ -570,7 +603,7 @@ class TestPdpMessage(TestL10nFrPdpCommon, TestAccountMoveSendCommon):
         self.assertEqual(move.pdp_lifecycle_residual, move.amount_total)
 
         # We only sent the payment lifecycle automatically in case the Flow 1 succeeded
-        self.assertFalse(move.pdp_ppf_move_state)
+        self.assertEqual(move.pdp_ppf_move_state, 'in_progress')
         self.env.ref('l10n_fr_pdp.ir_cron_pdp_send_lifecycles').method_direct_trigger()
         self.assertFalse(move.peppol_response_ids)
 
