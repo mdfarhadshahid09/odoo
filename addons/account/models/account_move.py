@@ -98,6 +98,7 @@ class AccountMove(models.Model):
     _rec_names_search = ['name', 'partner_id.name', 'ref']
     _systray_view = 'activity'
     _mailing_enabled = True
+    _check_company_domain_parent_of = models.check_company_domain_parent_of
 
     @property
     def _sequence_monthly_regex(self):
@@ -1407,7 +1408,7 @@ class AccountMove(models.Model):
             domain = [
                 ('account_id', 'in', pay_term_lines.account_id.ids),
                 ('parent_state', '=', 'posted'),
-                *move._check_company_domain(move.company_id),
+                *move._check_company_domain_parent_of(move.company_id),
                 ('partner_id', '=', move.commercial_partner_id.id),
                 ('reconciled', '=', False),
                 '|', ('amount_residual', '!=', 0.0), ('amount_residual_currency', '!=', 0.0),
