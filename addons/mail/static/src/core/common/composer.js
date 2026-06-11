@@ -141,6 +141,10 @@ export class Composer extends Component {
         this.isMobileOS = isMobileOS();
         this.isIosPwa = isIOS() && isDisplayStandalone();
         this.store = useService("mail.store");
+        this.quickActionsRef = useRef("quick-actions");
+        this.moreActionsRef = useRef("more-actions");
+        this.extraActionsRef = useRef("extra-actions");
+        this.fileUploaderRef = useRef("file-uploader");
         this.composerActions = useComposerActions(this.composerActionsParams);
         this.EDIT_CLICK_TYPE = EDIT_CLICK_TYPE;
         this.OR_PRESS_SEND_KEYBIND = _t("or press %(send_keybind)s", {
@@ -385,7 +389,30 @@ export class Composer extends Component {
     }
 
     get composerActionsParams() {
-        return { composer: () => this.props.composer };
+        return {
+            addEmoji: (emoji) => this.addEmoji(emoji),
+            allowUpload: () => this.allowUpload,
+            areAllActionsDisabled: () => this.areAllActionsDisabled,
+            composer: () => this.props.composer,
+            dialogService: this.dialogService,
+            extraActionsRef: this.extraActionsRef,
+            fileUploaderRef: this.fileUploaderRef,
+            inChatter: () => this.env.inChatter,
+            inFrontendPortalChatter: () => this.env.inFrontendPortalChatter,
+            inDiscussApp: () => this.env.inDiscussApp,
+            isFullComposerOpen: () => this.state.isFullComposerOpen,
+            isSendButtonDisabled: () => this.isSendButtonDisabled,
+            isSmall: () => this.ui.isSmall,
+            moreActionsRef: this.moreActionsRef,
+            onClickFullComposer: () => this.onClickFullComposer(),
+            onClickInsertCannedResponse: (ev) => this.onClickInsertCannedResponse(ev),
+            quickActionsRef: this.quickActionsRef,
+            replyToMessageId: () => this.props.composer.replyToMessage?.id,
+            sendGifMessage: (body, options) => this._sendMessage(body, options),
+            sendMessage: () => this.sendMessage(),
+            showFullComposer: () => this.props.showFullComposer,
+            type: () => this.props.type,
+        };
     }
 
     /** @param {import("@mail/core/common/action").PartitionedActions} partitionedActions */
