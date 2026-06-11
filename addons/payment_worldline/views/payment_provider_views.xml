@@ -22,7 +22,7 @@
                         name="worldline_api_secret"
                         string="API Secret"
                         required="code == 'worldline' and state != 'disabled'"
-                        password="True"
+                        widget="password"
                     />
                     <field
                         name="worldline_webhook_key"
@@ -33,7 +33,7 @@
                         name="worldline_webhook_secret"
                         string="Webhook Secret"
                         required="code == 'worldline' and state != 'disabled'"
-                        password="True"
+                        widget="password"
                     />
                 </group>
             </group>

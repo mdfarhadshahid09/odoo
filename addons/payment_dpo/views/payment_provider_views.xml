@@ -17,7 +17,7 @@
                         string="Company Token"
                         name="dpo_company_token"
                         required="code == 'dpo' and state != 'disabled'"
-                        password="True"
+                        widget="password"
                     />
                 </group>
             </group>

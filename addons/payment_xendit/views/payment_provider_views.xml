@@ -17,13 +17,13 @@
                         name="xendit_secret_key"
                         string="Secret Key"
                         required="code == 'xendit' and state != 'disabled'"
-                        password="True"
+                        widget="password"
                     />
                     <field
                         name="xendit_webhook_token"
                         string="Webhook Token"
                         required="code == 'xendit' and state != 'disabled'"
-                        password="True"
+                        widget="password"
                     />
                 </group>
             </group>

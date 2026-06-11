@@ -17,13 +17,13 @@
                         string="Secure Hash Secret"
                         name="ecpay_hash_key"
                         required="code == 'ecpay' and state != 'disabled'"
-                        password="True"
+                        widget="password"
                     />
                     <field
                         string="Secure Hash IV"
                         name="ecpay_hash_iv"
                         required="code == 'ecpay' and state != 'disabled'"
-                        password="True"
+                        widget="password"
                     />
                 </group>
             </group>

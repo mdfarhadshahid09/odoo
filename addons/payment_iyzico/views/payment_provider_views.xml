@@ -17,7 +17,7 @@
                         string="Secret Key"
                         name="iyzico_key_secret"
                         required="code == 'iyzico' and state != 'disabled'"
-                        password="True"
+                        widget="password"
                     />
                 </group>
             </group>

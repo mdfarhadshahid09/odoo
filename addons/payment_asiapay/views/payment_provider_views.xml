@@ -14,10 +14,12 @@
                     <field name="asiapay_merchant_id"
                            string="Merchant ID"
                            required="code == 'asiapay' and state != 'disabled'"/>
-                    <field name="asiapay_secure_hash_secret"
-                           string="Secure Hash Secret"
-                           required="code == 'asiapay' and state != 'disabled'"
-                           password="True"/>
+                    <field
+                        name="asiapay_secure_hash_secret"
+                        string="Secure Hash Secret"
+                        required="code == 'asiapay' and state != 'disabled'"
+                        widget="password"
+                    />
                     <field name="asiapay_secure_hash_function"
                            string="Secure Hash Function"
                            required="code == 'asiapay' and state != 'disabled'"

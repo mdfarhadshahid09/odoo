@@ -17,20 +17,20 @@
                     <field
                         name="paymob_hmac_key"
                         string="HMAC Key"
-                        password="True"
                         required="code == 'paymob' and state != 'disabled'"
+                        widget="password"
                     />
                     <field
                         name="paymob_api_key"
                         string="API Key"
-                        password="True"
                         required="code == 'paymob' and state != 'disabled'"
+                        widget="password"
                     />
                     <field
                         name="paymob_secret_key"
                         string="Secret Key"
-                        password="True"
                         required="code == 'paymob' and state != 'disabled'"
+                        widget="password"
                     />
                     <field
                         name="paymob_public_key"

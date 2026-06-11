@@ -22,7 +22,7 @@
                         string="Secret Key"
                         name="redsys_secret_key"
                         required="code == 'redsys' and state != 'disabled'"
-                        password="True"
+                        widget="password"
                     />
                 </group>
             </group>
