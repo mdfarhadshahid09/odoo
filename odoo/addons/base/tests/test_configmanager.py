@@ -1,4 +1,10 @@
+<<<<<<< d0033c26d2e3914e43ddb661f02ed20f6bb253e9
 import os
+||||||| 0b2ff6d2156a26a73c88e7e970a4dffded1dfb17
+=======
+import os
+import textwrap
+>>>>>>> 6525e55c56920852882e61fbd92f6c9dfbdf51e6
 import unittest
 from unittest.mock import call, patch
 
@@ -740,3 +746,22 @@ class TestConfigManager(TransactionCase):
             _, options = self.parse_reset(['--db_replica_host', '', '--dev', 'replica'])
         self.assertIsNone(options['db_replica_host'])
         self.assertEqual(options['dev_mode'], ['replica'])
+
+    def test_14_persist_bin_path(self):
+        with file_open_temporary_directory(self.env) as temp_dir:
+            config_path = os.path.join(temp_dir, 'bin_path.conf')
+            # regular open, cause file_open can't create new files
+            with open(config_path, 'w', encoding='utf-8') as config_file:
+                config_file.write('[options]\nbin_path = /tmp\n')
+            self.config._parse_config(['--config', config_path, '--save'])
+            with file_open(config_path, 'r', env=self.env) as config_file:
+                config = config_file.read()
+
+        # it exported much more than only "bin_path", so search for it
+        for line in config.splitlines():
+            if line.startswith('bin_path'):
+                self.assertEqual(line, 'bin_path = /tmp')
+                break
+        else:
+            e = "bin_path should had been re-exported:\n"
+            self.fail(e + textwrap.indent(config, '    '))
