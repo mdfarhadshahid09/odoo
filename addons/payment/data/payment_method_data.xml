@@ -1425,7 +1425,7 @@
         <field name="code">ideal</field>
         <field name="sequence">1000</field>
         <field name="active">False</field>
-        <field name="image" type="bytes" file="payment/static/img/ideal_wero.png"/>
+        <field name="image" type="bytes" file="payment/static/img/ideal.png"/>
         <field name="support_tokenization">False</field>
         <field name="support_express_checkout">False</field>
         <field name="support_manual_capture">none</field>
@@ -2604,6 +2604,18 @@
         <field name="support_refund">partial</field>
     </record>
 
+    <record id="payment_method_paypal_paylater" model="payment.method">
+        <field name="name">Pay Later by Paypal</field>
+        <field name="code">paypal_paylater</field>
+        <field name="sequence">20</field>
+        <field name="active">False</field>
+        <field name="image" type="bytes" file="payment/static/img/paypal_paylater.png"/>
+        <field name="support_tokenization">False</field>
+        <field name="support_express_checkout">False</field>
+        <field name="support_manual_capture">partial</field>
+        <field name="support_refund">partial</field>
+    </record>
+
     <record id="payment_method_paysafecard" model="payment.method">
         <field name="name">PaySafeCard</field>
         <field name="code">paysafecard</field>
@@ -3560,7 +3572,6 @@
                          ref('base.SEK'),
                          ref('base.NOK'),
                          ref('base.EUR'),
-                         ref('base.CZK'),
                      ])]"
         />
     </record>
