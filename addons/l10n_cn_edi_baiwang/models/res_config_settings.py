@@ -161,7 +161,7 @@ class ResConfigSettings(models.TransientModel):
         if not proxy_user:
             raise UserError(self.env._(
                 "Baiwang proxy user is not registered for this company. "
-                "Please click 'Register Proxy User' first."
+                "Please click 'Register Proxy User' first.",
             ))
 
         params = {'tax_no': company.vat}

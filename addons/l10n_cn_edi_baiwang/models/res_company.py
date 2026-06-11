@@ -55,7 +55,7 @@ class ResCompany(models.Model):
     def _compute_l10n_cn_baiwang_proxy_user_id(self):
         for company in self:
             company.l10n_cn_baiwang_proxy_user_id = company.account_edi_proxy_client_ids.filtered(
-                lambda user: user.proxy_type == 'l10n_cn_edi_baiwang' and user.edi_mode == company.l10n_cn_edi_mode
+                lambda user: user.proxy_type == 'l10n_cn_edi_baiwang' and user.edi_mode == company.l10n_cn_edi_mode,
             )[:1]
 
     def _l10n_cn_baiwang_create_proxy_user(self):

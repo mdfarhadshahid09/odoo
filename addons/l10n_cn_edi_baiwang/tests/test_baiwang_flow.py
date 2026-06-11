@@ -37,8 +37,24 @@ class TestL10nCnBaiwangFlow(TestAccountMoveSendCommon):
         invoice.action_post()
         return invoice
 
+    def _create_baiwang_proxy_user(self, suffix='default'):
+        company = self.company_data['company']
+        private_key = self.env['certificate.key']._generate_rsa_private_key(company, name=f'baiwang_test_proxy_key_{suffix}')
+        proxy_user = self.env['account_edi_proxy_client.user'].create({
+            'id_client': f'baiwang-test-client-{suffix}',
+            'company_id': company.id,
+            'edi_identification': company.vat,
+            'private_key_id': private_key.id,
+            'proxy_type': 'l10n_cn_edi_baiwang',
+            'edi_mode': company.l10n_cn_edi_mode,
+            'refresh_token': 'ZGVtbw==',
+        })
+        company._compute_l10n_cn_baiwang_proxy_user_id()
+        return proxy_user
+
     def test_01_offline_issue_does_not_mark_failed(self):
         invoice = self._create_posted_invoice()
+        self._create_baiwang_proxy_user('issue-offline')
 
         with patch(
             'odoo.addons.l10n_cn_edi_baiwang.models.account_move.BaiwangClient.ensure_connection',
@@ -70,16 +86,19 @@ class TestL10nCnBaiwangFlow(TestAccountMoveSendCommon):
         self.assertEqual(wizard.new_move_ids.move_type, 'out_refund')
         self.assertEqual(wizard.new_move_ids.l10n_cn_baiwang_red_form_type, '02')
 
-    def test_03_call_api_blocks_when_connectivity_check_fails(self):
-        client = BaiwangClient(self.company_data['company'])
+    def test_03_call_api_routes_through_proxy_wrapper(self):
+        company = self.company_data['company']
+        self._create_baiwang_proxy_user('call-api')
+        client = BaiwangClient(company)
 
-        with patch.object(client, 'ensure_connection', side_effect=UserError('No network')), patch.object(
-            client,
-            '_get_token',
-            side_effect=AssertionError('_get_token should not be called when offline'),
-        ):
-            with self.assertRaisesRegex(UserError, 'No network'):
-                client.call_api('baiwang.output.invoice.query', body={}, version='6.0')
+        with patch(
+            'odoo.addons.l10n_cn_edi_baiwang.models.account_edi_proxy_user.AccountEdiProxyClientUser._l10n_cn_baiwang_call_api',
+            return_value={'success': True, 'response': {'success': True}},
+        ) as proxy_call:
+            result = client.call_api('baiwang.output.invoice.query', body={'foo': 'bar'}, version='6.0')
+
+        self.assertEqual(result, {'success': True})
+        self.assertTrue(proxy_call.called)
 
     def test_04_subscribe_action_uses_iap_callback_url(self):
         company = self.company_data['company']
@@ -96,35 +115,16 @@ class TestL10nCnBaiwangFlow(TestAccountMoveSendCommon):
         self.assertIn('/l10n_cn_edi_baiwang/callback/order_complete', query['callbackUrl'][0])
         self.assertIn('requestId=', query['callbackUrl'][0])
 
-    def test_05_sync_registration_status_updates_company(self):
+    def test_05_sync_registration_status_requires_proxy_user(self):
         company = self.company_data['company']
         settings = self.env['res.config.settings'].create({'company_id': company.id})
 
-        with patch(
-            'odoo.addons.l10n_cn_edi_baiwang.models.res_config_settings.iap_tools.iap_jsonrpc',
-            return_value={
-                'success': True,
-                'subscription_status': 'authorized',
-                'org_auth_code': 'org-from-iap',
-            },
-        ):
+        with self.assertRaisesRegex(UserError, 'Register Proxy User'):
             settings.action_l10n_cn_baiwang_sync_registration_status()
 
-        self.assertEqual(company.l10n_cn_baiwang_subscription_status, 'authorized')
-        self.assertEqual(company.l10n_cn_baiwang_org_auth_code, 'org-from-iap')
-
-    def test_06_sync_registration_status_uses_proxy_user_when_available(self):
+    def test_06_sync_registration_status_updates_company_when_proxy_available(self):
         company = self.company_data['company']
-        private_key = self.env['certificate.key']._generate_rsa_private_key(company, name='baiwang_test_proxy_key')
-        self.env['account_edi_proxy_client.user'].create({
-            'id_client': 'baiwang-test-client',
-            'company_id': company.id,
-            'edi_identification': company.vat,
-            'private_key_id': private_key.id,
-            'proxy_type': 'l10n_cn_edi_baiwang',
-            'edi_mode': company.l10n_cn_edi_mode,
-            'refresh_token': 'ZGVtbw==',
-        })
+        self._create_baiwang_proxy_user('sync')
         settings = self.env['res.config.settings'].create({'company_id': company.id})
 
         with patch(
@@ -134,13 +134,10 @@ class TestL10nCnBaiwangFlow(TestAccountMoveSendCommon):
                 'subscription_status': 'authorized',
                 'org_auth_code': 'org-from-proxy',
             },
-        ) as proxy_call, patch(
-            'odoo.addons.l10n_cn_edi_baiwang.models.res_config_settings.iap_tools.iap_jsonrpc',
-        ) as iap_jsonrpc:
+        ) as proxy_call:
             settings.action_l10n_cn_baiwang_sync_registration_status()
 
         self.assertTrue(proxy_call.called)
-        self.assertFalse(iap_jsonrpc.called)
         self.assertEqual(company.l10n_cn_baiwang_subscription_status, 'authorized')
         self.assertEqual(company.l10n_cn_baiwang_org_auth_code, 'org-from-proxy')
 
@@ -162,3 +159,31 @@ class TestL10nCnBaiwangFlow(TestAccountMoveSendCommon):
         self.assertEqual(credit_note.state, 'draft')
         self.assertTrue(credit_note.l10n_cn_baiwang_red_form_required)
 
+    def test_08_fetch_tax_code_requires_proxy_user(self):
+        product = self.product_a.product_tmpl_id
+
+        with self.assertRaisesRegex(UserError, 'Register Proxy User'):
+            product.action_fetch_baiwang_tax_code()
+
+    def test_09_send_print_registers_and_uses_baiwang_extra_edi(self):
+        invoice = self._create_posted_invoice()
+        self._create_baiwang_proxy_user('send-print')
+        send_model = self.env['account.move.send']
+
+        all_extra_edis = send_model._get_all_extra_edis()
+        self.assertIn('cn_baiwang', all_extra_edis)
+        self.assertTrue(all_extra_edis['cn_baiwang']['is_applicable'](invoice))
+
+        invoices_data = {
+            invoice: {
+                'extra_edis': {'cn_baiwang'},
+            },
+        }
+        with patch.object(type(invoice), '_l10n_cn_baiwang_issue_invoice', return_value='Proxy error'):
+            send_model._call_web_service_before_invoice_pdf_render(invoices_data)
+
+        self.assertIn('error', invoices_data[invoice])
+        self.assertIn('Proxy error', invoices_data[invoice]['error']['errors'])
+
+    def test_10_red_form_status_cron_handles_empty_queue(self):
+        self.env['l10n_cn_edi.document']._cron_check_red_form_status()

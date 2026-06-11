@@ -108,7 +108,7 @@ class AccountMove(models.Model):
                 and move.move_type == 'out_refund'
                 and move.state == 'draft'
                 and original_move
-                and original_move.l10n_cn_baiwang_invoice_no
+                and original_move.l10n_cn_baiwang_invoice_no,
             )
 
     @api.depends('invoice_date', 'l10n_cn_baiwang_invoice_date', 'l10n_cn_baiwang_invoice_no')
@@ -249,7 +249,6 @@ class AccountMove(models.Model):
             invoice_data['buyerAddress'] = buyer_address
         if self.partner_id.phone:
             invoice_data['buyerPhone'] = self.partner_id.phone
-
 
         return invoice_data
 

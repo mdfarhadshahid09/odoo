@@ -11,9 +11,7 @@ talks to Baiwang without the proxy layer (see _legacy_direct_call comments).
 """
 
 import logging
-from typing import Optional
 
-from odoo import fields
 from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)
@@ -45,7 +43,7 @@ class BaiwangClient:
         if not self.proxy_user:
             raise UserError(
                 "Baiwang proxy user is not registered for this company. "
-                "Please register it in Settings → Accounting → China Electronic Invoicing."
+                "Please register it in Settings → Accounting → China Electronic Invoicing.",
             )
 
     # --- Public Business API Methods (via proxy) ---
@@ -64,7 +62,7 @@ class BaiwangClient:
         result = self.proxy_user._l10n_cn_baiwang_issue_invoice(self.company, invoice_data)
         if not result.get('success'):
             raise UserError(
-                f"Baiwang invoice issuance failed: {result.get('error', 'Unknown error')}"
+                f"Baiwang invoice issuance failed: {result.get('error', 'Unknown error')}",
             )
         return result.get('response', {})
 
@@ -74,7 +72,7 @@ class BaiwangClient:
         result = self.proxy_user._l10n_cn_baiwang_query_invoice(self.company, query_data)
         if not result.get('success'):
             raise UserError(
-                f"Baiwang invoice query failed: {result.get('error', 'Unknown error')}"
+                f"Baiwang invoice query failed: {result.get('error', 'Unknown error')}",
             )
         return result.get('response', {})
 
@@ -92,7 +90,7 @@ class BaiwangClient:
         result = self.proxy_user._l10n_cn_baiwang_submit_red_form(self.company, red_form_data)
         if not result.get('success'):
             raise UserError(
-                f"Baiwang red form submission failed: {result.get('error', 'Unknown error')}"
+                f"Baiwang red form submission failed: {result.get('error', 'Unknown error')}",
             )
         return result.get('response', {})
 
@@ -110,21 +108,21 @@ class BaiwangClient:
         """
         self._ensure_proxy_user()
         result = self.proxy_user._l10n_cn_baiwang_operate_red_form(
-            self.company, red_confirm_uuid, red_confirm_no, confirm_type
+            self.company, red_confirm_uuid, red_confirm_no, confirm_type,
         )
         if not result.get('success'):
             raise UserError(
-                f"Baiwang red form operation failed: {result.get('error', 'Unknown error')}"
+                f"Baiwang red form operation failed: {result.get('error', 'Unknown error')}",
             )
         return result.get('response', {})
 
-    def query_red_form_list(self, filters: Optional[dict] = None):
+    def query_red_form_list(self, filters: dict | None = None):
         """Query red confirmation form list (v7.0, flat body)."""
         self._ensure_proxy_user()
         result = self.proxy_user._l10n_cn_baiwang_poll_red_form_list(self.company, filters)
         if not result.get('success'):
             raise UserError(
-                f"Baiwang red form list query failed: {result.get('error', 'Unknown error')}"
+                f"Baiwang red form list query failed: {result.get('error', 'Unknown error')}",
             )
         return result.get('response', {})
 
@@ -134,7 +132,7 @@ class BaiwangClient:
         result = self.proxy_user._l10n_cn_baiwang_query_red_form(self.company, red_confirm_uuid)
         if not result.get('success'):
             raise UserError(
-                f"Baiwang red form detail query failed: {result.get('error', 'Unknown error')}"
+                f"Baiwang red form detail query failed: {result.get('error', 'Unknown error')}",
             )
         return result.get('response', {})
 

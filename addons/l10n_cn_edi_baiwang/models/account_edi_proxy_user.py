@@ -129,4 +129,3 @@ class AccountEdiProxyClientUser(models.Model):
             'environment': company.l10n_cn_edi_mode or 'test',
         }
         return self._l10n_cn_baiwang_contact_proxy('api/l10n_cn_edi_baiwang/1/operate_red_form', params)
-
