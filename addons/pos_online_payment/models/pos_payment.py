@@ -32,8 +32,6 @@ class PosPayment(models.Model):
                     raise UserError(_("Cannot create a POS online payment without an accounting payment."))
                 else:
                     online_account_payments_to_check_id.update(oaps_id)
-            elif any(oaps_id):
-                raise UserError(_("Cannot create a POS payment with a not online payment method and an online accounting payment."))
 
         if online_account_payments_to_check_id:
             valid_oap_amount = self.env['account.payment'].search_count([('id', 'in', list(online_account_payments_to_check_id))])

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pos_payment_method_view_form_inherit_pos_sale" model="ir.ui.view">
+        <field name="name">pos.payment.method.form.inherit.pos.sale</field>
+        <field name="model">pos.payment.method</field>
+        <field name="inherit_id" ref="point_of_sale.pos_payment_method_view_form"/>
+        <field name="arch" type="xml">
+            <field name="split_transactions" position="before">
+                <field name="use_sale_order_payment"/>
+            </field>
+            <field name="split_transactions" position="attributes">
+                <attribute name="invisible" add="use_sale_order_payment" separator=" or "/>
+            </field>
+            <field name="payment_method_type" position="attributes">
+                <attribute name="invisible" add="use_sale_order_payment" separator=" or "/>
+            </field>
+            <field name="qr_code_method" position="attributes">
+                <attribute name="invisible" add="use_sale_order_payment" separator=" or "/>
+            </field>
+            <field name="journal_id" position="attributes">
+                <attribute name="invisible" add="use_sale_order_payment" separator=" or "/>
+            </field>
+            <field name="receivable_account_id" position="attributes">
+                <attribute name="invisible" add="use_sale_order_payment" separator=" or "/>
+            </field>
+        </field>
+    </record>
+    <record id="pos_sale_online_payment_method_view_form" model="ir.ui.view">
+        <field name="name">pos.online.payment.method.form.inherit.pos.sale</field>
+        <field name="model">pos.payment.method</field>
+        <field name="inherit_id" ref="pos_online_payment.pos_payment_method_view_form_inherit_pos_online_payment"/>
+        <field name="arch" type="xml">
+            <field name="is_online_payment" position="attributes">
+                <attribute name="invisible" add="use_sale_order_payment" separator=" or "/>
+            </field>
+            <field name="online_payment_provider_ids" position="attributes">
+                <attribute name="invisible" add="use_sale_order_payment" separator=" or "/>
+            </field>
+        </field>
+    </record>
+</odoo>
