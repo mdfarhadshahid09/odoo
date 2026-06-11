@@ -59,10 +59,7 @@ whenReady(() => {
                 );
             }
 
-            const webrtc = app.env.services.webrtc;
-            if (webrtc) {
-                webrtc.leave();
-            }
+            app.env.services.webrtc?.leave();
         });
         const classList = document.body.classList;
         if (localization.direction === "rtl") {

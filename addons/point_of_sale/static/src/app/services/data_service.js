@@ -507,7 +507,7 @@ export class PosData {
 
         this.ignoredSyncs = new Set();
         this._syncQueue = Promise.resolve();
-        this._mutations = {};
+        this._deletedKeys = {};
 
         this.webrtc.register("sync", (from, payload) => {
             this._syncQueue = this._syncQueue
@@ -529,34 +529,21 @@ export class PosData {
 
     // ─── Mutation tracking ────────────────────────────────────────────────────────
 
-    getMutations(model, key) {
-        return this._mutations[model]?.get(key) || {};
-    }
-
-    setMutation(model, key, field, date) {
-        this._mutations[model] ||= new Map();
-        const mutations = this._mutations[model].get(key) || {};
-        mutations[field] = date;
-        this._mutations[model].set(key, mutations);
-    }
-
-    deleteMutation(model, key) {
-        this._mutations[model] ||= new Map();
-        this._mutations[model].set(key, null);
-    }
-
     _trackMutation(model, modelKey, event, params) {
         if (event === "update") {
             const record = this.models[model].get(params.id);
-            const key = record?.[modelKey] ?? params.id;
+            if (!record) {
+                return;
+            }
             const now = Date.now();
             for (const field of params.fields) {
-                this.setMutation(model, key, field, now);
+                record._mutations[field] = now;
             }
         } else if (event === "delete") {
             const record = this.models[model].get(params.id);
             const key = record?.[modelKey] ?? params.id;
-            this.deleteMutation(model, key);
+            this._deletedKeys[model] ||= new Set();
+            this._deletedKeys[model].add(key);
         }
     }
 
@@ -577,8 +564,7 @@ export class PosData {
                 const records = ids.map((id) => {
                     const record = this.models[model].get(id);
                     const data = record ? record.serializeForIndexedDB() : { id };
-                    const key = record?.[modelKey] ?? id;
-                    return { data, meta: { mutations: this.getMutations(model, key) } };
+                    return { data, meta: { mutations: record?._mutations ?? {} } };
                 });
 
                 this.webrtc.pushMessage("sync", [{ event, model, key: modelKey, records }], {
@@ -689,8 +675,7 @@ export class PosData {
             for (const [recordKey, record] of Object.entries(records)) {
                 const { data, meta } = record;
                 const { mutations } = meta;
-                const localMutations = this.getMutations(model, recordKey);
-                if (localMutations === null) {
+                if (this._deletedKeys[model]?.has(recordKey)) {
                     continue; // record was deleted locally
                 }
 
@@ -699,7 +684,7 @@ export class PosData {
 
                 if (localRecord) {
                     for (const [field, remoteDate] of Object.entries(mutations)) {
-                        const localDate = localMutations[field];
+                        const localDate = localRecord._mutations[field];
                         if (localDate && localDate > remoteDate) {
                             finalData[field] = localRecord[field]; // local wins
                         }
