@@ -173,6 +173,8 @@ class ProductTemplate(models.Model):
     show_availability = fields.Boolean(string="Show availability Qty", default=False)
     out_of_stock_message = fields.Html(string="Out-of-Stock Message", translate=html_translate)
 
+    auto_unpublished_date = fields.Datetime(string="Auto-Unpublished Date", copy=False)
+
     # === INDEXES === #
 
     # We need gist indexes for similarity check in ecommerce fuzzy search.
@@ -295,9 +297,21 @@ class ProductTemplate(models.Model):
                     else v
                 ),
             )
-        return super().write(vals)
+
+        res = super().write(vals)
+
+        if vals.get("is_storable") or "allow_out_of_stock_order" in vals:
+            self._sync_website_published_state()
+
+        return res
 
     # === BUSINESS METHODS ===#
+
+    def _sync_website_published_state(self):
+        """Auto-unpublish/republish products based on stock availability.
+
+        Overridden in website_sale_stock where stock fields are available.
+        """
 
     def _get_website_accessory_product(self):
         domain = Domain(self.env["website"].sale_product_domain())

@@ -12,6 +12,7 @@ Then it can be made specific at the product level.
     """,
     "depends": ["website_sale", "sale_stock", "stock_delivery"],
     "data": [
+        "data/ir_cron_data.xml",
         "views/checkout_templates.xml",
         "views/delivery_form.xml",
         "views/res_config_settings_views.xml",
