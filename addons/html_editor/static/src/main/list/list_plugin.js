@@ -1153,7 +1153,7 @@ export class ListPlugin extends Plugin {
                     removeClass(node, ...classesToRemove);
 
                     if (node.style.color) {
-                        removeStyle(node, "color");
+                        this.dependencies.color.colorElement(node, color, mode);
                     }
                 }
 
