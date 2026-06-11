@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+    <record id="mail_activity_type_einvoice_to_be_sent" model="mail.activity.type">
+        <field name="name">E-Invoice</field>
+        <field name="summary">Send for E-Invoice</field>
+        <field name="icon">fa-check</field>
+        <field name="res_model">account.move</field>
+    </record>
+</odoo>
