@@ -284,4 +284,18 @@ export class MailActivity extends models.ServerModel {
         }
         return "overdue";
     }
+
+    /** @returns {number} */
+    get_activities_to_assign_count() {
+        const ResUsers = this.env["res.users"];
+        const currentUser = ResUsers._filter([["id", "=", this.env.uid]])[0];
+        const roleIds = currentUser?.role_ids ?? [];
+        if (!roleIds.length) {
+            return 0;
+        }
+        return this._filter([
+            ["user_id", "=", false],
+            ["role_id", "in", roleIds],
+        ]).length;
+    }
 }

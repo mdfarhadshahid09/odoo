@@ -123,6 +123,9 @@ class MailActivity(models.Model):
         'res.users', 'Assigned to',
         index=True, required=False, ondelete='cascade',
         compute='_compute_user_id', precompute=True, store=True, readonly=False)
+    role_id = fields.Many2one(
+        'res.role', 'Assigned Role',
+        index='btree_not_null', required=False, ondelete='set null')
     user_tz = fields.Selection(string='Timezone', related="user_id.tz", store=True)
     state = fields.Selection([
         ('overdue', 'Overdue'),
@@ -143,12 +146,12 @@ class MailActivity(models.Model):
         )""",
         'Activities have to be linked to records with a not null res_id.',
     )
-    # if no model: user_id is required (no floating activities noone can see)
-    _check_user_id_is_set_if_model = models.Constraint(
+    # if no model: a user or a role must be set (no floating activities no one can see)
+    _check_assignee_is_set_if_no_model = models.Constraint(
         """CHECK(
-            (COALESCE(res_model, '') <> '' OR user_id IS NOT NULL)
+            (COALESCE(res_model, '') <> '' OR user_id IS NOT NULL OR role_id IS NOT NULL)
         )""",
-        'Activities must be assigned if not attached to a document.',
+        'Activities must be assigned to a user or a role if not attached to a document.',
     )
 
     @api.depends('active')
@@ -221,7 +224,7 @@ class MailActivity(models.Model):
         for activity in self:
             if activity.activity_type_id.default_user_id:
                 activity.user_id = activity.activity_type_id.default_user_id
-            elif not activity.user_id:
+            elif not activity.user_id and not activity.role_id:
                 activity.user_id = self.env.user
 
     def _compute_res_access(self, operation: str):
@@ -720,6 +723,17 @@ class MailActivity(models.Model):
         date_deadline = fields.Date.to_date(date_deadline)
         self.filtered('active').date_deadline = date_deadline
 
+    @api.readonly
+    @api.model
+    def get_activities_to_assign_count(self):
+        """Activities targeting one of the current user's roles, not yet assigned to anyone."""
+        if not self.env.user.role_ids:
+            return 0
+        return self.env["mail.activity"].search_count([
+            ('user_id', '=', False),
+            ('role_id', 'in', self.env.user.role_ids.ids),
+        ])
+
     def _store_activity_fields(self, res: Store.FieldList):
         res.attr("activity_category")
         res.one("activity_type_id", ["name"])
@@ -728,6 +742,7 @@ class MailActivity(models.Model):
         res.extend(["date_deadline", "date_done", "display_name", "icon", "note"])
         res.extend(["res_id", "res_model", "state", "summary"])
         res.one("user_id", lambda res: res.one("partner_id", "_store_partner_fields"))
+        res.one("role_id", ["name"])
         res.many("attachment_ids", ["name"])
         res.many("mail_template_ids", ["name"])
 

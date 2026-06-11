@@ -413,6 +413,7 @@ class IrActionsServer(models.Model):
                 "plan_date": base_date,
                 "plan_id": self.activity_plan_id.id,
                 "plan_on_demand_user_id": self.activity_user_id.id,
+                # "plan_on_demand_role_id": # TODO
                 "activity_user_id_fname": self.activity_user_field_name,
             }).action_schedule_plan()
         elif self.activity_type_id:
