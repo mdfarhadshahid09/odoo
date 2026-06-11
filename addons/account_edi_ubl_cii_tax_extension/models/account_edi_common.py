@@ -117,8 +117,6 @@ class AccountEdiCommon(models.AbstractModel):
 
             cocontractant_note = self._get_belgian_cocontractant_note(invoice, invoice.partner_id)
             if cocontractant_note:
-                if not self._is_valid_cocontracant_tax_extension(tax):
-                    raise UserError(_("Invalid Tax Setup for Co-Contractor fiscal position. Please apply the standard co-contractor tax, or ensure your custom tax uses Reason Code 'AE' and Exemption Reason Code 'VATEX-EU-AE' "))
                 tax_exemption_reason = TAX_EXEMPTION_MAPPING.get(reason_code)
                 tax_exemption_reason = f"{tax_exemption_reason} - {cocontractant_note}" if tax_exemption_reason else cocontractant_note
             else:
@@ -130,5 +128,17 @@ class AccountEdiCommon(models.AbstractModel):
             }
         return super()._get_tax_unece_codes(invoice, tax)
 
-    def _is_valid_cocontracant_tax_extension(self, tax):
-        return not tax.amount and tax.ubl_cii_tax_category_code == "AE" and tax.ubl_cii_tax_exemption_reason_code == "VATEX_EU_AE"
+    def _is_invalid_cocontracant_tax_extension(self, tax):
+        return tax.amount_type == 'percent' and (
+            tax.amount
+            or tax.ubl_cii_tax_category_code != "AE"
+            or tax.ubl_cii_tax_exemption_reason_code != "VATEX_EU_AE"
+        )
+
+    def _export_invoice_constraints(self, invoice, vals):
+        constraints = super()._export_invoice_constraints(invoice, vals)
+        if self._get_belgian_cocontractant_note(invoice, vals['customer']):
+            if any(self._is_invalid_cocontracant_tax_extension(tax) for tax in invoice.line_ids.tax_ids):
+                constraints['PEPPOL-EN16931-P0107'] = _("Invalid Tax Setup for Co-Contractor fiscal position. Please apply the standard co-contractor tax, or ensure your custom tax uses Reason Code 'AE' and Exemption Reason Code 'VATEX-EU-AE' ")
+
+        return constraints
