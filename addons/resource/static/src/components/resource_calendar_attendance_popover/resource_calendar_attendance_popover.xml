@@ -70,7 +70,7 @@
                                                 t-if="this.isFakeRecord(record)"
                                                 tag="'button'"
                                                 class="'btn btn-sm btn-link'"
-                                                onSelected="onDelete.bind(this, record, 'following')">
+                                                onSelected="this.onDelete.bind(this, record, 'following')">
                                             This and following events
                                         </DropdownItem>
                                         <DropdownItem

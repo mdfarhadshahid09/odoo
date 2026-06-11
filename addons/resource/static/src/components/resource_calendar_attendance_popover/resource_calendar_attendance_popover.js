@@ -148,7 +148,10 @@ export class ResourceCalendarAttendancePopover extends Component {
                     this.props.close();
                     await this.props.onReload();
                 } catch (error) {
-                    return this.notification.add(_t(error.data.message), { type: "danger" });
+                    return this.notification.add(_t(error.data.message), {
+                        type: "danger",
+                        className: "o_line_clamp_10",
+                    });
                 }
             }
         });

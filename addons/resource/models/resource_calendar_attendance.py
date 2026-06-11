@@ -1,5 +1,4 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-import math
 from collections import defaultdict
 from datetime import date, timedelta
 
@@ -74,6 +73,11 @@ class ResourceCalendarAttendance(models.Model):
         "The recurrency interval should be greater than 0",
     )
 
+    _check_duration_hours = models.Constraint(
+        "CHECK(duration_hours > 0 AND duration_hours < 24)",
+        "The attendance should have a duration between 0 and 24 hours",
+    )
+
     _check_count = models.Constraint(
         "CHECK(recurrency IS NOT TRUE OR recurrency_end_type != 'times' OR recurrency_count > 0)",
         "The recurrency count should be greater than 0",
@@ -111,7 +115,7 @@ class ResourceCalendarAttendance(models.Model):
             header = self.env._("Issue on %(dayofweek)s:", dayofweek=check_date)
         else:
             header = self.env._("Issue:")
-        raise UserError(f'{header}\n{issue}')
+        raise UserError(self.env._("%(header)s\n%(issue)s", header=header, issue=issue))
 
     def _lock_calendars_for_overlap_check(self):
         """Serialize concurrent overlap checks on the same calendar.
@@ -134,25 +138,30 @@ class ResourceCalendarAttendance(models.Model):
             [tuple(calendar_ids)],
         )
 
-    def _check_attendances_variable_for_calendar(self):
-        ids_to_check = set(self.ids)
+    def _check_attendances_variable_for_calendar(self, ids_to_check):
+        # 1. SORT THE ATTENDANCES - the recurring ones become the leaves of the collision tree,
+        #    the single-date ones are grouped by their date for the last step
         recurrent_attendance_leaves = []
-        ad_hoc_attendances = defaultdict(self.browse)
+        ad_hoc_attendances = defaultdict(lambda: self.env['resource.calendar.attendance'])
         for attendance in self:
             if attendance.recurrency:
                 recurrent_attendance_leaves.append(attendance._format_attendance())
             else:
                 ad_hoc_attendances[attendance.date] |= attendance
-        # Build a collision tree for the reccurent attendances (all collisions with the new ones)
+        # 2. BUILD THE COLLISION TREE - we compare each recurring attendance with the others.
+        #    When two of them overlap, that overlap becomes a new node of the tree, which we
+        #    then compare again with the leaves. We keep going level by level until no new
+        #    overlap is found (this way overlaps between overlaps are also caught).
         collision_tree = list(recurrent_attendance_leaves)
         current_level_recurrent_attendance_nodes = list(recurrent_attendance_leaves)
         while current_level_recurrent_attendance_nodes:
+            # 2a. SAFETY STOP - too many nodes means the calendar is too complicated, we stop
             if len(collision_tree) > 1000:
                 raise UserError(self.env._("Too Complex Calendar"))
             next_level_recurrent_attendance_nodes = []
             for node_reccurency in current_level_recurrent_attendance_nodes:
                 for leaf_reccurency in recurrent_attendance_leaves:
-                    # To not compare permuations of the same collisions
+                    # 2b. compare each pair only once (not A with B and then B with A)
                     if node_reccurency['max_id'] >= leaf_reccurency['max_id']:
                         continue
                     collision = get_collision_new_rucurrency(node_reccurency, leaf_reccurency)
@@ -160,7 +169,7 @@ class ResourceCalendarAttendance(models.Model):
                         continue
                     new_period, new_date, new_excluded, new_until = collision
                     new_ids = node_reccurency['ids'] | leaf_reccurency['ids']
-                    # If new added reccurency is in the ids of this new recurrency, we check contraints
+                    # 2c. only raise an error if one of the attendances we are saving is part of this overlap
                     if not ids_to_check.isdisjoint(new_ids):
                         attendances = self.browse(new_ids)
                         attendances._check_attendance_for_date(new_date)
@@ -175,7 +184,8 @@ class ResourceCalendarAttendance(models.Model):
             collision_tree.extend(next_level_recurrent_attendance_nodes)
             current_level_recurrent_attendance_nodes = list(next_level_recurrent_attendance_nodes)
 
-        # Use the collision tree for the ad hocs attendances
+        # 3. CHECK THE AD-HOCS ATTENDANCES - for each one, go through the collision tree to
+        #    find every node that falls on that day, and check all those attendances together
         for attendance_date, attendances in ad_hoc_attendances.items():
             ids_in_conflict = set()
             for node in collision_tree:
@@ -185,55 +195,79 @@ class ResourceCalendarAttendance(models.Model):
                         ids_in_conflict.update(node['ids'])
             if ids_in_conflict or attendances:
                 attendances_to_validate = attendances | self.browse(ids_in_conflict)
-                attendances_to_validate._check_attendance_for_date(attendance_date)
+                if len(attendances_to_validate) > 1:
+                    attendances_to_validate._check_attendance_for_date(attendance_date)
 
-    def _check_attendances_fixed_for_calendar(self):
+    def _check_attendances_fixed_for_calendar(self, ids_to_check):
         dayofweek_labels = dict(self._fields['dayofweek'].get_description(self.env)['selection'])
         for dayofweek, attendances in self.grouped('dayofweek').items():
+            if ids_to_check.isdisjoint(attendances.ids):
+                continue
             formated_date = dayofweek_labels[dayofweek]
-            attendances._check_attendance_for_date(formated_date)
+            if len(attendances) > 1:
+                attendances._check_attendance_for_date(formated_date)
 
-    @api.constrains('hour_from', 'hour_to', 'duration_hours', 'duration_based', 'recurrency', 'recurrency_interval', 'recurrency_type', 'recurrency_until', 'recurrency_excluded_occurences')
+    @api.constrains('hour_from', 'hour_to', 'duration_hours', 'duration_based', 'date', 'dayofweek',
+                    'recurrency', 'recurrency_interval', 'recurrency_type', 'recurrency_until', 'recurrency_excluded_occurences')
     def _check_attendances(self):
         """Will apply the good check behavior depending on the calendar_type of each calendar"""
+        # 1. LOCK THE CALENDARS - so two transactions cannot save an overlap on the same calendar at the same time
         self._lock_calendars_for_overlap_check()
-        all_dates = [d for d in self.mapped('date') if d]
-        domain_variable = Domain.FALSE
-        if all_dates:
-            min_date = min(all_dates)
-            max_date_list = all_dates + [d.recurrency_until for d in self if d.recurrency]
-            max_date = max(max_date_list)
-            domain_variable = Domain.AND([
-                Domain('calendar_id', 'in', self.calendar_id.ids),
-                Domain('calendar_id.calendar_type', '=', 'variable'),
-                Domain.OR([
-                    Domain.AND([
-                        Domain('recurrency', '=', True),
-                        Domain('date', '<=', max_date),
-                        Domain.OR([
-                            Domain('recurrency_until', '=', False),
-                            Domain('recurrency_until', '>=', min_date),
+        domain = Domain.FALSE
+        # 2. BUILD THE SEARCH DOMAIN - for each calendar, look for every attendance that could overlap
+        #    with the ones we are saving (so we can check them all together later)
+        for calendar, attendances in self.grouped('calendar_id').items():
+            if calendar.calendar_type == "variable":
+                # for a variable calendar we want:
+                # - every single-date attendance (ad-hocs) on the same dates
+                # - every recurring attendance still active inside the dates we check
+                all_dates = attendances.mapped('date')
+                min_date = min(all_dates)
+                max_date_list = all_dates + [a.recurrency_until for a in attendances if a.recurrency]
+                max_date = max(max_date_list)
+                domain |= Domain.AND([
+                    Domain('calendar_id', '=', calendar.id),
+                    Domain.OR([
+                        Domain.AND([
+                            Domain('recurrency', '=', True),
+                            Domain('date', '<=', max_date),
+                            Domain.OR([
+                                Domain('recurrency_until', '=', False),
+                                Domain('recurrency_until', '>=', min_date),
+                            ]),
+                        ]),
+                        Domain.AND([
+                            Domain('recurrency', '=', False),
+                            Domain('date', '>=', min_date),
+                            Domain('date', '<=', max_date),
                         ]),
                     ]),
-                    Domain.AND([
-                        Domain('recurrency', '=', False),
-                        Domain('date', '>=', min_date),
-                        Domain('date', '<=', max_date),
-                    ]),
-                ]),
-            ])
-        domain_fixed = Domain.AND([
-            Domain('calendar_id', 'in', self.calendar_id.ids),
-            Domain('calendar_id.calendar_type', '=', 'fixed'),
-            Domain('dayofweek', 'in', self.mapped('dayofweek')),
-            Domain('date', '=', False),
-        ])
-        attendances_by_calendar = self.env['resource.calendar.attendance'].search(domain_variable | domain_fixed, order='id asc').grouped('calendar_id')
-        for calendar, attendances in attendances_by_calendar.items():
-            if calendar.calendar_type == "variable":
-                attendances._check_attendances_variable_for_calendar()
+                ])
             else:
-                attendances._check_attendances_fixed_for_calendar()
+                # for a fixed calendar we want every attendance on the same day of the week
+                domain |= Domain.AND([
+                    Domain('calendar_id', '=', calendar.id),
+                    Domain('dayofweek', 'in', attendances.mapped('dayofweek')),
+                    Domain('date', '=', False),
+                ])
+        # 3. FETCH THE ATTENDANCES - grouped by calendar, then run the right check on each group
+        attendances_by_calendar = self.env['resource.calendar.attendance']._read_group(
+            domain,
+            groupby=['calendar_id'],
+            aggregates=["id:recordset"],
+        )
+        ids_to_check = set(self.ids)
+        for calendar, attendances in attendances_by_calendar:
+            if calendar.calendar_type == "variable":
+                attendances._check_attendances_variable_for_calendar(ids_to_check)
+            else:
+                attendances._check_attendances_fixed_for_calendar(ids_to_check)
+
+    @api.constrains('date', 'recurrency_excluded_occurences')
+    def _check_prevent_date_on_excluded_occurences(self):
+        for attendance in self:
+            if attendance.date and fields.Date.to_string(attendance.date) in (attendance.recurrency_excluded_occurences or []):
+                raise UserError(self.env._("This date is excluded of the recurrency, to start a new one on this date you should create it from scratch"))
 
     @api.onchange('hour_from')
     def _onchange_hour_from(self):

@@ -20,6 +20,20 @@ class HrWorkEntry extends models.Model {
     display_code = fields.Char();
     color = fields.Integer();
     _records = [{ id: 1, name: "Entry 1", work_entry_type_id: 10, display_code: "A", color: 2 }];
+
+    // Mirror the server: display_code/color follow the selected work entry type.
+    // Declaring the onchange also flags work_entry_type_id with on_change="1".
+    _onChanges = {
+        work_entry_type_id(record) {
+            debugger
+            const id = Array.isArray(record.work_entry_type_id)
+                ? record.work_entry_type_id[0]
+                : record.work_entry_type_id;
+            const type = HrWorkEntryType._records.find((r) => r.id === id);
+            record.display_code = type ? type.display_code : false;
+            record.color = type ? type.color : false;
+        },
+    };
 }
 
 class HrWorkEntryType extends models.Model {
