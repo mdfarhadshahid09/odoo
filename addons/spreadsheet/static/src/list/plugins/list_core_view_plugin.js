@@ -395,7 +395,10 @@ export class ListCoreViewPlugin extends OdooCoreViewPlugin {
     getListHeaderValue(listId, path) {
         const def = this.getters.getListDefinition(listId);
         const columnDef = def.columns.find((col) => col.name === path);
-        return columnDef?.string || this.getListDataSource(listId).getListHeaderValue(path);
+        if (columnDef?.string) {
+            return { value: columnDef.string };
+        }
+        return this.getListDataSource(listId).getListHeaderValue(path);
     }
 
     /**
@@ -469,7 +472,7 @@ export class ListCoreViewPlugin extends OdooCoreViewPlugin {
                 continue;
             }
             const currentColumn = [];
-            currentColumn.push({ value: this.getListHeaderValue(listId, fieldPath) });
+            currentColumn.push(this.getListHeaderValue(listId, fieldPath));
             for (let position = 0; position < numberRecordsToLoad; position++) {
                 const cellValueAndFormat = this.getListCellValueAndFormat(
                     listId,
