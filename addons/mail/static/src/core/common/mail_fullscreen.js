@@ -20,7 +20,33 @@ export class MailFullscreen extends Component {
 
 export const fullscreenService = {
     start(env) {
-        const state = proxy({ enter, exit, id: undefined, closeOverlay: undefined });
+        const state = proxy({
+            enter,
+            exit,
+            id: undefined,
+            closeOverlay: undefined,
+            keepBrowserHeader: false,
+            onNativeExit: undefined,
+        });
+        /**
+         * Leave the browser's native fullscreen mode, if currently active.
+         *
+         * @returns {Promise<void>}
+         */
+        async function leaveBrowserFullscreen() {
+            const fullscreenElement =
+                document.webkitFullscreenElement || document.fullscreenElement;
+            if (!fullscreenElement) {
+                return;
+            }
+            if (document.exitFullscreen) {
+                await document.exitFullscreen();
+            } else if (document.mozCancelFullScreen) {
+                await document.mozCancelFullScreen();
+            } else if (document.webkitCancelFullScreen) {
+                await document.webkitCancelFullScreen();
+            }
+        }
         async function exit(id = state.id) {
             if (!id || id !== state.id) {
                 return;
@@ -28,17 +54,9 @@ export const fullscreenService = {
             state.closeOverlay?.();
             state.id = undefined;
             state.closeOverlay = undefined;
-            const fullscreenElement =
-                document.webkitFullscreenElement || document.fullscreenElement;
-            if (fullscreenElement) {
-                if (document.exitFullscreen) {
-                    await document.exitFullscreen();
-                } else if (document.mozCancelFullScreen) {
-                    await document.mozCancelFullScreen();
-                } else if (document.webkitCancelFullScreen) {
-                    await document.webkitCancelFullScreen();
-                }
-            }
+            state.keepBrowserHeader = false;
+            state.onNativeExit = undefined;
+            await leaveBrowserFullscreen();
         }
         /**
          * @param component
@@ -47,15 +65,20 @@ export const fullscreenService = {
          * @param {any} [options.id]
          * @param {boolean} [options.keepBrowserHeader] - Optional flag to specify whether to keep
          * the browser's header (address bar, tabs, etc.) visible.
+         * @param {() => void} [options.onNativeExit] - Optional callback invoked instead of
+         * `exit()` when the browser's native fullscreen mode is left (e.g. with ESC) while this
+         * overlay is active, letting the owner decide whether to close or keep the overlay.
          * @param {string} [options.rootId] - Optional root id to pass to the overlay.
          * @returns {Promise<void>}
          */
         async function enter(
             component,
-            { keepBrowserHeader = false, props, rootId, id = DEFAULT_ID } = {}
+            { keepBrowserHeader = false, onNativeExit, props, rootId, id = DEFAULT_ID } = {}
         ) {
             state.closeOverlay?.();
             state.id = id;
+            state.keepBrowserHeader = keepBrowserHeader;
+            state.onNativeExit = onNativeExit;
             state.closeOverlay = env.services.overlay.add(
                 MailFullscreen,
                 { component, props },
@@ -63,6 +86,7 @@ export const fullscreenService = {
             );
             const el = document.body;
             if (keepBrowserHeader) {
+                await leaveBrowserFullscreen();
                 return;
             }
             try {
@@ -81,7 +105,14 @@ export const fullscreenService = {
             const isFullscreen = Boolean(
                 document.webkitFullscreenElement || document.fullscreenElement
             );
-            if (!isFullscreen) {
+            // An overlay keeping the browser header is not tied to the browser fullscreen mode,
+            // so leaving that mode should not close it.
+            if (isFullscreen || state.keepBrowserHeader) {
+                return;
+            }
+            if (state.onNativeExit) {
+                state.onNativeExit();
+            } else {
                 state.exit();
             }
         });
