@@ -48,7 +48,9 @@ $o-w-rating-star-color: #FACC2E;
 
         > span.pt-1:empty,
         > .o-mail-DateSection {
-            display: none;
+            // TODO khaj remove styling for patch (aku suggestion)
+            // we should display day in the o-mail-Message-date since we hide dateSection
+            display: none !important;
         }
     }
 
@@ -58,12 +60,18 @@ $o-w-rating-star-color: #FACC2E;
 }
 
 .o-review-Message-core {
-    flex-wrap: wrap;
+    display: grid !important;
+    grid-template-columns: max-content 1fr;
 
-    > .min-w-0 {
-        flex: 1;
+    > .o-review-Message-content {
+        display: contents;
 
-        .o-mail-Message-body {
+        > *:not(.o-mail-Message-header) {
+            grid-column: span 2;
+        }
+
+        .o-mail-Message-body:not(.o-mail-Message-body-wrating) {
+            padding: 0 0 map-get($spacers, 1) !important;
             max-width: 74ch;
         }
 
@@ -77,35 +85,6 @@ $o-w-rating-star-color: #FACC2E;
                 right: 0;
             }
         }
-    }
-}
-
-.o-review-Message-sidebar {
-    flex-basis: auto;
-    margin-right: map-get($spacers, 2);
-}
-
-.o-review-richBody {
-    display: -webkit-box;
-    -webkit-line-clamp: 5;
-    line-clamp: 5;
-    -webkit-box-orient: vertical;
-    overflow: hidden !important; // override Bootstrap's overflow-x-auto !important
-
-    &.o-review-body-expanded {
-        -webkit-line-clamp: unset;
-        line-clamp: unset;
-        overflow: visible !important;
-    }
-}
-
-.o-review-show-more {
-    font-size: 0.8rem;
-    color: map-get($grays, '600');
-    text-decoration: underline;
-
-    &:hover {
-        color: $body-color;
     }
 }
 

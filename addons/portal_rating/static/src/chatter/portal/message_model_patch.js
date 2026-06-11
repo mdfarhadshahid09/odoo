@@ -3,6 +3,13 @@ import { Message } from "@mail/core/common/message_model";
 import { patch } from "@web/core/utils/patch";
 
 patch(Message.prototype, {
+    get bubbleColor() {
+        if (this.store.isRatingChatter) {
+            return undefined;
+        }
+        return super.bubbleColor;
+    },
+
     async remove() {
         if (!this.store.isRatingChatter || !this.thread || !this.rating_value) {
             return super.remove(...arguments);
