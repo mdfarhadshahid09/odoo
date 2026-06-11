@@ -70,6 +70,14 @@ export class WebRtcService {
         this._onConnectedCallback = fn;
     }
 
+    onSnapshot(fn) {
+        this._onSnapshotCallback = fn;
+    }
+
+    sendSnapshot(peerId, payload) {
+        this.connections.get(peerId)?.send({ type: "snapshot", payload });
+    }
+
     async reAnnounce() {
         await this.orm.call("pos.config", "webrtc_announce", [this.configId, this.id, this.group]);
     }
@@ -266,6 +274,9 @@ export class WebRtcService {
         switch (payload.type) {
             case "batch":
                 this._onBatch(from, payload.messages);
+                break;
+            case "snapshot":
+                this._onSnapshotCallback?.(from, payload.payload);
                 break;
             case "ping":
                 this._onPing(from);

@@ -516,10 +516,16 @@ export class PosData {
                 .then(() => this._handlePeerSync(from, payload));
         });
 
+        this.webrtc.onSnapshot((from, payload) => {
+            this._syncQueue = this._syncQueue
+                .catch(() => {})
+                .then(() => this._handleSnapshot(from, payload));
+        });
+
         this.webrtc.onPeerConnected((peerId) => {
             const payload = this._buildFullSyncPayload();
-            if (payload.length) {
-                this.webrtc.sendToPeer(peerId, [{ action: "sync", args: [payload] }]);
+            if (Object.keys(payload.records).length || Object.keys(payload.deleted).length) {
+                this.webrtc.sendSnapshot(peerId, payload);
             }
         });
 
@@ -556,18 +562,29 @@ export class PosData {
     }
 
     _buildFullSyncPayload() {
-        const payload = [];
+        const records = {};
+        const deleted = {};
+
         for (const model of this.opts.dynamicModels) {
             const modelKey = this.opts.databaseTable[model].key;
-            const records = this.models[model].getAll().map((record) => ({
-                data: record.serializeForIndexedDB(),
-                meta: { mutations: record._mutations ?? {} },
-            }));
-            if (records.length) {
-                payload.push({ event: "update", model, key: modelKey, records });
+            const modelRecords = {};
+
+            for (const record of this.models[model].getAll()) {
+                modelRecords[record[modelKey]] = {
+                    data: record.serializeForIndexedDB(),
+                    meta: { mutations: record._mutations ?? {} },
+                };
+            }
+
+            if (Object.keys(modelRecords).length) {
+                records[model] = modelRecords;
+            }
+            if (this._deletedKeys[model]?.size) {
+                deleted[model] = Array.from(this._deletedKeys[model]);
             }
         }
-        return payload;
+
+        return { records, deleted };
     }
 
     // ─── WebRTC broadcasting ──────────────────────────────────────────────────────
@@ -622,6 +639,30 @@ export class PosData {
         try {
             const { recordsByModel, deletionsByModel } = this._mergePeerSyncs(payload);
             const resolved = this._resolveConflicts(recordsByModel);
+            const preloadData = await this.preLoadData(resolved);
+            const missing = this.network.offline
+                ? preloadData
+                : await this.missingRecursive(preloadData);
+
+            this.models.connectNewData(missing, []);
+            this._applyDeletions(deletionsByModel);
+        } finally {
+            this.models.clearSyncId();
+            queueMicrotask(() => this.ignoredSyncs.delete(syncId));
+        }
+    }
+
+    async _handleSnapshot(from, { records, deleted = {} }) {
+        const syncId = this.models.generateSyncId();
+        this.ignoredSyncs.add(syncId);
+
+        try {
+            const deletionsByModel = {};
+            for (const [model, keys] of Object.entries(deleted)) {
+                deletionsByModel[model] = new Set(keys);
+            }
+
+            const resolved = this._resolveConflicts(records);
             const preloadData = await this.preLoadData(resolved);
             const missing = this.network.offline
                 ? preloadData
