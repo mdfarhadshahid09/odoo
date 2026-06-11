@@ -509,8 +509,14 @@ class AccountMove(models.Model):
         return super()._get_name_invoice_report()
 
     @api.model
-    def _l10n_in_set_base_line_tax_details(self):
+    def _l10n_in_fetch_base_line_tax_map(self):
         tax_vals_map = {}
+        gst_tags = {
+            'igst': self.env.ref('l10n_in.tax_tag_igst'),
+            'cgst': self.env.ref('l10n_in.tax_tag_cgst'),
+            'sgst': self.env.ref('l10n_in.tax_tag_sgst'),
+            'cess': self.env.ref('l10n_in.tax_tag_cess'),
+        }
         domain = [
             ('move_id', 'in', self.ids),
             ('l10n_in_gstr_section', 'in', ['sale_b2b_rcm', 'sale_b2b_regular', 'sale_b2cl',
@@ -520,12 +526,6 @@ class AccountMove(models.Model):
                                             'sale_cdnr_sez_wp', 'sale_cdnr_sez_wop', 'sale_cdnur_b2cl',
                                             'sale_cdnur_exp_wp', 'sale_cdnur_exp_wop']),
         ]
-        gst_tags = {
-            'igst': self.env.ref('l10n_in.tax_tag_igst'),
-            'cgst': self.env.ref('l10n_in.tax_tag_cgst'),
-            'sgst': self.env.ref('l10n_in.tax_tag_sgst'),
-            'cess': self.env.ref('l10n_in.tax_tag_cess'),
-        }
         tax_details_sql = self.env['account.move.line']._get_query_tax_details_from_domain(domain=domain)
         tax_details = self.env.execute_query_dict(tax_details_sql)
         # Retrieve base lines and tax lines based on tax_details
@@ -550,7 +550,11 @@ class AccountMove(models.Model):
                     if tax_type in ['igst', 'cgst', 'sgst']:
                         tax_vals_map[base_line]['rate_by_tax_tag'][tax_type] = tax_line.tax_line_id.amount
             tax_vals_map[base_line]['gst_tax_rate'] = sum(tax_vals_map[base_line]['rate_by_tax_tag'].values())
-        for base_line, tax_data in tax_vals_map.items():
+        return tax_vals_map
+
+    @api.model
+    def _l10n_in_set_base_line_tax_details(self):
+        for base_line, tax_data in self._l10n_in_fetch_base_line_tax_map().items():
             base_line.l10n_in_line_tax_rate = tax_data['gst_tax_rate']
             base_line.l10n_in_line_igst_amt = tax_data['igst']
             base_line.l10n_in_line_cgst_amt = tax_data['cgst']
