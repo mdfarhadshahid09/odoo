@@ -1,7 +1,8 @@
 import { Plugin } from "@html_editor/plugin";
+import { getCSSVariableValue, getHtmlStyle } from "@html_editor/utils/formatting";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
-import { HeaderTemplateChoice } from "./header_template_option";
+import { HeaderTemplateChoice, isHeaderBgBlurAvailable } from "./header_template_option";
 import { HeaderTopOptions } from "./header_top_options";
 import { WebsiteConfigAction } from "../../customize_website_plugin";
 
@@ -21,7 +22,7 @@ import { WebsiteConfigAction } from "../../customize_website_plugin";
 
 export class HeaderOptionPlugin extends Plugin {
     static id = "headerOption";
-    static dependencies = ["customizeWebsite", "menuDataPlugin"];
+    static dependencies = ["builderActions", "customizeWebsite", "menuDataPlugin"];
     static shared = ["getHeaderTemplates"];
 
     /** @type {import("plugins").WebsiteResources} */
@@ -42,7 +43,7 @@ export class HeaderOptionPlugin extends Plugin {
         // this button if it's empty
         are_inlines_allowed_at_root_predicates: (node) =>
             node.matches(
-                "#o_main_nav .oe_structure_solo .oe_unremovable [contenteditable='true']"
+                "#o_main_nav .oe_structure_solo .oe_unremovable [contenteditable='true']",
             ) || undefined,
         header_templates_providers: [
             () =>
@@ -99,16 +100,40 @@ export class HeaderOptionPlugin extends Plugin {
                     };
                 }),
         ],
+        on_website_colors_updated_handlers: this.cleanHeaderBlur.bind(this),
     };
 
     setup() {
         this.headerTemplates = this.getResource("header_templates_providers").flatMap((provider) =>
-            provider()
+            provider(),
         );
     }
 
     getHeaderTemplates() {
         return this.headerTemplates;
+    }
+
+    async cleanHeaderBlur({ updatedColors } = {}) {
+        const htmlStyle = getHtmlStyle(this.document);
+        const headerBlurValue = parseFloat(getCSSVariableValue("header-bg-blur", htmlStyle));
+        // Check that the blur classes are active on the header nav.
+        const headerNavEl = this.document.querySelector("#wrapwrap header > nav");
+        const hasBlurClasses =
+            headerNavEl &&
+            (headerNavEl.classList.contains("o_bg_blur_option") ||
+                headerNavEl.classList.contains("o_bg_blur_no_enhance"));
+        // If the background is no longer transparent, remove the blur.
+        if (
+            (headerBlurValue || hasBlurClasses) &&
+            !isHeaderBgBlurAvailable(htmlStyle, updatedColors)
+        ) {
+            return this.dependencies.builderActions.applyAction("websiteConfig", {
+                params: {
+                    views: ["!website.header_bg_blur", "!website.header_bg_blur_no_enhance"],
+                    vars: { "header-bg-blur": 0 },
+                },
+            });
+        }
     }
 }
 

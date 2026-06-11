@@ -19,6 +19,9 @@ class FakeMenuDataPlugin extends Plugin {
 
 describe("Navbar Contact Us button", () => {
     test("should keep the unremovable Contact Us button on paste", async () => {
+        HeaderOptionPlugin.dependencies = HeaderOptionPlugin.dependencies.filter(
+            (dp) => dp !== "builderActions"
+        );
         const { el, editor } = await setupEditor(
             `<div id="o_main_nav">
                 <div class="oe_structure oe_structure_solo o_editable">
