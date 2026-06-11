@@ -36,6 +36,7 @@ import {
     rerenderField,
     getFormCacheKey,
     getDescriptionPosition,
+    many2manyDefaultSelection,
 } from "./utils";
 import { SyncCache } from "@html_builder/utils/sync_cache";
 import { _t } from "@web/core/l10n/translation";
@@ -765,7 +766,9 @@ export class FormOptionPlugin extends Plugin {
             const type = getFieldType(fieldEl);
 
             const [optionText, checkType] = selectEl
-                ? [_t("Option List"), "exclusive_boolean"]
+                ? selectEl.multiple
+                    ? [_t("Option List"), "boolean"]
+                    : [_t("Option List"), "exclusive_boolean"]
                 : type === "selection"
                 ? [_t("Radio Button List"), "exclusive_boolean"]
                 : [_t("Checkbox List"), "boolean"];
@@ -1157,6 +1160,9 @@ export class ExistingFieldSelectTypeAction extends BuilderAction {
     apply({ editingElement: fieldEl, value, loadResult: fields }) {
         const field = getActiveField(fieldEl, { fields });
         field.type = value;
+        // Select the first record by default if none are selected for
+        // many2many_selection dropdown.
+        many2manyDefaultSelection(field);
         this.dependencies.websiteFormOption.replaceField(fieldEl, field, fields);
     }
     isApplied({ editingElement: fieldEl, value }) {
@@ -1361,6 +1367,11 @@ export class ToggleAllowEmptyAction extends BuilderAction {
         const field = getActiveField(fieldEl, { fields });
         field.allowEmpty = !field.allowEmpty;
         field.records.forEach((rec) => (rec.selected = false));
+        // Select the first record for many2many_selection dropdown so the
+        // field is never left with no selection.
+        if (!field.allowEmpty) {
+            many2manyDefaultSelection(field);
+        }
         this.dependencies.websiteFormOption.replaceField(fieldEl, field, fields);
     }
     isApplied({ editingElement: fieldEl }) {

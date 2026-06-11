@@ -613,3 +613,18 @@ export function getDescriptionPosition(fieldEl) {
             : "stacked";
     }
 }
+
+/**
+ * Ensures a `many2many_selection` field has at least one selected record.
+ *
+ * @param {Object} field The field object
+ */
+export function many2manyDefaultSelection(field) {
+    if (
+        field.type === "many2many_selection" &&
+        field.records.length &&
+        !field.records.some((rec) => rec.selected)
+    ) {
+        field.records[0].selected = true;
+    }
+}
