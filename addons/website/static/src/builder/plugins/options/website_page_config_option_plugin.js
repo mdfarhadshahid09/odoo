@@ -1,6 +1,7 @@
 import { Plugin } from "@html_editor/plugin";
 import { registry } from "@web/core/registry";
-import { rgbaToHex } from "@web/core/utils/colors";
+import { convertCSSColorToRgba, rgbaToHex } from "@web/core/utils/colors";
+import { loadImage } from "@html_editor/utils/image_processing";
 import { BuilderAction } from "@html_builder/core/builder_action";
 
 /**
@@ -84,13 +85,37 @@ export class WebsitePageConfigOptionPlugin extends Plugin {
      *
      * @param {'header' | 'breadcrumb'} type The target element type.
      * @param {String} attribute CSS property to check.
-     * @param {String} classPrefix Class prefix to match (e.g. "bg-" | "text-")
+     * @param {String | String[]} classPrefix Class prefix(es) to match (e.g.
+     * "bg-" | "text-" | "o_cc")
      * @returns {String | null} Matching class name | hex color | null.
      */
     getColorValue(type, attribute, classPrefix) {
         const el = this.getTarget(type);
-        const matchingClass = [...el.classList].find((cls) => cls.startsWith(classPrefix));
-        return matchingClass || rgbaToHex(el.style.getPropertyValue(attribute));
+        const classPrefixes = Array.isArray(classPrefix) ? classPrefix : [classPrefix];
+        const rawInlineValue = el.style.getPropertyValue(attribute).trim();
+        const inlineValue = rawInlineValue ? rgbaToHex(rawInlineValue) : null;
+        const colorCombinationClass = [...el.classList].find((cls) => /^o_cc\d+$/.test(cls));
+        if (classPrefixes.includes("o_cc")) {
+            const pageOptionName = type === "header" ? "header_color" : "breadcrumb_color";
+            const pageOptionInput = this.document.querySelector(
+                `input.o_page_option_data[name='${pageOptionName}']`
+            );
+            const savedColorCombination = pageOptionInput?.value?.match(/\bo_cc[1-5]\b/)?.[0];
+            const effectiveColorCombination = colorCombinationClass || savedColorCombination;
+            if (effectiveColorCombination?.match(/^o_cc\d+$/)) {
+                // Keep the color combination and optionally store the custom
+                // override color with it.
+                return inlineValue && inlineValue !== "#"
+                    ? `${effectiveColorCombination}|${inlineValue}`
+                    : effectiveColorCombination;
+            }
+        }
+        const matchingClass =
+            (classPrefixes.includes("o_cc") && colorCombinationClass) ||
+            [...el.classList].find((cls) =>
+                classPrefixes.some((prefix) => prefix && cls.startsWith(prefix))
+            );
+        return matchingClass || inlineValue;
     }
 
     setDirty(isPreviewing) {
@@ -114,8 +139,14 @@ export class WebsitePageConfigOptionPlugin extends Plugin {
             const headerItem = this.getVisibilityItem("header");
             Object.assign(pageOptions, {
                 header_overlay: () => headerItem === "overTheContent",
-                header_color: () => this.getColorValue("header", "background-color", "bg-"),
-                header_text_color: () => this.getColorValue("header", "color", "text-"),
+                header_color: () =>
+                    headerItem === "overTheContent"
+                        ? this.getColorValue("header", "background-color", ["o_cc", "bg-"])
+                        : null,
+                header_text_color: () =>
+                    headerItem === "overTheContent"
+                        ? this.getColorValue("header", "color", "text-")
+                        : null,
                 header_visible: () => headerItem !== "hidden",
             });
         }
@@ -191,9 +222,10 @@ export class BaseWebsitePageConfigAction extends BuilderAction {
 
     getVisibilityHandlers(type) {
         return {
-            overTheContent: () => {
+            overTheContent: (colorPreset) => {
                 this.setOverlay(type, true);
                 this.setVisible(type, false);
+                this.setColorCombination(type, colorPreset);
             },
             regular: () => {
                 this.setOverlay(type, false);
@@ -237,6 +269,261 @@ export class BaseWebsitePageConfigAction extends BuilderAction {
     }
 
     /**
+     * Find the theme preset that best matches the first section background
+     * behind the header. If the section has a background image, its header
+     * overlap area is averaged as a single color. Otherwise, the section color
+     * preset is used, with white as final fallback.
+     *
+     * @returns {Promise<string|null>} The closest color preset class.
+     */
+    async getBestContrastPreset() {
+        const wrapEl = this.document.getElementById("wrap");
+        const firstSnippetEl = wrapEl.querySelector("> section[data-snippet]");
+        if (!firstSnippetEl) {
+            return null;
+        }
+
+        const sectionRect = firstSnippetEl.getBoundingClientRect();
+        const headerRect = this.websitePageConfig.getTarget("header")?.getBoundingClientRect();
+        const sampleHeight = Math.min(sectionRect.height, headerRect.height);
+        const getImageUrl = (backgroundImage = "") => {
+            const match = backgroundImage.match(/url\((?:"([^"]+)"|'([^']+)'|([^)]*))\)/);
+            return match && (match[1] || match[2] || match[3]?.trim());
+        };
+        const parseLength = (value, reference) => {
+            if (!value || value === "auto") {
+                return null;
+            }
+            if (value.endsWith("%")) {
+                return (parseFloat(value) / 100) * reference;
+            }
+            return parseFloat(value);
+        };
+        const parsePosition = (value, reference, renderedSize, start, center, end) => {
+            if (value === start) {
+                return 0;
+            }
+            if (value === center) {
+                return (reference - renderedSize) / 2;
+            }
+            if (value === end) {
+                return reference - renderedSize;
+            }
+            if (value?.endsWith("%")) {
+                return ((reference - renderedSize) * parseFloat(value)) / 100;
+            }
+            return parseFloat(value) || 0;
+        };
+        const getBackgroundImageColor = async () => {
+            const style = getComputedStyle(firstSnippetEl);
+            const src = getImageUrl(style.backgroundImage);
+            if (!src) {
+                return null;
+            }
+            const image = await loadImage(src).catch(() => null);
+            if (!image?.naturalWidth || !image?.naturalHeight) {
+                return null;
+            }
+            const [sizeX, sizeY] = style.backgroundSize.split(",")[0].trim().split(" ");
+            let renderedWidth;
+            let renderedHeight;
+            if (sizeX === "cover" || sizeX === "contain") {
+                const ratio =
+                    sizeX === "cover"
+                        ? Math.max(
+                              sectionRect.width / image.naturalWidth,
+                              sectionRect.height / image.naturalHeight
+                          )
+                        : Math.min(
+                              sectionRect.width / image.naturalWidth,
+                              sectionRect.height / image.naturalHeight
+                          );
+                renderedWidth = image.naturalWidth * ratio;
+                renderedHeight = image.naturalHeight * ratio;
+            } else {
+                renderedWidth = parseLength(sizeX, sectionRect.width);
+                renderedHeight = parseLength(sizeY, sectionRect.height);
+                if (!renderedWidth && !renderedHeight) {
+                    renderedWidth = image.naturalWidth;
+                    renderedHeight = image.naturalHeight;
+                } else if (!renderedWidth) {
+                    renderedWidth = (renderedHeight * image.naturalWidth) / image.naturalHeight;
+                } else if (!renderedHeight) {
+                    renderedHeight = (renderedWidth * image.naturalHeight) / image.naturalWidth;
+                }
+            }
+            const [positionX = "50%", positionY = "50%"] = style.backgroundPosition
+                .split(",")[0]
+                .trim()
+                .split(" ");
+            const offsetX = parsePosition(
+                positionX,
+                sectionRect.width,
+                renderedWidth,
+                "left",
+                "center",
+                "right"
+            );
+            const offsetY = parsePosition(
+                positionY,
+                sectionRect.height,
+                renderedHeight,
+                "top",
+                "center",
+                "bottom"
+            );
+            const imageLeft = Math.max(0, -offsetX);
+            const imageTop = Math.max(0, -offsetY);
+            const imageRight = Math.min(renderedWidth, sectionRect.width - offsetX);
+            const imageBottom = Math.min(renderedHeight, sampleHeight - offsetY);
+            if (imageLeft >= imageRight || imageTop >= imageBottom) {
+                return null;
+            }
+            const sourceX = (imageLeft / renderedWidth) * image.naturalWidth;
+            const sourceY = (imageTop / renderedHeight) * image.naturalHeight;
+            const sourceWidth = ((imageRight - imageLeft) / renderedWidth) * image.naturalWidth;
+            const sourceHeight = ((imageBottom - imageTop) / renderedHeight) * image.naturalHeight;
+            const canvas = this.document.createElement("canvas");
+            canvas.width = 1;
+            canvas.height = 1;
+            const context = canvas.getContext("2d", { willReadFrequently: true });
+            try {
+                context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, 1, 1);
+                const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
+                if (!alpha) {
+                    return null;
+                }
+                const opacity = alpha / 255;
+                return {
+                    red: Math.round(red * opacity + 255 * (1 - opacity)),
+                    green: Math.round(green * opacity + 255 * (1 - opacity)),
+                    blue: Math.round(blue * opacity + 255 * (1 - opacity)),
+                };
+            } catch {
+                return null;
+            }
+        };
+
+        let backgroundColor = await getBackgroundImageColor();
+        if (!backgroundColor) {
+            const sectionPreset = this.getPresetFromClassName(firstSnippetEl.className);
+            backgroundColor = this.getPresetBackgroundColor(
+                this.getPresetNumber(sectionPreset)
+            ) || {
+                red: 255,
+                green: 255,
+                blue: 255,
+            };
+        }
+
+        let bestPreset = null;
+        let smallestDistance = Infinity;
+        for (const preset of [1, 2, 3, 4, 5]) {
+            const presetColor = this.getPresetBackgroundColor(preset);
+            if (!presetColor) {
+                continue;
+            }
+            const colorDistance =
+                (presetColor.red - backgroundColor.red) ** 2 +
+                (presetColor.green - backgroundColor.green) ** 2 +
+                (presetColor.blue - backgroundColor.blue) ** 2;
+            if (colorDistance < smallestDistance) {
+                smallestDistance = colorDistance;
+                bestPreset = `o_cc${preset}`;
+            }
+        }
+        return bestPreset;
+    }
+
+    /**
+     * @param { String } className
+     */
+    getPresetFromClassName(className = "") {
+        if (typeof className !== "string") {
+            return null;
+        }
+        const match = className.match(/\bo_cc([1-5])\b/);
+        return match ? `o_cc${match[1]}` : null;
+    }
+
+    /**
+     * @param { String } presetClass
+     */
+    getPresetNumber(presetClass = "") {
+        if (typeof presetClass !== "string") {
+            return null;
+        }
+        const match = presetClass.match(/^o_cc([1-5])$/);
+        return match ? parseInt(match[1], 10) : null;
+    }
+
+    /**
+     * @param { String } cssColor
+     */
+    getRgbColor(cssColor = "", { blendOnWhite = false } = {}) {
+        const rgba = convertCSSColorToRgba(cssColor);
+        if (!rgba || rgba.opacity <= 0) {
+            return null;
+        }
+        if (!blendOnWhite || rgba.opacity >= 100) {
+            return { red: rgba.red, green: rgba.green, blue: rgba.blue };
+        }
+        const alpha = rgba.opacity / 100;
+        return {
+            red: Math.round(rgba.red * alpha + 255 * (1 - alpha)),
+            green: Math.round(rgba.green * alpha + 255 * (1 - alpha)),
+            blue: Math.round(rgba.blue * alpha + 255 * (1 - alpha)),
+        };
+    }
+
+    /**
+     * @param { Number } presetNumber
+     */
+    getPresetBackgroundColor(presetNumber) {
+        if (!presetNumber) {
+            return null;
+        }
+        const style = getComputedStyle(this.document.documentElement);
+        let value = style.getPropertyValue(`--o-cc${presetNumber}-bg`).trim();
+        const seen = new Set();
+        while (value.startsWith("var(")) {
+            const varName = value.match(/var\((--[^),\s]+)/)?.[1];
+            if (!varName || seen.has(varName)) {
+                break;
+            }
+            seen.add(varName);
+            value = style.getPropertyValue(varName).trim();
+        }
+        return this.getRgbColor(value);
+    }
+
+    /**
+     * Set the color combination class and set the background of the element
+     * to transfarent on the given target element.
+     *
+     * @param {'header' | 'breadcrumb'} type The element type to reset.
+     * @param { String } colorPreset The color preset to apply.
+     */
+    setColorCombination(type, colorPreset) {
+        if (!colorPreset) {
+            return;
+        }
+        const el = this.websitePageConfig.getTarget(type);
+        const classes = [...el.classList].filter(
+            (cls) =>
+                cls.startsWith("bg-") ||
+                cls === "o_colored_level" ||
+                cls === "o_cc" ||
+                /^o_cc\d+$/.test(cls)
+        );
+        if (classes.length) {
+            el.classList.remove(...classes);
+        }
+        el.classList.add("o_colored_level", "o_cc", colorPreset);
+        el.style.setProperty("background-color", "rgba(0, 0, 0, 0)");
+    }
+
+    /**
      * Remove any background color class or inline style from the given
      * target element.
      *
@@ -245,7 +532,13 @@ export class BaseWebsitePageConfigAction extends BuilderAction {
     resetColor(type) {
         const el = this.websitePageConfig.getTarget(type);
         el.style.removeProperty("background-color");
-        const classes = [...el.classList].filter((cls) => cls.startsWith("bg-o-color-"));
+        const classes = [...el.classList].filter(
+            (cls) =>
+                cls.startsWith("bg-o-color-") ||
+                cls === "o_colored_level" ||
+                cls === "o_cc" ||
+                /^o_cc\d+$/.test(cls)
+        );
         if (classes.length) {
             el.classList.remove(...classes);
         }
@@ -268,11 +561,16 @@ export class BaseWebsitePageConfigAction extends BuilderAction {
 }
 export class SetWebsiteHeaderVisibilityAction extends BaseWebsitePageConfigAction {
     static id = "setWebsiteHeaderVisibility";
-    apply({ editingElement, value: headerPositionValue, isPreviewing }) {
+    async apply({ editingElement, value: headerPositionValue, isPreviewing }) {
         const lastValue = this.websitePageConfig.getVisibilityItem("header");
+        const headerEl = this.websitePageConfig.getTarget("header");
+        const colorPreset =
+            headerPositionValue === "overTheContent" ? await this.getBestContrastPreset() : null;
+        const lastColorPreset =
+            lastValue === "overTheContent" ? this.getPresetFromClassName(headerEl.className) : null;
         this.domObserver.applyCustomMutation({
-            apply: () => this.headerVisibilityHandlers[headerPositionValue](),
-            revert: () => this.headerVisibilityHandlers[lastValue](),
+            apply: () => this.headerVisibilityHandlers[headerPositionValue](colorPreset),
+            revert: () => this.headerVisibilityHandlers[lastValue](lastColorPreset),
         });
 
         this.websitePageConfig.setDirty(isPreviewing);

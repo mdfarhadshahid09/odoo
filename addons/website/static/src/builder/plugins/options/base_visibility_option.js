@@ -10,6 +10,7 @@ export class BaseVisibilityOption extends BaseOptionComponent {
         overlay: { type: String, optional: true },
         textColor: { type: String, optional: true },
         tooltip: { type: String, optional: true },
+        useThemeBackgroundTab: { type: Boolean, optional: true },
         visibilityOpt: { type: String, optional: true },
         level: { type: Number, optional: true },
     };
