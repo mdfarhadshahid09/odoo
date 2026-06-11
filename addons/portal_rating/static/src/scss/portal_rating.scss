@@ -3,11 +3,7 @@
 $o-w-rating-star-color: #FACC2E;
 
 .o_website_rating_static {
-    color: var(--WebsiteRating__star-color, currentColor);
-}
-
-.o_wsale_product_details_content_section_title {
-    --WebsiteRating__star-color: #{$o-w-rating-star-color};
+    color: currentColor;
 }
 
 .o_website_rating_card_container {
