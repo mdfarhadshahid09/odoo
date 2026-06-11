@@ -2660,7 +2660,7 @@ class MrpProduction(models.Model):
                     workorder.workcenter_id = operation.workcenter_id
                 if workorder.name != operation.name:
                     workorder.name = operation.name
-            elif workorder.operation_id and workorder.operation_id not in operations_by_id:
+            elif workorder.operation_id not in operations_by_id:
                 workorders_to_unlink |= workorder
         # Creates a workorder for each remaining operation.
         workorders_values = []
