@@ -953,8 +953,9 @@ export class HistoryPlugin extends Plugin {
         const draftMutations = this.currentStep.mutations.slice();
         const step = this.steps.at(-1);
         let applied = false;
-        // TODO ABD TODO @phoenix: selection may become obsolete, it should evolve with mutations.
-        const selectionToRestore = this.dependencies.selection.preserveSelection();
+        const serializedSelection = this.serializeSelection(
+            this.dependencies.selection.getEditableSelection()
+        );
         return () => {
             if (applied) {
                 return;
@@ -966,8 +967,7 @@ export class HistoryPlugin extends Plugin {
             // as before.
             this.applyMutations(draftMutations, { forNewStep: true });
             this.handleObserverRecords();
-            // TODO ABD TODO @phoenix: evaluate if the selection is not restorable at the desired position
-            selectionToRestore.restore();
+            this.setSerializedSelection(serializedSelection);
             this.dispatchTo("restore_savepoint_handlers");
         };
     }
