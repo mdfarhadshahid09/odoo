@@ -43,6 +43,10 @@
                                 <label for="l10n_cn_baiwang_subscription_status" class="col-lg-4 o_light_label"/>
                                 <field name="l10n_cn_baiwang_subscription_status" readonly="1"/>
                             </div>
+                            <div class="row mt8">
+                                <label for="l10n_cn_baiwang_proxy_user_id" class="col-lg-4 o_light_label"/>
+                                <field name="l10n_cn_baiwang_proxy_user_id" readonly="1"/>
+                            </div>
                             <div class="mt16" invisible="l10n_cn_baiwang_subscription_status != 'not_subscribed'">
                                 <button name="action_l10n_cn_baiwang_subscribe"
                                         type="object"
@@ -68,6 +72,11 @@
                                 <field name="l10n_cn_baiwang_org_auth_code" readonly="1"/>
                             </div>
                             <div class="mt16">
+                                <button name="action_l10n_cn_baiwang_register_proxy_user"
+                                        type="object"
+                                        string="Register Proxy User"
+                                        class="btn-secondary"
+                                        icon="fa-id-card"/>
                                 <button name="action_l10n_cn_baiwang_test_connection"
                                         type="object"
                                         string="Test Connection"

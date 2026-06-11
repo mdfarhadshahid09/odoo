@@ -91,8 +91,10 @@ class TestL10nCnBaiwangFlow(TestAccountMoveSendCommon):
         parsed = urlparse(action['url'])
         query = parse_qs(parsed.query)
         self.assertEqual(query.get('taxNo'), [company.vat])
+        self.assertTrue(query.get('requestId'))
         self.assertTrue(query.get('callbackUrl'))
         self.assertIn('/l10n_cn_edi_baiwang/callback/order_complete', query['callbackUrl'][0])
+        self.assertIn('requestId=', query['callbackUrl'][0])
 
     def test_05_sync_registration_status_updates_company(self):
         company = self.company_data['company']
@@ -111,7 +113,38 @@ class TestL10nCnBaiwangFlow(TestAccountMoveSendCommon):
         self.assertEqual(company.l10n_cn_baiwang_subscription_status, 'authorized')
         self.assertEqual(company.l10n_cn_baiwang_org_auth_code, 'org-from-iap')
 
-    def test_06_red_form_required_only_for_draft_refund_of_issued_invoice(self):
+    def test_06_sync_registration_status_uses_proxy_user_when_available(self):
+        company = self.company_data['company']
+        private_key = self.env['certificate.key']._generate_rsa_private_key(company, name='baiwang_test_proxy_key')
+        self.env['account_edi_proxy_client.user'].create({
+            'id_client': 'baiwang-test-client',
+            'company_id': company.id,
+            'edi_identification': company.vat,
+            'private_key_id': private_key.id,
+            'proxy_type': 'l10n_cn_edi_baiwang',
+            'edi_mode': company.l10n_cn_edi_mode,
+            'refresh_token': 'ZGVtbw==',
+        })
+        settings = self.env['res.config.settings'].create({'company_id': company.id})
+
+        with patch(
+            'odoo.addons.l10n_cn_edi_baiwang.models.account_edi_proxy_user.AccountEdiProxyClientUser._l10n_cn_baiwang_contact_proxy',
+            return_value={
+                'success': True,
+                'subscription_status': 'authorized',
+                'org_auth_code': 'org-from-proxy',
+            },
+        ) as proxy_call, patch(
+            'odoo.addons.l10n_cn_edi_baiwang.models.res_config_settings.iap_tools.iap_jsonrpc',
+        ) as iap_jsonrpc:
+            settings.action_l10n_cn_baiwang_sync_registration_status()
+
+        self.assertTrue(proxy_call.called)
+        self.assertFalse(iap_jsonrpc.called)
+        self.assertEqual(company.l10n_cn_baiwang_subscription_status, 'authorized')
+        self.assertEqual(company.l10n_cn_baiwang_org_auth_code, 'org-from-proxy')
+
+    def test_07_red_form_required_only_for_draft_refund_of_issued_invoice(self):
         invoice = self._create_posted_invoice()
         invoice.l10n_cn_baiwang_invoice_no = '24442000000071309399'
 

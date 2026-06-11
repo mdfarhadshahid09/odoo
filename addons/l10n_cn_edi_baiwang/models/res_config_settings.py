@@ -1,8 +1,8 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
+import uuid
 from urllib.parse import urlencode
 
 from odoo import fields, models
-from odoo.addons.iap.tools import iap_tools
 from odoo.exceptions import UserError
 
 from .baiwang_client import BaiwangClient
@@ -26,6 +26,10 @@ class ResConfigSettings(models.TransientModel):
     l10n_cn_baiwang_org_auth_code = fields.Char(related="company_id.l10n_cn_baiwang_org_auth_code", readonly=False)
     l10n_cn_baiwang_subscription_status = fields.Selection(
         related="company_id.l10n_cn_baiwang_subscription_status",
+        readonly=True,
+    )
+    l10n_cn_baiwang_proxy_user_id = fields.Many2one(
+        related='company_id.l10n_cn_baiwang_proxy_user_id',
         readonly=True,
     )
 
@@ -62,22 +66,48 @@ class ResConfigSettings(models.TransientModel):
             'view_mode': 'form',
         }
 
-    def _l10n_cn_baiwang_get_iap_callback_url(self, callback_path):
+    def _l10n_cn_baiwang_get_iap_callback_url(self, callback_path, request_id=None):
         base_url = self.env['ir.config_parameter'].sudo().get_param(
             'l10n_cn_baiwang.iap_callback_base_url',
             default='https://iap.odoo.com/l10n_cn_edi_baiwang/callback',
         ).rstrip('/')
-        return f"{base_url}{callback_path}"
+        callback_url = f"{base_url}{callback_path}"
+        if request_id:
+            callback_url = f"{callback_url}?{urlencode({'requestId': request_id})}"
+        return callback_url
 
-    def _l10n_cn_baiwang_build_external_url(self, base_url, company, callback_path):
-        callback_url = self._l10n_cn_baiwang_get_iap_callback_url(callback_path)
-        query_string = urlencode({
+    def _l10n_cn_baiwang_build_external_url(self, base_url, company, callback_path, proxy_user=False):
+        request_id = uuid.uuid4().hex
+        callback_url = self._l10n_cn_baiwang_get_iap_callback_url(callback_path, request_id=request_id)
+        query_values = {
             'taxNo': company.vat or '',
             'companyName': company.name or '',
             'callbackUrl': callback_url,
-        })
+            'requestId': request_id,
+        }
+        if proxy_user:
+            query_values['idClient'] = proxy_user.id_client
+        query_string = urlencode(query_values)
         separator = '&' if '?' in base_url else '?'
+        company.sudo().l10n_cn_baiwang_last_request_id = request_id
         return f"{base_url}{separator}{query_string}"
+
+    def action_l10n_cn_baiwang_register_proxy_user(self):
+        self.ensure_one()
+        company = self.company_id
+        if not company.vat:
+            raise UserError(self.env._("Please set the company Tax ID before registering to the Baiwang proxy."))
+        company._l10n_cn_baiwang_create_proxy_user()
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'title': self.env._("Proxy user ready"),
+                'message': self.env._("Baiwang proxy user registration is completed for this company."),
+                'type': 'success',
+                'sticky': False,
+            },
+        }
 
     def action_l10n_cn_baiwang_subscribe(self):
         self.ensure_one()
@@ -92,6 +122,7 @@ class ResConfigSettings(models.TransientModel):
             subscribe_url,
             company,
             '/l10n_cn_edi_baiwang/callback/order_complete',
+            proxy_user=company.l10n_cn_baiwang_proxy_user_id,
         )
         return {
             'type': 'ir.actions.act_url',
@@ -112,6 +143,7 @@ class ResConfigSettings(models.TransientModel):
             authorize_url,
             company,
             '/l10n_cn_edi_baiwang/callback/org_auth_code',
+            proxy_user=company.l10n_cn_baiwang_proxy_user_id,
         )
         return {
             'type': 'ir.actions.act_url',
@@ -125,13 +157,22 @@ class ResConfigSettings(models.TransientModel):
         if not company.vat:
             raise UserError(self.env._("Please set the company Tax ID before syncing registration status."))
 
-        endpoint = self.env['ir.config_parameter'].sudo().get_param(
-            'l10n_cn_baiwang.iap_registration_endpoint',
-            default='https://iap.odoo.com/api/l10n_cn_edi_baiwang/1/get_registration_state',
+        proxy_user = company.l10n_cn_baiwang_proxy_user_id
+        if not proxy_user:
+            raise UserError(self.env._(
+                "Baiwang proxy user is not registered for this company. "
+                "Please click 'Register Proxy User' first."
+            ))
+
+        params = {'tax_no': company.vat}
+        if company.l10n_cn_baiwang_last_request_id:
+            params['baiwang_request_id'] = company.l10n_cn_baiwang_last_request_id
+        response = proxy_user._l10n_cn_baiwang_contact_proxy(
+            endpoint='api/l10n_cn_edi_baiwang/1/get_registration_state',
+            params=params,
         )
-        response = iap_tools.iap_jsonrpc(endpoint, params={'tax_no': company.vat}, timeout=20)
         if not response or not response.get('success'):
-            raise UserError(self.env._("Could not sync registration status from IAP."))
+            raise UserError(self.env._("Could not sync registration status from Baiwang proxy."))
 
         values = {}
         if status := response.get('subscription_status'):
@@ -148,7 +189,7 @@ class ResConfigSettings(models.TransientModel):
             'tag': 'display_notification',
             'params': {
                 'title': self.env._("Sync complete"),
-                'message': self.env._("Registration status has been synchronized from IAP."),
+                'message': self.env._("Registration status has been synchronized from the Baiwang proxy."),
                 'type': 'success',
                 'sticky': False,
             },
