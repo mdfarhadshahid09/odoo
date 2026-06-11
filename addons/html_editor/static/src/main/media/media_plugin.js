@@ -72,11 +72,11 @@ export class MediaPlugin extends Plugin {
                 isAvailable: isHtmlContentSupported,
             },
         ],
-        toolbar_groups: withSequence(31, { id: "image_actions", namespaces: ["image", "icon"] }),
+        toolbar_groups: withSequence(32, { id: "image_replace", namespaces: ["image"] }),
         toolbar_items: [
             withSequence(40, {
                 id: "replace_image",
-                groupId: "image_actions",
+                groupId: "image_replace",
                 commandId: "replaceImage",
             }),
         ],
