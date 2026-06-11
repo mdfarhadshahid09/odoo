@@ -149,7 +149,8 @@ class PurchaseOrderLine(models.Model):
             fpos = line.order_id.fiscal_position_id or line.order_id.fiscal_position_id._get_fiscal_position(line.order_id.partner_id)
             # filter taxes by company
             taxes = line.product_id.supplier_taxes_id._filter_taxes_by_company(line.company_id)
-            line.tax_ids = fpos.map_tax(taxes)
+            # Taxes with empty fiscal_position_ids apply to every FP. Preserve those already on the line across the recompute.
+            line.tax_ids = fpos.map_tax(taxes) | line.tax_ids.filtered(lambda t: not t.fiscal_position_ids)
 
     @api.depends('discount', 'price_unit')
     def _compute_price_unit_discounted(self):

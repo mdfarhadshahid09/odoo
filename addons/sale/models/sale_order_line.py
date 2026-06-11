@@ -564,8 +564,9 @@ class SaleOrderLine(models.Model):
                 else:
                     result = fiscal_position.map_tax(taxes)
                     cached_taxes[cache_key] = result
-                # If company_id is set, always filter taxes by the company
-                line.tax_ids = result
+                # If company_id is set, always filter taxes by the company.
+                # Taxes with empty fiscal_position_ids apply to every FP. Preserve those already on the line across the recompute.
+                line.tax_ids = result | line.tax_ids.filtered(lambda t: not t.fiscal_position_ids)
 
     def _get_custom_compute_tax_cache_key(self):
         """Hook method to be able to set/get cached taxes while computing them"""
