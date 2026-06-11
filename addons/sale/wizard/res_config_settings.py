@@ -70,8 +70,8 @@ class ResConfigSettings(models.TransientModel):
     downpayment_account_active = fields.Boolean(
         related="downpayment_account_id.active", string="Down payment Account Active"
     )
-    show_sale_line_numbers = fields.Boolean(
-        string="Line Numbers", related="company_id.show_sale_line_numbers", readonly=False
+    show_sol_numbers = fields.Boolean(
+        string="Line Numbers", related="company_id.show_sol_numbers", readonly=False
     )
 
     # Modules
