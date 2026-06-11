@@ -99,6 +99,49 @@ class TestVariableResourceCalendar(TransactionCase):
         })
         self.assertEqual(len(calendar.attendance_ids), 0, "Variable calendar should not have default attendances created.")
 
+    def test_calendar_clean_fully_excluded_attendances(self):
+        recurrency, excluded_recurrency = self.env['resource.calendar.attendance'].create([
+            {
+                'calendar_id': self.variable_calendar.id,
+                'hour_from': 8,
+                'hour_to': 16,
+                'recurrency': True,
+                'recurrency_interval': 1,
+                'recurrency_type': 'days',
+                'recurrency_end_type': 'forever',
+                'date': date(2026, 1, 1),
+            },
+            {
+                'calendar_id': self.variable_calendar.id,
+                'hour_from': 17,
+                'hour_to': 20,
+                'recurrency': True,
+                'recurrency_interval': 1,
+                'recurrency_type': 'days',
+                'recurrency_end_type': 'times',
+                'recurrency_count': 5,
+                'date': date(2026, 1, 1),
+                'recurrency_excluded_occurences': ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04', '2026-01-05'],
+            },
+        ])
+
+        ad_hoc = recurrency.create_ad_hoc('2026-01-01', {'hour_from': 8, 'hour_to': 16, 'date': date(2026, 1, 1)})
+        self.assertEqual(recurrency.recurrency_excluded_occurences, ['2026-01-01'], "The first occurrence should be excluded")
+        self.assertEqual(recurrency.date, date(2026, 1, 2), "The recurrency should be moved to the next occurrence")
+
+        ad_hoc.unlink()
+        recurrency.write({'date': date(2026, 1, 1)})
+
+        new_recurrency = recurrency.create_new_recurrency('2026-01-02', {'date': date(2026, 1, 2)})
+        self.assertEqual(recurrency.recurrency_until, date(2026, 1, 1), "The original recurrency should be terminated on the day before the new recurrency starts")
+        self.assertEqual(new_recurrency.date, date(2026, 1, 2), "The new recurrency should start on the specified date")
+
+        self.variable_calendar._calendar_clean_up()
+
+        self.assertFalse(recurrency.exists(), "The original recurrency should be deleted as its no longer visible on any date.")
+        self.assertFalse(excluded_recurrency.exists(), "The excluded recurrency should be deleted as it's fully excluded and no longer visible on any date.")
+        self.assertTrue(new_recurrency.exists(), "New recurrency should not be deleted.")
+
     def setup_collision(self):
         """
         DB = Duration Based; TB = Time Based

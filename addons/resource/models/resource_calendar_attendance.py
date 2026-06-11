@@ -88,7 +88,7 @@ class ResourceCalendarAttendance(models.Model):
         self.ensure_one()
         return {
             'ids': {self.id},
-            'period': (self.recurrency_interval * 7 if self.recurrency_type == "weeks" else self.recurrency_interval) if self.recurrency else 0,
+            'period': (timedelta(**{self.recurrency_type: self.recurrency_interval}).days) if self.recurrency else 0,
             'date': self.date,
             'excluded_ocurrences': set(self.recurrency_excluded_occurences or []),
             'until': self.recurrency_until,
@@ -389,7 +389,7 @@ class ResourceCalendarAttendance(models.Model):
         if (parsed_date := parse_iso_date(date)) == self.date:
             new_date = parsed_date
             while new_date <= self.recurrency_until and new_date in [self.date] + (self.recurrency_excluded_occurences or []):
-                new_date += relativedelta(days=self.recurrency_interval if self.recurrency_type == 'days' else self.recurrency_interval * 7)
+                new_date += timedelta(**{self.recurrency_type: self.recurrency_interval})
             if new_date <= self.recurrency_until:
                 if self.recurrency_end_type == 'times':
                     self.recurrency_end_type = 'date'

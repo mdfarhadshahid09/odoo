@@ -85,9 +85,36 @@ class ResourceCalendar(models.Model):
             Or attendance without date, to unlink when the calendar will be/is variable"""
         return self.attendance_ids.filtered(lambda a: a.date if (next_calendar_type or a.calendar_id.calendar_type) == "fixed" else not a.date)
 
-    @api.autovacuum
-    def _auto_attendance_clean(self):
+    def _get_fully_excluded_attendances(self):
+        """Return recurrent variable-calendar attendances where every occurrence is excluded.
+
+        This can occur when exclude_occurence() advances self.date onto a date that is
+        already present in recurrency_excluded_occurences as a string, due to a type
+        mismatch between date objects and the ISO strings stored in the JSON field.
+        """
+        candidates = self.attendance_ids.filtered(
+            lambda a: a.recurrency and a.date
+                and fields.Date.to_string(a.date) in (a.recurrency_excluded_occurences or [])
+        )
+
+        def _all_occurrences_excluded(att):
+            if att.recurrency_end_type == 'forever':
+                return False
+            excluded = set(att.recurrency_excluded_occurences or [])
+            delta_days = timedelta(**{att.recurrency_type: att.recurrency_interval})
+            current = att.date
+            while current <= att.recurrency_until:
+                if fields.Date.to_string(current) not in excluded:
+                    return False
+                current += delta_days
+            return True
+
+        return candidates.filtered(_all_occurrences_excluded)
+
+    def _calendar_clean_up(self):
+        """Clean up attendance records that should not be kept."""
         self._get_attendances_to_unlink().unlink()
+        self._get_fully_excluded_attendances().unlink()
 
     # --------------------------------------------------
     # Compute Methods
