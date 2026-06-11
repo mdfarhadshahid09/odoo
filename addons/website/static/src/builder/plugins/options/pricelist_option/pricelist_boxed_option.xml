@@ -8,7 +8,7 @@
             actionParam="{ itemClass:'s_pricelist_boxed_item', descriptionClass: 's_pricelist_boxed_item_description', descriptionExtraClass: 'o_small-fs' }"/>
     </BuilderRow>
     <BuilderContext applyTo="'.s_pricelist_boxed_item_line'">
-        <BorderConfigurator withRoundCorner="false" withBSClass="false" label.translate="Separator" direction="'top'"/>
+        <WebsiteBorderConfigurator withRoundCorner="false" withBSClass="false" label.translate="Separator" direction="'top'"/>
     </BuilderContext>
 </t>
 

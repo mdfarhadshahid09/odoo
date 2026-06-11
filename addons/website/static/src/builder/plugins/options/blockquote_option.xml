@@ -64,7 +64,7 @@
         </BuilderRow>
     </BuilderContext>
 
-    <BorderConfigurator label.translate="Border"/>
+    <WebsiteBorderConfigurator label.translate="Border"/>
     <ShadowOption/>
 </t>
 

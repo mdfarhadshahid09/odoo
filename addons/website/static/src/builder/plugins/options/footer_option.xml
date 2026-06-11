@@ -80,7 +80,7 @@
 </t>
 
 <t t-name="website.FooterBorder">
-    <BorderConfigurator label.translate="Border"/>
+    <WebsiteBorderConfigurator label.translate="Border"/>
     <ShadowOption/>
 </t>
 
