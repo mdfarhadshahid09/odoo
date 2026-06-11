@@ -1,7 +1,7 @@
 import { Component, onWillStart, providePlugins, plugin } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import { registry } from "@web/core/registry";
-import { SubscriptionSection } from "./subscription_section";
+// import { SubscriptionSection } from "./subscription_section";
 import { PlanSection } from "./plan_section";
 import { DatabaseSection } from "./database_section";
 import { AddressSection } from "./address_section";
@@ -13,7 +13,7 @@ const { DateTime } = luxon;
 export class MySubscriptionDashboard extends Component {
     static template = "mysubscription.Dashboard";
     static components = {
-        SubscriptionSection,
+        // SubscriptionSection,
         AddressSection,
         PlanSection,
         DatabaseSection,
@@ -66,10 +66,10 @@ export class MySubscriptionDashboard extends Component {
         return configData;
     }
 
-    get showSubscriptionSection() {
-        // return this.state.hasSubscription || this.state.showSub;
-        return this.state.hasSubscription;
-    }
+    // get showSubscriptionSection() {
+    //     // return this.state.hasSubscription || this.state.showSub;
+    //     return this.state.hasSubscription;
+    // }
 
     // TODO: remove this later, it's for debug
     switchHasSubscription() {

@@ -24,18 +24,18 @@
             </div>
         </div>
 
-        <div class="row gx-5 mb-3" t-if="this.showSubscriptionCode()">
-            <DashboardBlock subtitle.translate="Subscription Code">
-                <input type="text" class="o_input w-auto mx-2 mb-2 mb-sm-0" t-ref="this.inputRef"
-                    placeholder="Paste code here"
-                    title="Your subscription code"
-                />
+        <!-- <div class="row gx-5 mb-3" t-if="this.showSubscriptionCode()"> -->
+            <!-- <DashboardBlock subtitle.translate="Subscription Code"> -->
+                <!-- <input type="text" class="o_input w-auto mx-2 mb-2 mb-sm-0" t-ref="this.inputRef" -->
+                    <!-- placeholder="Paste code here" -->
+                    <!-- title="Your subscription code" -->
+                <!-- /> -->
 
-                <t t-set-slot="content">
-                    <button class="btn btn-primary px-4 py-2" t-on-click.prevent="this.onCodeSubmit"><t t-out="this.state.buttonText"/></button>
-                </t>
-            </DashboardBlock>
-        </div>
+                <!-- <t t-set-slot="content"> -->
+                    <!-- <button class="btn btn-primary px-4 py-2" t-on-click.prevent="this.onCodeSubmit"><t t-out="this.state.buttonText"/></button> -->
+                <!-- </t> -->
+            <!-- </DashboardBlock> -->
+        <!-- </div> -->
     </t>
 
 </templates>

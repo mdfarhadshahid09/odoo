@@ -46,7 +46,6 @@ export class PlanSection extends Component {
         return {
             id: "enterprise",
             title: "Odoo Enterprise",
-            price: "???€",
             button: this.enterprisePlanButton,
             content: {
                 subtitle: "Open Source Apps +",
@@ -63,21 +62,21 @@ export class PlanSection extends Component {
         };
     }
 
-    async onCodeSubmit() {
-        const enterpriseCode = this.inputRef().value;
-        if (!enterpriseCode) {
-            return;
-        }
-        await this.subscription.submitCode(enterpriseCode);
-        if (this.subscription.lastRequestStatus === "success") {
-            console.log("SUCCESS");
-        } else {
-            console.log("NOT A SUCCESS");
-            this.state.buttonText = "Retry";
-        }
-    }
+    // async onCodeSubmit() {
+    //     const enterpriseCode = this.inputRef().value;
+    //     if (!enterpriseCode) {
+    //         return;
+    //     }
+    //     await this.subscription.submitCode(enterpriseCode);
+    //     if (this.subscription.lastRequestStatus === "success") {
+    //         console.log("SUCCESS");
+    //     } else {
+    //         console.log("NOT A SUCCESS");
+    //         this.state.buttonText = "Retry";
+    //     }
+    // }
 
-    showSubscriptionCode() {
-        return !this.dashboardState.hasSubscription;
-    }
+    // showSubscriptionCode() {
+    //     return !this.dashboardState.hasSubscription;
+    // }
 }

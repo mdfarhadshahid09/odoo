@@ -1,4 +1,4 @@
-import { Component, effect, plugin, props, types as t } from "@odoo/owl";
+import { Component, plugin, props, types as t } from "@odoo/owl";
 import { DashboardPlugin } from "../dashboard_plugin";
 
 export class PlanBox extends Component {
@@ -21,5 +21,9 @@ export class PlanBox extends Component {
 
     get showPlanButton() {
         return this.props.data.id === "community" ? this.dashboardState.hasSubscription : true;
+    }
+
+    get price() {
+        return this.props.data?.price ?? "";
     }
 }
