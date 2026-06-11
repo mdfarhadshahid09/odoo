@@ -1,5 +1,5 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-from datetime import datetime
+from datetime import datetime, time
 from collections import defaultdict
 
 from odoo import api, fields, models, _
@@ -186,8 +186,11 @@ class ProductProduct(models.Model):
 
             at_date = fields.Datetime.to_datetime(self.env.context.get('to_date'))
             if at_date:
-                at_date = at_date.replace(hour=23, minute=59, second=59)
-                products = products.with_context(at_date=at_date)
+                # When only a date is provided (no time component), normalize
+                # to end-of-day so all moves from that day are included.
+                if at_date == at_date.replace(hour=0, minute=0, second=0):
+                    at_date = datetime.combine(at_date.date(), time.max)
+                products = products.with_context(at_date=at_date, to_date=at_date)
 
             env = products.env
 

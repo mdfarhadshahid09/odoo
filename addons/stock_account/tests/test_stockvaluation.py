@@ -2247,6 +2247,46 @@ class TestStockValuation(TestStockValuationCommon):
         self.assertEqual(product.with_context(to_date=Datetime.to_string(now)).total_value, 300)
         self.assertEqual(product.with_context(to_date=Datetime.to_string(now)).avg_cost, 15)
 
+    def test_at_date_average_intraday_precision(self):
+        """
+        Verify that avg_cost and total_value are correctly computed with
+        intraday (minute-level) precision on to_date, not just day-level.
+
+        Scenario (blue chair with AVCO):
+        - Receive 10 units at 100 EUR each at 14:00
+        - Receive 10 units at 200 EUR each at 14:10
+        - At 14:05: should see 10 units, avg_cost=100, total_value=1000
+        - At 14:11: should see 20 units, avg_cost=150, total_value=3000
+        """
+        now = Datetime.now()
+        base_date = now - timedelta(days=1)
+        date_1400 = base_date.replace(hour=14, minute=0, second=0)
+        date_1405 = base_date.replace(hour=14, minute=5, second=0)
+        date_1410 = base_date.replace(hour=14, minute=10, second=0)
+        date_1411 = base_date.replace(hour=14, minute=11, second=0)
+
+        product = self.product_avco
+
+        # Receive 10 units at 100 EUR each at 14:00
+        with freeze_time(date_1400):
+            self._make_in_move(product=product, quantity=10, unit_cost=100)
+
+        # Receive 10 units at 200 EUR each at 14:10
+        with freeze_time(date_1410):
+            self._make_in_move(product=product, quantity=10, unit_cost=200)
+
+        # At 14:05: only the first receipt is visible
+        product_at_1405 = product.with_context(to_date=Datetime.to_string(date_1405))
+        self.assertEqual(product_at_1405.qty_available, 10)
+        self.assertEqual(product_at_1405.avg_cost, 100)
+        self.assertEqual(product_at_1405.total_value, 1000)
+
+        # At 14:11: both receipts are visible
+        product_at_1411 = product.with_context(to_date=Datetime.to_string(date_1411))
+        self.assertEqual(product_at_1411.qty_available, 20)
+        self.assertEqual(product_at_1411.avg_cost, 150)
+        self.assertEqual(product_at_1411.total_value, 3000)
+
     def test_forecast_report_value(self):
         """ Create a SVL for two companies using different currency, and open
         the forecast report. Checks the forecast report use the good currency to
