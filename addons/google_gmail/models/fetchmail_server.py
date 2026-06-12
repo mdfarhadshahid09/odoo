@@ -2,6 +2,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 
 class FetchmailServer(models.Model):
@@ -40,7 +41,13 @@ class FetchmailServer(models.Model):
         self.ensure_one()
         if self.server_type == 'gmail':
             auth_string = self._generate_oauth2_string(self.user, self.google_gmail_refresh_token)
-            connection.authenticate('XOAUTH2', lambda x: auth_string)
+            try:
+                connection.authenticate('XOAUTH2', lambda x: auth_string)
+            except Exception as e:
+                raise UserError(
+                    _('Gmail authentication failed for server "%s".'
+                      'Please reconnect your Gmail account.\n%s', self.name, e)
+                ) from e
             connection.select('INBOX')
         else:
             super(FetchmailServer, self)._imap_login(connection)
