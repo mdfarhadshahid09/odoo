@@ -4,6 +4,7 @@ body:has(.o_mass_mailing_fullscreen) {
     }
 }
 .o_mass_mailing_iframe_wrapper {
+
     &.o_mass_mailing_fullscreen {
         display: block !important;
         position: fixed !important;
@@ -19,6 +20,24 @@ body:has(.o_mass_mailing_fullscreen) {
             margin: auto;
         }
     }
+
+    @keyframes slideBottomToTop {
+        from { height: 0px; }
+        to { height: 50px; }
+    }
+
+    .o_mass_mailing_slide_transition_reveal {
+        bottom: 0;
+        height: 0;
+        overflow: hidden;
+    }
+
+    &:not(.o_mass_mailing_fullscreen):hover .o_mass_mailing_slide_transition_reveal {
+        animation-name: "slideBottomToTop";
+        animation-duration: 800ms;
+        animation-fill-mode: both;
+    }
+
     .o_is_mobile {
         background-image: url("/html_builder/static/img/phone.svg");
         width: fit-content;

@@ -9,7 +9,14 @@
             <div class="d-flex w-100 h-100">
                 <div class="flex-grow-1" t-att-class="{'align-self-center': this.state.isMobile}">
                     <LocalOverlayContainer localOverlay="this.overlayRef" identifier="this.env.localOverlayContainerKey"/>
-                    <div t-att-class="{ 'o_is_mobile': this.state.isMobile, 'h-100': !this.state.isMobile }">
+                    <div class="position-relative w-100" t-if="!this.props.readonly and this.props.withBuilder and !this.props.showThemeSelector and !this.props.showCodeView">
+                        <div class="position-absolute w-100 o_mass_mailing_slide_transition_reveal">
+                            <div class="position-relative d-flex justify-content-end w-100">
+                                <div class="btn btn-primary rounded-pill m-2 top-0" t-on-click="this.toggleFullScreen">Click anywhere to edit</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div t-att-class="{ 'o_is_mobile': this.state.isMobile, 'h-100': !this.state.isMobile }" style="background-color: white;">
                         <iframe t-att-sandbox="this.isBrowserSafari ? 'allow-same-origin allow-scripts' : 'allow-same-origin'"
                             t-att-scrolling="this.state.isMobile ? '' : 'no'"
                             t-att-class="{ 'd-none': this.props.showThemeSelector or this.props.showCodeView }"
@@ -18,12 +25,12 @@
                 </div>
                 <div t-if="!this.props.readonly and this.props.withBuilder and !this.props.showThemeSelector and !this.props.showCodeView">
                     <div class="position-sticky o_mass_mailing-builder_sidebar o_builder_sidebar_open"
-                        t-att-class="{ 'd-none': this.env.isSmall }" t-custom-ref="sidebarRef">
+                        t-att-class="{ 'd-none': this.env.isSmall or !this.state.showFullscreen }" t-custom-ref="sidebarRef">
                         <LazyComponent t-if="this.state.ready" Component="'mass_mailing.MassMailingBuilder'"
                             props="() => ({
                                 builderProps: this.getBuilderProps(),
                                 toggleCodeView: this.props.toggleCodeView,
-                                toggleFullScreen: () => this.toggleFullScreen(),
+                                saveAndClose: () => this.saveAndClose(),
                             })"
                             bundle="'mass_mailing.assets_builder'"/>
                     </div>

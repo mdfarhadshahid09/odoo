@@ -1,0 +1,18 @@
+<templates>
+    <t t-name="mass_mailing.DeliverancePercentPieField" t-inherit="web.PercentPieField">
+        <xpath expr="//div[hasclass('o_pie_info')]" position="replace">
+            <table class="o_pie_info">
+                <tbody>
+                    <tr>
+                        <td class="o_pie_value" t-out="this.props.record.data.sent"/>
+                        <td class="o_pie_text ps-1">sent</td>
+                    </tr>
+                    <tr t-if="this.props.record.data.failed">
+                        <td class="o_pie_value" t-out="this.props.record.data.failed"/>
+                        <td class="o_pie_text ps-1">failed</td>
+                    </tr>
+                </tbody>
+            </table>
+        </xpath>
+    </t>
+</templates>

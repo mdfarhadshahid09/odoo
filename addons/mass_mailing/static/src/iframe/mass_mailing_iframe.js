@@ -13,6 +13,7 @@ import { closestScrollableY } from "@web/core/utils/scrolling";
 import { useThrottleForAnimation } from "@web/core/utils/timing";
 import { useLayoutEffect, useRef, useSubEnv } from "@web/owl2/utils";
 import { loadGoogleFonts } from "./mass_mailing_iframe_utils";
+import { useHotkey } from "@web/core/hotkeys/hotkey_hook";
 
 const IFRAME_VALUE_SELECTOR = ".o_mass_mailing_value";
 
@@ -26,6 +27,7 @@ export class MassMailingIframe extends Component {
         config: { type: Object },
         iframeRef: { type: Function },
         iframeWrapperRef: { type: Function },
+        saveRecord: { type: Function },
         showThemeSelector: { type: Boolean, optional: true },
         showCodeView: { type: Boolean, optional: true },
         toggleCodeView: { type: Function, optional: true },
@@ -55,6 +57,7 @@ export class MassMailingIframe extends Component {
             ready: false,
         });
         this.iframeLoaded = Promise.withResolvers();
+        useHotkey("escape", () => this.saveAndClose());
         onMounted(() => {
             this.setupIframe();
         });
@@ -229,8 +232,21 @@ export class MassMailingIframe extends Component {
             this.iframeRef.el.removeAttribute("is-ready");
         });
         this.iframeRef.el.contentWindow.addEventListener("focus", this.props.onFocus.bind(this));
+        this.iframeRef.el.contentWindow.addEventListener("pointerdown", this.onPointerDown.bind(this));
         this.iframeLoaded.resolve(this.iframeRef.el);
         this.state.ready = true;
+    }
+
+    onPointerDown() {
+        if (
+            !this.state.showFullscreen &&
+            !this.props.readonly &&
+            !this.props.showThemeSelector &&
+            !this.props.showCodeView &&
+            this.props.withBuilder
+        ) {
+            this.toggleFullScreen();
+        }
     }
 
     /**
@@ -335,6 +351,13 @@ export class MassMailingIframe extends Component {
     retargetLink(link) {
         link.setAttribute("target", "_blank");
         link.setAttribute("rel", "noreferrer");
+    }
+
+    async saveAndClose() {
+        if (this.state.showFullscreen) {
+            this.toggleFullScreen();
+            await this.props.saveRecord();
+        }
     }
 
     toggleFullScreen() {
