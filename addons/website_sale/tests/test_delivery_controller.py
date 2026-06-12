@@ -30,6 +30,16 @@ class TestWebsiteSaleDeliveryController(PaymentCommon, WebsiteSaleCommon):
         with MockRequest(website.env, website=website, sale_order_id=self.empty_cart.id):
             self.Controller.shop_set_delivery_method(dm_id=self.free_delivery.id)
 
+    def test_set_pickup_location_returns_order_summary(self):
+        website = self.website.with_env(self.env)
+        self.empty_cart._set_delivery_method(self.free_delivery)
+        with MockRequest(website.env, website=website, sale_order_id=self.empty_cart.id):
+            result = self.Controller.website_sale_set_pickup_location('{}')
+        self.assertTrue(result['success'])
+        self.assertIn('amount_untaxed', result)
+        self.assertIn('amount_tax', result)
+        self.assertIn('amount_total', result)
+
     def test_available_methods(self):
         self.env['delivery.carrier'].search([]).action_archive()
         self.product_delivery_poste = self.env['product.product'].create({
