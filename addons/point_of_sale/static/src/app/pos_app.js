@@ -3,6 +3,7 @@ import { MainComponentsContainer } from "@web/core/main_components_container";
 import { Navbar } from "@point_of_sale/app/components/navbar/navbar";
 import { usePos, usePosRouter } from "@point_of_sale/app/hooks/pos_hook";
 import { Component, onMounted, useEffect } from "@odoo/owl";
+import { useService } from "@web/core/utils/hooks";
 import { useOwnDebugContext } from "@web/core/debug/debug_context";
 import { CustomerDisplayPosAdapter } from "@point_of_sale/app/customer_display/customer_display_adapter";
 import { useIdleTimer } from "./utils/use_idle_timer";
@@ -48,23 +49,41 @@ export class Chrome extends Component {
 
         onMounted(this.props.disableLoader);
 
-        const debouncedSendOrderToCustomerDisplay = debounce((pos, routerState) => {
-            this.sendOrderToCustomerDisplay(pos, routerState);
-        });
+        this.adapter = new CustomerDisplayPosAdapter(useService("webrtc"));
+
+        const debouncedSendOrderToCustomerDisplay = debounce(() =>
+            this.sendOrderToCustomerDisplay(this.pos, this.router.state)
+        );
+
         useEffect(() => {
-            debouncedSendOrderToCustomerDisplay(this.pos, this.router.state);
+            void this.router.state.current;
+            void this.pos.selectedOrderUuid;
+            debouncedSendOrderToCustomerDisplay();
         });
+
+        const customerDisplayModels = {
+            "pos.order": ["create", "update"],
+            "pos.order.line": ["create", "update", "delete"],
+            "pos.payment": ["create", "update", "delete"],
+        };
+        for (const [model, events] of Object.entries(customerDisplayModels)) {
+            for (const event of events) {
+                this.pos.models[model]?.addEventListener(
+                    event,
+                    debouncedSendOrderToCustomerDisplay
+                );
+            }
+        }
     }
 
     sendOrderToCustomerDisplay({ selectedOrder }, routerState) {
-        const adapter = new CustomerDisplayPosAdapter();
         if (routerState.current === "SaverScreen" || routerState.current === "LoginScreen") {
-            adapter.displayScreenSaver();
+            this.adapter.displayScreenSaver();
         } else if (selectedOrder) {
-            adapter.formatOrderData(selectedOrder);
+            this.adapter.formatOrderData(selectedOrder);
         }
-        adapter.setExtraData(this.getCustomerDisplayExtraData(...arguments));
-        adapter.dispatch(this.pos);
+        this.adapter.setExtraData(this.getCustomerDisplayExtraData(...arguments));
+        this.adapter.dispatch();
     }
 
     getCustomerDisplayExtraData(pos, routerState) {
