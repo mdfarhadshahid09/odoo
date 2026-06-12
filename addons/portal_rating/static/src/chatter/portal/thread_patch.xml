@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-inherit="mail.Thread.loadOlder" t-inherit-mode="extension">
+        <button position="attributes">
+            <attribute name="t-if">!this.store.isReviewChatter</attribute>
+        </button>
+        <button position="before">
+            <div t-if="this.store.isReviewChatter" class="o-portal-review-load-more d-flex align-items-center gap-2 px-2">
+                <hr class="o-discuss-separator flex-grow-1"/>
+                <button class="btn btn-light" t-on-click="this.onClickLoadOlder" t-custom-ref="load-older">Load More</button>
+                <hr class="o-discuss-separator flex-grow-1"/>
+            </div>
+        </button>
+    </t>
+</templates>

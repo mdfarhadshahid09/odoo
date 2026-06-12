@@ -4,6 +4,7 @@ import { convertBrToLineBreak } from "@mail/utils/common/format";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { rpc } from "@web/core/network/rpc";
 import { patch } from "@web/core/utils/patch";
+import { useLayoutEffect, useRef } from "@web/owl2/utils";
 
 Message.components = { ...Message.components, DropdownItem };
 
@@ -11,6 +12,18 @@ patch(Message.prototype, {
     setup() {
         super.setup(...arguments);
         this.state.editRating = false;
+        this.state.showFullBody = false;
+        this.state.isBodyClamped = false;
+        this.richBodyRef = useRef("reviewRichBody");
+        useLayoutEffect((el) => {
+            if (el) {
+                this.state.isBodyClamped = el.scrollHeight > el.clientHeight;
+            }
+        }, () => [this.richBodyRef.el]);
+    },
+
+    toggleBodyExpand() {
+        this.state.showFullBody = !this.state.showFullBody;
     },
 
     get isEditing() {
@@ -19,6 +32,16 @@ patch(Message.prototype, {
 
     get ratingValue() {
         return this.message.rating_value || this.message.rating_id?.rating;
+    },
+
+    get attClass() {
+        const classes = super.attClass;
+        if (this.env.displayRating && this.ratingValue) {
+            classes["h-100"] = true;
+            classes["mt-0"] = true;
+            classes["mt-1"] = false;
+        }
+        return classes;
     },
 
     onClikEditComment() {

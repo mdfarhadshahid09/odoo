@@ -1,16 +1,26 @@
 import { Message } from "@mail/core/common/message_model";
+
 import { patch } from "@web/core/utils/patch";
 
-/** @type {import("models").Message} */
-const messagePatch = {
-    async remove({ removeFromThread = false } = {}) {
-        const data = await super.remove(...arguments);
-        if (this.thread && removeFromThread) {
-            this.thread.messages.forEach((message) => {
-                message.rating_stats = this.thread.rating_stats;
-            });
+patch(Message.prototype, {
+    get bubbleColor() {
+        if (this.store.isRatingChatter) {
+            return undefined;
         }
+        return super.bubbleColor;
+    },
+
+    async remove() {
+        if (!this.store.isRatingChatter || !this.thread || !this.rating_value) {
+            return super.remove(...arguments);
+        }
+        const thread = this.thread;
+        const data = await super.remove(...arguments);
+        const limit = thread.store.FETCH_LIMIT;
+        const fetched = await thread.fetchMessages();
+        thread.loadOlder = fetched.length > limit;
+        thread.messages = fetched.slice(-limit);
+        thread.rating_stats = fetched.at(-1)?.rating_stats ?? null;
         return data;
     },
-};
-patch(Message.prototype, messagePatch);
+});
