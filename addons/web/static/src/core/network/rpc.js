@@ -1,4 +1,4 @@
-import { EventBus } from "@odoo/owl";
+import { EventBus, useScope } from "@odoo/owl";
 import { browser } from "../browser/browser";
 import { omit } from "../utils/objects";
 
@@ -93,6 +93,57 @@ let rpcId = 0;
 export function rpc(url, params = {}, settings = {}) {
     return rpc._rpc(url, params, settings);
 }
+
+class RPCWrapper {
+    _rpc = rpc;
+    _scope = null;
+    _throwOnAbort = false;
+
+    static use(scope, throwOnAbort = false) {
+        try {
+            scope ??= useScope();
+        } catch {
+            /** do noting */
+        }
+        return new this(scope, throwOnAbort);
+    }
+
+    static {
+        this.use = this.use.bind(this);
+    }
+
+    constructor(scope, throwOnAbort = false) {
+        this._scope = scope;
+        this._throwOnAbort = !!throwOnAbort;
+        const rpc = this.rpc.bind(this);
+        rpc.use = this.constructor.use;
+        rpc.withThrow = this.withThrow.bind(this);
+        this.rpc = rpc;
+        return rpc;
+    }
+
+    rpc(url, params = {}, settings = {}) {
+        if (!this._scope) {
+            return this._rpc(url, params, settings);
+        }
+        const scope = this._scope;
+        if (scope.abortSignal?.aborted) {
+            return new Promise(() => {});
+        }
+        const prom = this._rpc(url, params, settings);
+        scope.abortSignal?.addEventListener("abort", () => prom.abort(this._throwOnAbort));
+        return prom;
+    }
+
+    withThrow(throwOnAbort = true) {
+        const boolVal = !!throwOnAbort;
+        if (this._throwOnAbort === boolVal) {
+            return this.rpc;
+        }
+        return new this.constructor(this._scope, boolVal);
+    }
+}
+rpc.use = RPCWrapper.use;
 // such that it can be overriden in tests
 rpc._rpc = function (url, params, settings) {
     validateRPCSettings(settings);
