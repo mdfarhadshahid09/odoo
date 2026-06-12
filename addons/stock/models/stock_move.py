@@ -2784,12 +2784,13 @@ Please change the quantity done or the rounding precision in your settings.""",
         self.ensure_one()
 
         # if set_package type of the operation type is false
-        # then do the same functionality as in stock_picking
+        # put all in one package for this move
         picking_type = self.picking_id.picking_type_id
 
         if not picking_type.set_package_type:
-            return self.picking_id.action_put_in_pack()
+            return self.move_line_ids.action_put_in_pack()
 
+        # otherwise, open the wizard
         action = self.env["ir.actions.actions"]._for_xml_id("stock.action_put_in_pack_wizard")
 
         action['context'] = {

@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
 
 
 class StockPutInPack(models.TransientModel):
@@ -47,7 +47,24 @@ class StockPutInPack(models.TransientModel):
         if self.package_ids:
             return self.package_ids.with_context(**context).action_put_in_pack(package_id=self.result_package_id.id, package_type_id=self.package_type_id.id)
         package_size = self.package_size if self.package_size else None
-        return self.move_line_ids.with_context(**context).action_put_in_pack(package_id=self.result_package_id.id, package_type_id=self.package_type_id.id, package_size=package_size)
+        result = self.move_line_ids.with_context(**context).action_put_in_pack(package_id=self.result_package_id.id, package_type_id=self.package_type_id.id, package_size=package_size)
+        move_id = self.env.context.get('move_id', False)
+        # go back to Detailed Operations window, if this wizard
+        # was opened from there
+        if move_id:
+            view = self.env.ref('stock.view_stock_move_operations')
+            return {
+                'name': _('Detailed Operations'),
+                'type': 'ir.actions.act_window',
+                'view_mode': 'form',
+                'res_model': 'stock.move',
+                'views': [(view.id, 'form')],
+                'view_id': view.id,
+                'target': 'new',
+                'res_id': move_id,
+            }
+        else:
+            return result
 
     def _get_put_in_pack_context(self):
         return {
