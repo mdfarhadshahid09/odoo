@@ -216,15 +216,35 @@ class StockReplenishmentOption(models.TransientModel):
         for record in self:
             record.free_qty = record.product_id.with_context(location=record.location_id.id).free_qty
 
-    @api.depends('replenishment_info_id')
+    @api.depends('product_id', 'route_id', 'replenishment_info_id')
     def _compute_lead_time(self):
         for record in self:
-            rule = self.env['stock.rule']._get_rule(record.product_id, record.location_id, {
-                'route_ids': record.route_id,
-                'warehouse_id': record.warehouse_id,
-            })
-            delay = rule._get_lead_days(record.product_id)[0]['total_delay'] if rule else 0
+            orderpoint = record.replenishment_info_id.orderpoint_id
+            rules = record._get_lead_time_rules()
+            delay = rules._get_lead_days(record.product_id, **orderpoint._get_lead_days_values())[0]['total_delay'] if rules else 0
             record.lead_time = _("%s days", delay)
+
+    def _get_lead_time_rules(self):
+        self.ensure_one()
+        orderpoint = self.replenishment_info_id.orderpoint_id
+        location = orderpoint.location_id
+        warehouse = orderpoint.warehouse_id
+        rules = self.env['stock.rule']
+        seen_rule_ids = set()
+        while self.product_id and self.route_id and location:
+            rule = self.env['stock.rule']._get_rule(self.product_id, location, {
+                'route_ids': self.route_id,
+                'warehouse_id': warehouse,
+            })
+            if not rule or rule.id in seen_rule_ids:
+                break
+            seen_rule_ids.add(rule.id)
+            rules |= rule
+            if rule.procure_method == 'make_to_stock' or rule.action not in ('pull', 'pull_push'):
+                break
+            location = rule.location_src_id
+            warehouse = location.warehouse_id
+        return rules
 
     @api.depends('warehouse_id', 'free_qty', 'uom', 'qty_to_order')
     def _compute_warning_message(self):
