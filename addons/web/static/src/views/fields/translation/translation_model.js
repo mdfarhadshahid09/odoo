@@ -103,7 +103,7 @@ export class TranslateModel extends Plugin {
             this._computeTranslationMode(translation_mode ?? this.translateMode)
         );
         if (xml_values) {
-            this.xmlValues.set(xml_values);
+            Object.assign(this.xmlValues(), xml_values);
         }
         if (terms) {
             this.terms.set(terms);

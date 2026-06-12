@@ -142,7 +142,7 @@ class Translations(http.Controller):
             case _:
                 return "text"
 
-    @http.route("/web/translations/get_translation_for_field", type="jsonrpc", methods=["POST"], auth="user")
+    @http.route("/web/translations/get_translation_for_field", type="jsonrpc", methods=["POST"], auth="user", readonly=True)
     def _get_translation_for_field(self, res_model, field_name, res_id, target_lang=None, context=None):
         if context:
             request.update_context(**context)
