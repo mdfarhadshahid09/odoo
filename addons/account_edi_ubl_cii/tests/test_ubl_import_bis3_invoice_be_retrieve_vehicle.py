@@ -38,6 +38,9 @@ class TestUblImportBis3InvoiceBEVehicle(TestUblImportBis3InvoiceBE):
         """
         Test that we get the common value on the full invoice for each lines
         """
+        # override groups to remove all groups from fleet and make sure a user
+        # without any fleet right can import a bill
+        self.env.user.group_ids = self.env.ref('account.group_account_manager')
         invoice = self._import_invoice_as_attachment_on(
             test_name='test_partial_import_vehicle_invoice',
             journal=self.company_data['default_journal_sale'],
