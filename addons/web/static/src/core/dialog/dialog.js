@@ -55,7 +55,7 @@ export class Dialog extends Component {
     // don't do this, it is only temporary to allow the dialog props to be
     // overridden.
     static props = dialogProps;
-    props = props(this.constructor.dialogProps);
+    props = props(this.constructor.props);
 
     setup() {
         this.modalRef = useForwardRefToParent("modalRef");

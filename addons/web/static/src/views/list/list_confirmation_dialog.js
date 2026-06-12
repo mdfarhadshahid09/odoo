@@ -26,7 +26,7 @@ export class ListConfirmationDialog extends Component {
         confirm: t.function().optional(),
         cancel: t.function().optional(),
         isDomainSelected: t.boolean(),
-        fields: t.object(),
+        fields: t.array(),
         nbRecords: t.number(),
         nbValidRecords: t.number(),
         record: t.object(),

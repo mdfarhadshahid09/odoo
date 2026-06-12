@@ -13,7 +13,7 @@ export const inputProps = {
     tModel: t.array(),
     isSmall: t.boolean().optional(false),
     debounceMillis: t.number().optional(0),
-    icon: t.object({ type: t.string(), value: t.string() }).optional({}),
+    icon: t.object({ type: t.string().optional(), value: t.string().optional() }).optional({}),
     getRef: t.function().optional(),
     autofocus: t.boolean().optional(false),
     autofocusMobile: t.boolean().optional(false),
