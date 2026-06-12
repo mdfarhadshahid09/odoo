@@ -1100,14 +1100,22 @@ export class SearchModel extends EventBus {
         this._notify();
     }
 
-    async spawnCustomFilterDialog() {
-        const domain = getDefaultDomain(this.searchViewFields);
+    /** Leave domain and group blank if creating new filter from defualt valuees */
+    spawnCustomFilterDialog(domain, groupId) {
+        const isCreate = !domain;
+        if (isCreate) {
+            domain = getDefaultDomain(this.searchViewFields);
+        }
         this.dialog.add(DomainSelectorDialog, {
             resModel: this.resModel,
-            defaultConnector: "|",
+            ...(isCreate && { defaultConnector: "|" }),
             domain,
             context: this.globalContext,
-            onConfirm: (domain) => this.splitAndAddDomain(domain),
+            onConfirm: (nextDomain) => {
+                if (nextDomain !== domain) {
+                    this.env.searchModel.splitAndAddDomain(nextDomain, groupId);
+                }
+            },
             disableConfirmButton: (domain) => domain === `[]`,
             title: _t("Custom Filter"),
             confirmButtonText: _t("Search"),
@@ -1940,7 +1948,7 @@ export class SearchModel extends EventBus {
                         break;
                     }
                     case "dateFilter": {
-                        type = "filter";
+                        type = "dateFilter";
                         const innerFilterDescription = this._getParentFilterDomain(
                             searchItem,
                             activeItem.generatorIds,

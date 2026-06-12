@@ -172,6 +172,44 @@ export function constructDateRange(params) {
 }
 
 /**
+ * Converts active generatorIds for a dateFilter search item into a [start, end]
+ * Luxon DateTime pair covering the full union of selected periods.
+ * Unlike constructDateDomain, this stays in DateTime-land — no serialization —
+ * so the result can be fed directly into a DateTimePicker's `value` prop.
+ *
+ * @param {DateTime} referenceMoment
+ * @param {Object} searchItem  the dateFilter search item (needs fieldName, fieldType, optionsParams)
+ * @param {string[]} generatorIds  active generator ids from the query
+ * @returns {[DateTime, DateTime]}
+ */
+export function generatorIdsToDateRange(referenceMoment, searchItem, generatorIds) {
+    const selectedOptions = getSelectedOptions(referenceMoment, searchItem, generatorIds);
+    const yearOptions = selectedOptions.year;
+    const otherOptions = [...(selectedOptions.quarter || []), ...(selectedOptions.month || [])];
+    sortPeriodOptions(yearOptions);
+    sortPeriodOptions(otherOptions);
+
+    let start = null;
+    let end = null;
+    for (const yearOption of yearOptions) {
+        for (const option of otherOptions.length ? otherOptions : [null]) {
+            const setParam = { ...yearOption.setParam, ...(option?.setParam || {}) };
+            const granularity = option?.granularity || yearOption.granularity;
+            const date = referenceMoment.set(setParam);
+            const leftDate = date.startOf(granularity);
+            const rightDate = date.endOf(granularity);
+            if (!start || leftDate < start) {
+                start = leftDate;
+            }
+            if (!end || rightDate > end) {
+                end = rightDate;
+            }
+        }
+    }
+    return [start, end];
+}
+
+/**
  * Returns a version of the options in INTERVAL_OPTIONS with translated descriptions.
  * @see getOptionsWithDescriptions
  */
@@ -197,6 +235,7 @@ export function getOptionsWithDescriptions(OPTIONS) {
  * descriptions and a key defautlYearId used in the control panel model when toggling a period option.
  */
 export function getPeriodOptions(referenceMoment, optionsParams) {
+    // Might delete this
     return [
         ...getMonthPeriodOptions(referenceMoment, optionsParams),
         ...getQuarterPeriodOptions(optionsParams),
@@ -328,6 +367,10 @@ export function sortPeriodOptions(options) {
         }
         return granularity1 < granularity2 ? -1 : 1;
     });
+}
+
+export function getNextPeriod() {
+    return;
 }
 
 /**
