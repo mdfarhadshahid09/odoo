@@ -21,7 +21,7 @@ export class ProjectTaskTemplateDropdown extends Component {
         newButtonClasses: t.string(),
         onCreate: t.function(),
         // Can be a number, false (in to-do) or undefined
-        projectId: t.or([t.number(), t.boolean()]).optional(null),
+        projectId: t.or([t.number(), t.boolean()]).optional(false),
         context: t.object(),
         getAdditionalContext: t.function().optional(),
     });

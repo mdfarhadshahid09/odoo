@@ -52,7 +52,10 @@ export const dialogProps = {
 
 export class Dialog extends Component {
     static template = "web.Dialog";
-    props = props(dialogProps);
+    // don't do this, it is only temporary to allow the dialog props to be
+    // overridden.
+    static props = dialogProps;
+    props = props(this.constructor.dialogProps);
 
     setup() {
         this.modalRef = useForwardRefToParent("modalRef");

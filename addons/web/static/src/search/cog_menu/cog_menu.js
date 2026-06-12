@@ -2,7 +2,7 @@ import { registry } from "@web/core/registry";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { ActionMenus, actionMenusProps } from "@web/search/action_menus/action_menus";
 import { _t } from "@web/core/l10n/translation";
-import { onWillStart, onWillUpdateProps, props, t } from "@odoo/owl";
+import { onWillStart, onWillUpdateProps, t } from "@odoo/owl";
 
 const cogMenuRegistry = registry.category("cogMenu");
 
@@ -38,7 +38,7 @@ export class CogMenu extends ActionMenus {
         ...ActionMenus.components,
         Dropdown,
     };
-    props = props(cogMenuProps);
+    static actionMenusProps = cogMenuProps;
 
     setup() {
         super.setup();

@@ -44,7 +44,11 @@ export class ActionMenus extends Component {
         Dropdown,
         DropdownItem,
     };
-    props = props(actionMenusProps);
+    // ugly hack to be overridable by the CogMenu. not a correct design, but
+    // i do it for now to be able to move this pr forward, and we will refactor
+    // later if needed.
+    static props = actionMenusProps;
+    props = props(this.constructor.actionMenusProps);
 
     setup() {
         this.orm = useService("orm");

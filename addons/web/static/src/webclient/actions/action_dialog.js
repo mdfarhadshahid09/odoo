@@ -6,15 +6,15 @@ import { useOwnDebugContext } from "@web/core/debug/debug_context";
 export class ActionDialog extends Dialog {
     static components = { ...Dialog.components, DebugMenu };
     static template = "web.ActionDialog";
-    props = props({
+    static props = {
         ...dialogProps,
-        close: t.function(),
         slots: t.any().optional(),
+        withBodyPadding: t.boolean().optional(false),
+    };
+    actionProps = props({
         ActionComponent: t.any().optional(),
         actionProps: t.any().optional(),
         actionType: t.any().optional(),
-        title: t.any().optional("Odoo"),
-        withBodyPadding: t.boolean().optional(false),
     });
 
     setup() {
