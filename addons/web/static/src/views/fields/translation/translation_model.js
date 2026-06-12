@@ -52,6 +52,8 @@ export class TranslateModel extends Plugin {
         return Object.keys(this.valuesSet())[0];
     });
 
+    rpc = rpc.use();
+
     setup() {
         this.get_translation_key.use((attributes) => attributes["data-oe-translation-source-sha"]);
 
@@ -80,7 +82,7 @@ export class TranslateModel extends Plugin {
     }
 
     _load({ lang }) {
-        return rpc("/web/translations/get_translation_for_field", {
+        return this.rpc("/web/translations/get_translation_for_field", {
             res_id: this.resId(),
             res_model: this.resModel(),
             field_name: this.field().name,
