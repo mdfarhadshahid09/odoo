@@ -224,7 +224,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
             'l10n_fr_pdp_flow_10_operation_type',
             'l10n_fr_pdp_last_flow_id',
             'l10n_fr_pdp_status',
-            'l10n_fr_pdp_error_message',
         ])
 
     def _register_payment(self, invoices, payment_date, amount=None, group_payment=True, currency=None):
@@ -498,10 +497,7 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
             'l10n_fr_pdp_has_error': True,
             'l10n_fr_pdp_status': 'error',
         }])
-        self.assertIn(
-            "Invoice/credit note has not been sent to the customer.",
-            invoice.l10n_fr_pdp_error_message or '',
-        )
+        self.assertIn("Invoice/credit note has not been sent to the customer.", invoice._get_l10n_fr_pdp_errors())
 
     def test_b2bi_invoice_creates_transaction_flow_payload(self):
         invoice = self._create_reporting_invoice(partner=self.b2bi_customer)
@@ -555,10 +551,7 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
             'l10n_fr_pdp_has_error': True,
             'l10n_fr_pdp_status': 'error',
         }])
-        self.assertIn(
-            "Invoice/credit note has not been sent to the customer.",
-            invoice.l10n_fr_pdp_error_message or '',
-        )
+        self.assertIn("Invoice/credit note has not been sent to the customer.", invoice._get_l10n_fr_pdp_errors())
 
     def test_domestic_b2b_invoice_stays_out_of_scope(self):
         invoice = self._create_reporting_invoice(

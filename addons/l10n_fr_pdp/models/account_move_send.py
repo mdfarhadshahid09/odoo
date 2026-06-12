@@ -40,3 +40,20 @@ class AccountMoveSend(models.AbstractModel):
                 'force_peppol_only': not invoice.company_id.l10n_fr_pdp_send_to_ppf,
             })
         return edi_user, document
+
+    def _send_peppol_documents(self, invoices_data_peppol, edi_user, params):
+        pdp_moves = self.env['account.move']
+        if edi_user.proxy_type == 'pdp':
+            for move in invoices_data_peppol:
+                if move.partner_id._get_pdp_receiver_identification_info()[0] == 'pdp':
+                    pdp_moves += move
+        previous_messages = {move.id: move.message_ids for move in pdp_moves}
+        res = super()._send_peppol_documents(invoices_data_peppol, edi_user, params)
+        if pdp_moves:
+            peppol_message = self.env._("The invoice has been sent to the Peppol Access Point. The following attachments were sent with the XML:")
+            pdp_message = self.env._("The invoice has been sent to the Approved Platform. The following attachments were sent with the XML:")
+            for move in pdp_moves:
+                new_messages = move.message_ids - previous_messages[move.id]
+                for message in new_messages.filtered(lambda m: peppol_message in m.body):
+                    message.body = message.body.replace(peppol_message, pdp_message)
+        return res
