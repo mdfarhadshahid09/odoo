@@ -2,6 +2,8 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import json
+from collections import defaultdict
+from itertools import product
 
 from odoo import _, api, fields, models, tools
 from odoo.exceptions import UserError
@@ -290,14 +292,26 @@ class MailingContact(models.Model):
             if (partners_to_match := partners_unmatched - partners_without_key)
             else self.browse()
         )
+
+        def _matching_keys(contact_or_partner):
+            return (
+                k for k in product(*(tuple({contact_or_partner[field_name], False}) for field_name in match_fields))
+                if any(k)
+            )
+        existing_contacts_per_key = defaultdict(self.browse)
+        for contact in existing_contacts:
+            for key in _matching_keys(contact):
+                existing_contacts_per_key[key] |= contact
+
         for key, partners_to_match in partners_per_key.items():
             latest_partner = partners_to_match[0]
-            matching_contacts = existing_contacts.filtered(
-                lambda c: c._is_partner_compatible(latest_partner, match_fields=match_fields))
+            partner_keys = _matching_keys(latest_partner)
+            keys_contacts = self.browse().concat(
+                contact for key in partner_keys for contact in existing_contacts_per_key[key])
+            matching_contacts = keys_contacts.filtered(lambda c: c._is_partner_compatible(latest_partner))
             if not matching_contacts:
                 partners_per_key_to_create[key] = partners_to_match
                 continue
-            existing_contacts -= matching_contacts
             if len(matching_contacts) > 1:
                 best_contact = matching_contacts.sorted(lambda c: c._get_sort_key(list_id=active_list_id))[-1]
             else:
