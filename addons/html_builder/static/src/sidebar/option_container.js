@@ -49,10 +49,12 @@ export class OptionsContainer extends BaseOptionComponent {
         super.setup();
         this.containerId = uniqueId("option-container-");
         this.notification = useService("notification");
+        this.tooltip = useService("tooltip");
         this.getItemValue = useGetItemValue();
         useVisibilityObserver("content", useApplyVisibility("root"));
 
         this.rootRef = useRef("root");
+        this.titleRef = useRef("title");
         useExternalListener(browser, "focusin", this.updateOverlayPreview);
         useExternalListener(browser, "pointermove", this.updateOverlayPreview);
         useExternalListener(this.document, "pointermove", this.updateOverlayPreview);
@@ -105,6 +107,22 @@ export class OptionsContainer extends BaseOptionComponent {
             : "";
 
         return (title || getSnippetName(this.env.getEditingElement())) + titleExtraInfo;
+    }
+
+    openTitleTooltip() {
+        const titleEl = this.titleRef.el;
+        if (!this.removeTooltip && titleEl?.offsetWidth < titleEl.scrollWidth) {
+            this.removeTooltip = this.tooltip.add(titleEl, {
+                tooltip: this.title,
+            });
+        }
+    }
+
+    closeTitleTooltip() {
+        if (this.removeTooltip) {
+            this.removeTooltip();
+            this.removeTooltip = undefined;
+        }
     }
 
     /** @param {PointerEvent | FocusEvent} ev */
