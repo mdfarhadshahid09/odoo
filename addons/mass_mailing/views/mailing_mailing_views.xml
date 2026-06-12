@@ -231,7 +231,7 @@
                                     <!-- DYNAMIC LISTS -->
                                     <div class="col-md-auto flex-grow-1" invisible="not mailing_model_id or mailing_on_mailing_list">
                                         <label for="mailing_filter_ids" string="Dynamic Lists:" class="oe_edit_only pe-3"/>
-                                        <field name="mailing_filter_ids" widget="mass_mailing_many2many_tags"
+                                        <field name="mailing_filter_ids" widget="many2many_tags"
                                             placeholder="Select dynamic lists..." class="oe_inline mb-0"
                                             context="{
                                                 'form_view_ref': 'mass_mailing.mailing_filter_view_form_simplified_edit', 
@@ -239,13 +239,19 @@
                                             }"
                                             options="{'no_quick_create': True, 'on_tag_click': 'open_form', 'color_field': 'color'}"
                                             readonly="state in ('sending', 'done')"/>
+                                        <div
+                                            invisible="recipients_count == 0 or not mailing_filter_ids" 
+                                            class="o_mass_mailing_recipients_count d-inline-flex align-items-baseline gap-1 text-nowrap ms-2 text-muted">
+                                            <field name="recipients_count" class="lh-1"/>
+                                            <span>Records</span>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                             <label for="mailing_domain" string="Domain" invisible="not mailing_model_id or mailing_on_mailing_list or mailing_filter_ids"/>
                             <div invisible="not mailing_model_id or mailing_on_mailing_list or mailing_filter_ids">
                                 <field name="mailing_domain" widget="mass_mailing_domain"
-                                        options="{'model': 'mailing_model_real', 'foldable': True}"
+                                        options="{'model': 'mailing_model_real', 'foldable': True, 'model_id': 'mailing_model_id'}"
                                         readonly="state in ('sending', 'done')"/>
                                 <field name="use_exclusion_list" invisible="1"/> <!-- Used by `mass_mailing_domain` -->
                             </div>

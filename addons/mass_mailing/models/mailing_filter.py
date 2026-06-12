@@ -20,7 +20,7 @@ class MailingFilter(models.Model):
     name = fields.Char(string='Filter Name', required=True)
     active = fields.Boolean(default=True)
     color = fields.Integer(string='Color', default=0)
-    mailing_domain = fields.Char(string='Filter Domain', required=True)
+    mailing_domain = fields.Char(string='Filter Domain', required=True, default="[]")
     mailing_model_id = fields.Many2one('ir.model', string='Recipients Model', required=True, ondelete='cascade', domain=[('is_mailing_enabled', '=', True)])
     mailing_model_name = fields.Char(string='Recipients Model Name', related='mailing_model_id.model')
     mailing_count = fields.Integer('Number of Mailing', compute='_compute_mailing_count')
@@ -77,20 +77,6 @@ class MailingFilter(models.Model):
                 <p class="o_view_nocontent_smiling_face">No record currently matches your rules!</p>
             """),
         }
-
-    def action_save_as_dynamic_list_set_to_mailing(self):
-        """This action is executed to save a newly crafted domain using the
-        domain widget, when creating or editing a mailing, as a dynamic
-        list, and setting this latter as a recipient (mailing_filter_ids)
-        in that mailing.
-
-        The mailing id of the mailing being edited should be passed
-        in the context in the `mailing_id`."""
-        if mailing_id := self._get_context_mailing_id():
-            self.env['mailing.mailing'].browse(mailing_id).write({'mailing_filter_ids': [(4, filter.id) for filter in self]})
-            return {'type': 'ir.actions.client', 'tag': 'soft_reload'}
-
-        return {'type': 'ir.actions.act_window_close'}
 
     def action_view_mailings(self):
         action = self.env["ir.actions.actions"]._for_xml_id('mass_mailing.mailing_mailing_action_mail')

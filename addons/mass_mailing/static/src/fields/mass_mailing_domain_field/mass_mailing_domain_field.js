@@ -24,19 +24,6 @@ export class MassMailingDomainField extends DomainSavableField {
     updateUseExclusionList(value) {
         this.props.record.update({ use_exclusion_list: value });
     }
-
-    getTargetModelId() {
-        return this.props.record.data.mailing_model_id.id;
-    }
-
-    getActionContext() {
-        return {
-            form_view_ref: "mass_mailing.mailing_filter_view_form_save_new",
-            default_mailing_model_id: this.getTargetModelId(),
-            default_mailing_domain: this.getDomain(),
-            mailing_id: this.props.record.resId,
-        };
-    }
 }
 
 export const massMailingDomainField = {

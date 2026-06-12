@@ -178,6 +178,7 @@ class MailingMailing(models.Model):
         'Use Exclusion List', default=True, copy=False, store=True,
         readonly=False, compute='_compute_use_exclusion_list',
         help='Prevent sending messages to blacklisted contacts. Disable only when absolutely necessary.')
+    recipients_count = fields.Integer("# Of Recipients", compute='_compute_recipients_count')
     # Mailing Filter
     mailing_filter_ids = fields.Many2many(
         'mailing.filter', 'mail_mass_mailing_filter_rel', 'mailing_mailing_id', 'mailing_filter_id', compute='_compute_mailing_filter_ids',
@@ -548,6 +549,16 @@ class MailingMailing(models.Model):
 
     def _get_ab_testing_description_modifying_fields(self):
         return ['ab_testing_enabled', 'ab_testing_pc', 'ab_testing_schedule_datetime', 'ab_testing_winner_selection', 'campaign_id']
+
+    @api.depends('mailing_domain', 'contact_list_ids')
+    def _compute_recipients_count(self):
+        """Calculate the total number of recipients in the mailing.
+        (Opted out contacts are not excluded from the count)"""
+        for mailing in self:
+            if mailing.mailing_domain:
+                mailing.recipients_count = self.env[mailing.mailing_model_real].search_count(mailing._get_recipients_domain())
+            elif mailing.contact_list_ids:
+                mailing.recipients_count = sum(contact_list.contact_count for contact_list in mailing.contact_list_ids)
 
     # ------------------------------------------------------
     # ORM
