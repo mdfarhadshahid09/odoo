@@ -1521,8 +1521,11 @@ class BaseModel(metaclass=MetaModel):
             # retrieve the last field in the sequence
             model = self
             for fname in field_name.split('.'):
+                if model is None:
+                    raise ValueError(f"Non-relational field before {fname}")
                 field = model._fields[fname]
-                model = self.env.get(field.comodel_name)
+                comodel_name = field.comodel_name if field.relational else None
+                model = self.env.get(comodel_name) if comodel_name else None
             # depending on the operator, we may need to cast the value to the type of the field
             # ignore if we cannot convert
             if field.relational:

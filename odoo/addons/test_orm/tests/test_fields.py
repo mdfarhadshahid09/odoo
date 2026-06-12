@@ -5385,12 +5385,13 @@ class TestCompanyDependent(TransactionCase):
             for field in model._fields.values():
                 if field.company_dependent and field.type == 'many2one' and field.ondelete.lower() == 'restrict':
                     for comodel_field in self.env[field.comodel_name]._fields.values():
+                        comodel_field_comodel = comodel_field.comodel_name if comodel_field.relational else None
                         self.assertFalse(
                             comodel_field.type == 'many2one' and comodel_field.ondelete == 'cascade',
-                            (f'when a row for {comodel_field.comodel_name} is deleted, a row for {comodel_field.model_name} '
+                            (f'when a row for {comodel_field_comodel} is deleted, a row for {comodel_field.model_name} '
                              f'may also be deleted for sake of on delete cascade field {comodel_field}, which will '
                              f'bypass the ORM ondelete="restrict" check for a company dependent many2one field {field}. '
-                             f'Please override the unlink method of {comodel_field.comodel_name} and do the ORM on '
+                             f'Please override the unlink method of {comodel_field_comodel} and do the ORM on '
                              f'delete cascade logic and remove/override the ondelete="cascade" of {comodel_field}')
                         )
 
