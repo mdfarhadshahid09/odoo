@@ -1192,3 +1192,86 @@ test("text columns first column resize outward is clamped by parent table bounda
     // Margin-left should not move beyond available space.
     expect(marginLeftAfter).toBeLessThan(marginLeftBefore);
 });
+
+test.tags("desktop");
+test("outer table column cannot be shrunk below nested table width", async () => {
+    const { el } = await setupEditor(
+        unformat(`
+            <table class="table table-bordered o_table" style="width: 800px;">
+                <colgroup>
+                    <col style="width: 400px;">
+                    <col style="width: 400px;">
+                </colgroup>
+                <tbody>
+                    <tr>
+                        <td>
+                            <table class="table table-bordered o_table" style="width: 300px;">
+                                <colgroup>
+                                    <col style="width: 150px;">
+                                    <col style="width: 150px;">
+                                </colgroup>
+                                <tbody>
+                                    <tr>
+                                        <td><p><br></p></td>
+                                        <td><p><br></p></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </td>
+                        <td><p><br></p></td>
+                    </tr>
+                </tbody>
+            </table>
+        `)
+    );
+
+    const outerTable = el.querySelectorAll("table")[0];
+    const outerCol1 = outerTable.querySelectorAll("colgroup > col")[0];
+    const targetCell = outerTable.rows[0].cells[0];
+    const targetRect = targetCell.getBoundingClientRect();
+    const startX = targetRect.right;
+    const startY = targetRect.top + targetRect.height / 2;
+
+    const outerCol1WidthBefore = parseFloat(outerCol1.style.width);
+
+    // Trigger resize via mouse hover
+    manuallyDispatchProgrammaticEvent(targetCell, "mousemove", {
+        clientX: startX,
+        clientY: startY,
+    });
+    await animationFrame();
+
+    manuallyDispatchProgrammaticEvent(targetCell, "mousedown", {
+        clientX: startX,
+        clientY: startY,
+    });
+    await animationFrame();
+
+    // First resize: slight shrink, should work normally above nested table width
+    manuallyDispatchProgrammaticEvent(document, "mousemove", {
+        clientX: startX - 50,
+        clientY: startY,
+    });
+    await animationFrame();
+
+    const outerCol1WidthAfterSmallResize = parseFloat(outerCol1.style.width);
+    expect(
+        Math.abs(outerCol1WidthAfterSmallResize - (outerCol1WidthBefore - 50)) <= TOLERANCE
+    ).toBe(true);
+
+    // Second resize: try to shrink far below nested table width
+    manuallyDispatchProgrammaticEvent(document, "mousemove", {
+        clientX: startX - 350,
+        clientY: startY,
+    });
+    await animationFrame();
+
+    manuallyDispatchProgrammaticEvent(document, "mouseup", {
+        clientX: startX - 350,
+        clientY: startY,
+    });
+    await animationFrame();
+
+    // Column width should not change further after hitting the nested table min size.
+    expect(parseFloat(outerCol1.style.width)).toBe(outerCol1WidthAfterSmallResize);
+});
