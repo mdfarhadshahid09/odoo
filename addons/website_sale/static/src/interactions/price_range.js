@@ -1,6 +1,6 @@
 import { Interaction } from '@web/public/interaction';
 import { registry } from '@web/core/registry';
-import { updateShopContent } from "./shop_product_reload";
+import wSaleUtils from '@website_sale/js/website_sale_utils';
 
 export class PriceRange extends Interaction {
     static selector = '#o_wsale_price_range_option';
@@ -21,7 +21,7 @@ export class PriceRange extends Interaction {
         if (parseFloat(range.max) !== range.valueHigh) {
             searchParams.set("max_price", range.valueHigh);
         }
-        await updateShopContent({
+        await wSaleUtils.updateShopContent({
             url,
             searchParams,
             services: this.services,

@@ -716,7 +716,6 @@ class WebsiteSale(payment_portal.PaymentPortal):
             **post,
         )
         values = response.qcontext
-
         html_content = request.env["ir.ui.view"]._render_template("website_sale.products", values)
 
         return {"count": values["search_count"], "html": str(html_content)}

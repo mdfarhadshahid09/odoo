@@ -3,7 +3,6 @@ import { registry } from '@web/core/registry';
 import { hasTouch, isBrowserFirefox } from '@web/core/browser/feature_detection';
 import { redirect } from '@web/core/utils/urls';
 import { setElementContent } from "@web/core/utils/html";
-import { updateShopContent } from "./shop_product_reload";
 import { _t } from "@web/core/l10n/translation";
 import wSaleUtils from "@website_sale/js/website_sale_utils";
 
@@ -53,7 +52,7 @@ export class ShopPage extends Interaction {
         const form = ev.currentTarget.closest('form');
         const searchParams = this._getSearchParams(form);
         const url = new URL(form.action);
-        await updateShopContent({
+        await wSaleUtils.updateShopContent({
             url,
             searchParams,
             services: this.services,

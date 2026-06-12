@@ -434,7 +434,65 @@
                             </header>
 
                             <div t-if="products" class="o_wsale_products_grid_table_wrapper">
-                                <t t-call="website_sale.products_grid"/>
+                                <t t-set="grid_md_allow_custom_cols" t-value="hasLeftColumn"/>
+                                <t
+                                    t-set="grid_md_use_3col"
+                                    t-value="(not hasLeftColumn and ppr == 4) or (opt_wsale_fullwidth and ppr > 3)"
+                                />
+
+                                <section
+                                    id="o_wsale_products_grid"
+                                    t-attf-class="o_wsale_products_grid_table grid
+                                        {{grid_md_allow_custom_cols and 'o_wsale_products_grid_table_md'}}
+                                        {{website.shop_opt_products_design_classes}}"
+                                    t-attf-style="--o-wsale-ppr: {{ppr}}; --o-wsale-ppg: {{ppg}}; --o-wsale-products-grid-gap: {{gap}};"
+                                    t-att-data-name="grid_block_name"
+                                >
+                                    <t t-foreach="bins" t-as="tr_product">
+                                        <t t-foreach="tr_product" t-as="td_product">
+                                            <t t-if="td_product">
+                                                <t t-set="col_height" t-value="td_product['y']"/>
+                                                <t t-set="col_width"
+                                                   t-value="12 // ppr * td_product['x']"/>
+                                                <t t-set="col_class" t-valuef="g-col-6"/>
+                                                <t t-set="col_class_lg"
+                                                   t-value="'g-col-lg-' + str(col_width)"/>
+                                                <t t-set="col_class_md"
+                                                   t-value="grid_md_allow_custom_cols and ('g-col-md-' + str(col_width)) or grid_md_use_3col and 'g-col-md-4' or 'g-col-md-6'"/>
+                                                <t t-set="col_is_stretched"
+                                                   t-value="(td_product['x'] &gt;= td_product['y'] * 2)"/>
+                                                <t t-set="col_is_custom_portrait"
+                                                   t-value="not col_is_stretched and (col_height &gt; td_product['x'])"/>
+                                                <t t-set="product" t-value="td_product['product']"/>
+                                                <t t-set="product_variant" t-value="product_variants[product]"/>
+                                                <t t-set="template_price_vals" t-value="get_product_prices(product)"/>
+                                                <t
+                                                    t-set="ribbon"
+                                                    t-value="product._get_ribbon(
+                                                        price_vals=template_price_vals,
+                                                        auto_assign_ribbons=auto_assign_ribbons,
+                                                        variant=product_variants[product],
+                                                    )"
+                                                />
+                                                <div
+                                                    t-attf-class="oe_product {{col_is_custom_portrait and 'oe_product_custom_portrait'}} {{col_class}} {{col_class_md}} {{col_class_lg}} {{col_is_stretched and 'oe_product_size_stretch'}}"
+                                                    t-attf-style="--o-wsale-products-grid-product-col-height: {{col_height}};"
+                                                    t-att-data-colspan="td_product['x'] != 1 and td_product['x']"
+                                                    t-att-data-rowspan="td_product['y'] != 1 and td_product['y']"
+                                                    t-att-data-name="product_block_name"
+                                                >
+                                                    <div t-attf-class="o_wsale_product_grid_wrapper position-relative h-100 o_wsale_product_grid_wrapper_#{td_product['x']}_#{td_product['y']}">
+                                                        <t
+                                                            t-call="website_sale.products_item"
+                                                            design_field="website.shop_opt_products_design_classes"
+                                                            product_href="product._get_product_url(product_query_params, grouped_attributes_values)"
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </t>
+                                        </t>
+                                    </t>
+                                </section>
                             </div>
                             <div t-else="" class="text-center mt128 mb256">
                                 <t groups="base.group_public">
@@ -494,6 +552,9 @@
                                     </div>
                                 </t>
                             </div>
+                            <div id="o_wsale_pager" t-attf-class="products_pager d-flex justify-content-center {{opt_wsale_design_grid and 'py-4' or 'py-5 pb-4'}}">
+                                <t t-call="website.pager"/>
+                            </div>
                             <t t-if="category">
                                 <t t-set='footer_editor_message'>
                                     Drag blocks here to customize the footer of
@@ -522,84 +583,6 @@
 
     <template id="website_sale.sidebar_dropzone_at_bottom">
         <div id="oe_structure_website_sale_sidebar_bottom" class="o_drop_inner_empty"/>
-    </template>
-
-    <template id="website_sale.products_grid">
-        <t t-set="grid_md_allow_custom_cols" t-value="hasLeftColumn"/>
-        <t
-            t-set="grid_md_use_3col"
-            t-value="(not hasLeftColumn and ppr == 4) or (opt_wsale_fullwidth and ppr > 3)"
-        />
-
-        <section
-            id="o_wsale_products_grid"
-            t-attf-class="o_wsale_products_grid_table grid
-                {{grid_md_allow_custom_cols and 'o_wsale_products_grid_table_md'}}
-                {{website.shop_opt_products_design_classes}}"
-            t-attf-style="--o-wsale-ppr: {{ppr}}; --o-wsale-ppg: {{ppg}}; --o-wsale-products-grid-gap: {{gap}};"
-            t-att-data-name="grid_block_name"
-        >
-            <t t-foreach="bins" t-as="tr_product">
-                <t t-foreach="tr_product" t-as="td_product">
-                    <t t-if="td_product">
-                        <t t-set="col_height" t-value="td_product['y']"/>
-                        <t
-                            t-set="col_width"
-                            t-value="12 // ppr * td_product['x']"
-                        />
-                        <t t-set="col_class" t-valuef="g-col-6"/>
-                        <t
-                            t-set="col_class_lg"
-                            t-value="'g-col-lg-' + str(col_width)"
-                        />
-                        <t
-                            t-set="col_class_md"
-                            t-value="grid_md_allow_custom_cols and ('g-col-md-' + str(col_width)) or grid_md_use_3col and 'g-col-md-4' or 'g-col-md-6'"
-                        />
-                        <t
-                            t-set="col_is_stretched"
-                            t-value="(td_product['x'] &gt;= td_product['y'] * 2)"
-                        />
-                        <t
-                            t-set="col_is_custom_portrait"
-                            t-value="not col_is_stretched and (col_height &gt; td_product['x'])"
-                        />
-                        <t t-set="product" t-value="td_product['product']"/>
-                        <t t-set="product_variant" t-value="product_variants[product]"/>
-                        <t t-set="template_price_vals" t-value="get_product_prices(product)"/>
-                        <t
-                            t-set="ribbon"
-                            t-value="product._get_ribbon(
-                                price_vals=template_price_vals,
-                                auto_assign_ribbons=auto_assign_ribbons,
-                                variant=product_variants[product],
-                            )"
-                        />
-                        <div
-                            t-attf-class="oe_product {{col_is_custom_portrait and 'oe_product_custom_portrait'}} {{col_class}} {{col_class_md}} {{col_class_lg}} {{col_is_stretched and 'oe_product_size_stretch'}}"
-                            t-attf-style="--o-wsale-products-grid-product-col-height: {{col_height}};"
-                            t-att-data-colspan="td_product['x'] != 1 and td_product['x']"
-                            t-att-data-rowspan="td_product['y'] != 1 and td_product['y']"
-                            t-att-data-name="product_block_name"
-                        >
-                           <div t-attf-class="o_wsale_product_grid_wrapper position-relative h-100 o_wsale_product_grid_wrapper_#{td_product['x']}_#{td_product['y']}">
-                                <t
-                                    t-call="website_sale.products_item"
-                                    design_field="website.shop_opt_products_design_classes"
-                                    product_href="product._get_product_url(product_query_params, grouped_attributes_values)"
-                                />
-                            </div>
-                        </div>
-                    </t>
-                </t>
-            </t>
-        </section>
-        <div
-            id="o_wsale_pager"
-            t-attf-class="products_pager d-flex justify-content-center {{opt_wsale_design_grid and 'py-4' or 'py-5 pb-4'}}"
-        >
-            <t t-call="website.pager"/>
-        </div>
     </template>
 
     <!-- (Option) Mobile: Show 1 product for row -->
@@ -734,13 +717,13 @@
                         type="checkbox"
                         name="attribute_value"
                         class="form-check-input"
-                        t-att-id="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
+                        t-att-id="'%s-%s' % (a.id,v.id)"
                         t-att-value="'%s/%s' % (slug(a), slug(v))"
                         t-att-checked="v.id in attrib_set"
                     />
                     <label
                         class="form-check-label fw-normal"
-                        t-att-for="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
+                        t-att-for="'%s-%s' % (a.id,v.id)"
                         t-field="v.name"
                     />
                 </div>
@@ -761,13 +744,13 @@
                                 type="checkbox"
                                 name="attribute_value"
                                 class="form-check-input"
-                                t-att-id="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
+                                t-att-id="'%s-%s' % (a.id,v.id)"
                                 t-att-value="'%s/%s' % (slug(a), slug(v))"
                                 t-att-checked="v.id in attrib_set"
                             />
                             <label
                                 class="form-check-label fw-normal"
-                                t-att-for="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
+                                t-att-for="'%s-%s' % (a.id,v.id)"
                                 t-field="v.name"
                             />
                         </div>
@@ -812,13 +795,13 @@
                             type="checkbox"
                             name="attribute_value"
                             class="form-check-input"
-                            t-att-id="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
+                            t-att-id="'%s-%s' % (a.id,v.id)"
                             t-att-value="'%s/%s' % (slug(a), slug(v))"
                             t-att-checked="v.id in attrib_set"
                         />
                         <label
                             class="form-check-label fw-normal"
-                            t-att-for="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
+                            t-att-for="'%s-%s' % (a.id,v.id)"
                             t-field="v.name"
                         />
                     </div>
@@ -833,14 +816,14 @@
                 type="checkbox"
                 name="attribute_value"
                 class="btn-check"
-                t-att-id="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
+                t-att-id="'%s-%s' % (a.id,v.id)"
                 t-att-value="'%s/%s' % (slug(a), slug(v))"
                 t-att-checked="v.id in attrib_set"
                 autocomplete="off"
             />
             <label
                 t-attf-class="btn border {{'active bg-primary-subtle border-primary text-primary-emphasis' if v.id in attrib_set else ''}}"
-                t-att-for="'%s%s-%s' % ('offcanvas-' if isMobile else '', a.id, v.id)"
+                t-att-for="'%s-%s' % (a.id,v.id)"
                 t-field="v.name"
             />
         </t>
@@ -1063,11 +1046,26 @@
                 </div>
             </div>
             <div class="offcanvas-body d-flex flex-column flex-grow-0 overflow-hidden">
+                <t
+                        t-set="has_active_filters"
+                        t-value="(
+                            attrib_values
+                            or tags
+                            or (show_on_sale_filter and on_sale_active)
+                            or (show_in_stock_filter and in_stock_active)
+                            or isFilteringByPrice
+                        )"
+                />
                 <a
-                    t-attf-class="btn btn-link w-100 py-1 mb-2 {{(not attrib_values and not isFilteringByPrice and not tags) and 'disabled text-muted' or 'text-dark'}}"
-                    t-att-aria-disabled="(not attrib_values and not isFilteringByPrice and not tags) and 'true' or 'false'"
-                    t-att-href="keep(**reset_attribute_value_params, tags=0, min_price=0, max_price=0)"
-                    title="Clear Filters">
+                    t-attf-class="btn btn-link w-100 py-1 mb-2 {{not has_active_filters and 'disabled'}}"
+                    t-att-aria-disabled="'true' if not has_active_filters else 'false'"
+                    t-att-href="keep(
+                        **reset_attribute_value_params, tags=0,
+                        min_price=0, max_price=0,
+                        on_sale=0, in_stock=0,
+                    )"
+                    title="Clear Filters"
+                >
                     Clear Filters
                 </a>
                 <button
@@ -1076,10 +1074,10 @@
                     type="button"
                     data-bs-dismiss="offcanvas"
                 >
-                    View Product
+                    Apply Filters
                     <span
                         id="o_wsale_offcanvas_product_count"
-                        class="badge rounded-pill bg-o-color-3 text-o-color-1 ms-2"
+                        class="badge rounded-pill bg-o-color-3 text-o-color-1"
                     >
                         <t t-out="search_count"/>
                     </span>
@@ -1601,11 +1599,11 @@
                 <input type="checkbox"
                        name="tags"
                        class="form-check-input"
-                       t-att-id="'%stag_%s' % ('offcanvas-' if isMobile else '', tag.id)"
+                       t-attf-id="tag_#{tag.id}"
                        t-att-value="slug(tag)"
                        t-att-checked="'checked' if tag.id in tags else None"
                 />
-                <label class="form-check-label fw-normal" t-att-for="'%stag_%s' % ('offcanvas-' if isMobile else '', tag.id)" t-field="tag.name"/>
+                <label class="form-check-label fw-normal" t-attf-for="tag_#{tag.id}" t-field="tag.name"/>
             </div>
         </t>
     </template>
