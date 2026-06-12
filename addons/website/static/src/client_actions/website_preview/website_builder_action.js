@@ -64,6 +64,7 @@ export class WebsiteBuilderClientAction extends Component {
 
     setup() {
         this.reloadContext = null;
+        this.action = useService("action");
         this.orm = useService("orm");
         this.notification = useService("notification");
         this.dialog = useService("dialog");
@@ -137,6 +138,10 @@ export class WebsiteBuilderClientAction extends Component {
                     this.orm.call("website", "get_current_website"),
                     ...proms,
                 ]);
+                if (!backendWebsiteRepr[0]) {
+                    await this.action.doAction("website.action_website_create_new");
+                    return;
+                }
                 updateWebsiteId(backendWebsiteRepr[0]);
             }
         });
@@ -525,7 +530,12 @@ export class WebsiteBuilderClientAction extends Component {
     }
 
     get websiteId() {
-        return this.props.websiteId || router.current.website_id || this.websiteService.currentWebsiteId || false;
+        return (
+            this.props.websiteId ||
+            router.current.website_id ||
+            this.websiteService.currentWebsiteId ||
+            false
+        );
     }
 
     waitForIframeReady() {
