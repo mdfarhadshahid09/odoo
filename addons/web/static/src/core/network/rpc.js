@@ -103,13 +103,14 @@ function RPCWrapper(scope, throwOnAbort) {
             return new Promise(() => {});
         }
         const prom = rpc(...args);
-        scope.abortSignal?.addEventListener("abort", () => prom.abort(throwOnAbort));
-        return prom;
+        const abort = () => prom.abort(throwOnAbort);
+        scope.abortSignal?.addEventListener("abort", abort);
+        return prom.finally(() => scope.abortSignal?.removeEventListener("abort", abort));
     };
     usingRPC.use = (_scope, _throwOnAbort) => {
         _scope ??= scope;
         if (Object.is(scope, _scope) && _throwOnAbort === throwOnAbort) {
-            return usingRPC;
+            return { usingRPC }["usingRPC"];
         }
         return rpc.use(_scope, _throwOnAbort);
     };
