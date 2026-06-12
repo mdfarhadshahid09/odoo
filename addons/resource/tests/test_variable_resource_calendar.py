@@ -63,6 +63,7 @@ class TestVariableResourceCalendar(TransactionCase):
         attendance.date = date(1, 1, 3)  # This is a Wednesday
         self.assertEqual(attendance.dayofweek, '2', "Attendance on Wednesday should have dayofweek 2")
 
+        self.fixed_calendar.attendance_ids.filtered(lambda a: a.dayofweek == '1').unlink()
         attendance = self.env['resource.calendar.attendance'].create({
             'calendar_id': self.fixed_calendar.id,
             'dayofweek': '1',

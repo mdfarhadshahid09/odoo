@@ -74,7 +74,7 @@ class ResourceCalendarAttendance(models.Model):
     )
 
     _check_duration_hours = models.Constraint(
-        "CHECK(duration_hours > 0 AND duration_hours < 24)",
+        "CHECK(duration_hours > 0 AND duration_hours <= 24)",
         "The attendance should have a duration between 0 and 24 hours",
     )
 
