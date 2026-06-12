@@ -192,6 +192,7 @@ function scrollToSelection(selection) {
  * @typedef {((node: Node, selection: EditorSelection, range: Range) => boolean | undefined)[]} is_node_fully_selected_predicates
  * @typedef {((ev: Event, char: string, lastSkipped: string) => boolean | undefined)[]} is_char_tangible_for_keyboard_navigation_predicates
  * @typedef {((node: Node) => boolean | undefined)[]} is_node_editable_predicates
+ * @typedef {(() => boolean | undefined)[]} should_skip_stage_selection_predicates
  *
  * @typedef {((targetedNodes: Node[]) => Node[])[]} targeted_nodes_processors
  */
@@ -348,7 +349,10 @@ export class SelectionPlugin extends Plugin {
             }
         });
         this.addGlobalDomListener("pointerup", (ev) => {
-            if (this.editable.contains(ev.target)) {
+            if (
+                this.editable.contains(ev.target) &&
+                !(this.checkPredicates("should_skip_stage_selection_predicates") ?? false)
+            ) {
                 this.stageSelection();
             }
         });

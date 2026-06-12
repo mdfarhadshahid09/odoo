@@ -5,6 +5,13 @@ import { getElementHoveredEdge } from "@html_editor/utils/perspective_utils";
 export class ResizePlugin extends Plugin {
     static id = "resize";
     static dependencies = ["history"];
+    resources = {
+        should_skip_stage_selection_predicates: () => {
+            if (this.isResizingElement) {
+                return true;
+            }
+        },
+    };
 
     setup() {
         // Set up mouse event listeners for resize interactions.
@@ -84,7 +91,7 @@ export class ResizePlugin extends Plugin {
      */
     onMouseDown(ev) {
         // Start resize if hovering a resizable element edge.
-        if (!this.activeHover) {
+        if (!this.activeHover || ev.button !== 0) {
             return;
         }
 
@@ -121,8 +128,12 @@ export class ResizePlugin extends Plugin {
         ) || [item, neighbor];
 
         this.isResizingElement = true;
-        const handleResize = (ev) =>
+        const handleResize = (ev) => {
+            if ((target1 && !target1.isConnected) || (target2 && !target2.isConnected)) {
+                return endResizeOperation(ev);
+            }
             this.handleResize(ev, direction, resizingParameter, item, neighbor, position);
+        };
         const endResizeOperation = (ev) => {
             ev.preventDefault();
             this.isResizingElement = false;
@@ -131,12 +142,19 @@ export class ResizePlugin extends Plugin {
             this.document.removeEventListener("mousemove", handleResize);
             this.document.removeEventListener("mouseup", endResizeOperation);
             this.document.removeEventListener("mouseleave", endResizeOperation);
+            this.document.removeEventListener("keydown", handleKeyDown);
+        };
+        // While resizing, prevent default key events to avoid unwanted behavior.
+        const handleKeyDown = (ev) => {
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
         };
 
         // Set up global event listeners for resize operation.
         this.document.addEventListener("mousemove", handleResize);
         this.document.addEventListener("mouseup", endResizeOperation);
         this.document.addEventListener("mouseleave", endResizeOperation);
+        this.document.addEventListener("keydown", handleKeyDown);
     }
 
     /**
