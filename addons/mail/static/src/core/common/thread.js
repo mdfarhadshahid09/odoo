@@ -1,23 +1,25 @@
-import { useChildSubEnv, useLayoutEffect, useRef } from "@web/owl2/utils";
+import { useChildSubEnv, useLayoutEffect } from "@web/owl2/utils";
 import { DateSection } from "@mail/core/common/date_section";
 import { Message } from "@mail/core/common/message";
 import { NotificationMessage } from "./notification_message";
-import { Record } from "@mail/model/export";
-import { useChildRefs, useMessageSelection, useVisible } from "@mail/utils/common/hooks";
+import {
+    useChildRefs,
+    useMessageSelection,
+    useOnChange,
+    useVisible,
+} from "@mail/utils/common/hooks";
 
 import {
     Component,
     computed,
     onMounted,
-    onWillDestroy,
+    onPatched,
     onWillPatch,
     onWillUnmount,
-    onWillUpdateProps,
+    props,
     proxy,
     signal,
     types,
-    untrack,
-    useEffect,
     useListener,
 } from "@odoo/owl";
 import { browser } from "@web/core/browser/browser";
@@ -28,43 +30,9 @@ import { useBus, useService } from "@web/core/utils/hooks";
 import { escape } from "@web/core/utils/strings";
 
 export const PRESENT_VIEWPORT_THRESHOLD = 1;
-/**
- * @typedef {Object} Props
- * @property {number} [jumpPresent=0]
- * @property {number} [jumpToNewMessage=0]
- * @property {"asc"|"desc"} [order="asc"]
- * @property {import("models").Thread} thread
- * @property {string} [searchTerm]
- * @property {import("@odoo/owl").Signal<HTMLElement>} [scrollRef]
- * @extends {Component<Props, Env>}
- */
 export class Thread extends Component {
     static components = { Message, NotificationMessage, Transition, DateSection };
-    static props = [
-        "autofocus?",
-        "showDates?",
-        "jumpPresent?",
-        "jumpToNewMessage?",
-        "thread",
-        "order?",
-        "scrollRef?",
-        "showEmptyMessage?",
-        "showJumpPresent?",
-    ];
-    static defaultProps = {
-        jumpPresent: 0,
-        order: "asc",
-        showDates: true,
-        showEmptyMessage: true,
-        showJumpPresent: true,
-    };
     static template = "mail.Thread";
-
-    /** @type {Promise|undefined} */
-    smoothScrollingPromise;
-    /** @type {number} */
-    smoothScrollingTimeout;
-    isSmoothScrolling = false;
 
     setup() {
         super.setup();
@@ -74,16 +42,79 @@ export class Thread extends Component {
         this.onScroll = this.onScroll.bind(this);
         this.onWheel = this.onWheel.bind(this);
         this.messageRefs = useChildRefs();
-        useEffect(() => {
-            this.messageRefs.size; // trigger effect only when messageRefs changes
-            untrack(() => this.scrollToHighlighted());
-        });
+        useOnChange(
+            () => [this.messageRefs.size],
+            () => this.scrollToHighlighted()
+        );
         this.store = useService("mail.store");
+        this.props = props(
+            {
+                "autofocus?": types.or([types.number(), types.boolean()]),
+                "jumpPresent?": types.number(),
+                "jumpToNewMessage?": types.number(),
+                "order?": types.selection(["asc", "desc"]),
+                "scrollRef?": types.signal(types.instanceOf(HTMLElement)),
+                "showDates?": types.boolean(),
+                "showEmptyMessage?": types.boolean(),
+                "showJumpPresent?": types.boolean(),
+                thread: types.instanceOf(this.store["mail.thread"].Class),
+            },
+            {
+                jumpPresent: 0,
+                order: "asc",
+                showDates: true,
+                showEmptyMessage: true,
+                showJumpPresent: true,
+            }
+        );
+        this.isSmoothScrolling = false;
+        /**
+         * Returns whether the current thread loaded its messages and it is the
+         * thread currently present in the DOM. This is useful to know whether DOM
+         * effect for the current thread can be applied already or if they need to
+         * be delayed until the thread is actually loaded and patched in the DOM.
+         */
+        this.isThreadLoadedAndPatched = computed(
+            () => this.props.thread.isLoaded && this.props.thread.eq(this.patchedThread())
+        );
+        /**
+         * Forces the "jump to present" button to stay hidden after a jump, until the
+         * thread actually reaches the present. {@link jumpToPresent} cannot wait for
+         * the (smooth) scroll to land, so it raises this signal to hide the button
+         * immediately; it is cleared once the present threshold becomesfo visible.
+         */
+        this.jumpPresentHidden = signal(false);
+        this.jumpPresentRef = signal(null, { type: types.ref(HTMLButtonElement) });
+        this.loadNewerRef = signal(null, { type: types.ref(HTMLSpanElement) });
+        this.loadOlderRef = signal(null, { type: types.ref(HTMLButtonElement) });
+        /**
+         * Thread at the time of the last mount/patch. Useful to know whether the current thread
+         * has been mounted/patched already.
+         */
+        this.patchedThread = signal(null, {
+            type: types.instanceOf(this.store["mail.thread"].Class),
+        });
+        this.presentThresholdRef = signal(null, { type: types.ref(HTMLSpanElement) });
+        this.rootRef = signal(null, { type: types.instanceOf(HTMLDivElement) });
+        /**
+         * This is the reference element with the scrollbar. The reference can
+         * either be the chatter scrollable (if chatter) or the thread
+         * scrollable (in other cases).
+         */
+        this.scrollableRef = computed(() => this.props.scrollRef?.() ?? this.rootRef());
+        this.showJumpPresent = computed(
+            () =>
+                !this.jumpPresentHidden() &&
+                this.visibleState.isVisible &&
+                (this.props.thread.loadNewer || this.presentThresholdState.isVisible === false)
+        );
+        /** @type {Promise|undefined} */
+        this.smoothScrollingPromise;
+        /** @type {number} */
+        this.smoothScrollingTimeout;
         this.ui = useService("ui");
         this.state = proxy({
             isReplyingTo: false,
-            mountedAndLoaded: false,
-            showJumpPresent: false,
             scrollTop: null,
         });
         this.lastJumpPresent = this.props.jumpPresent;
@@ -92,31 +123,20 @@ export class Thread extends Component {
         /** @type {ReturnType<import('@mail/utils/common/hooks').useMessageScrolling>|null} */
         this.messageHighlight = this.env.messageHighlight;
         this.scrollingToHighlight = false;
-        useLayoutEffect(
+        useOnChange(
+            () => [this.messageHighlight?.highlightedMessageId],
             () => {
                 this.scrollToHighlighted();
-            },
-            () => [this.messageHighlight?.highlightedMessageId]
+            }
         );
-        this.present = useRef("load-newer");
-        this.jumpPresentRef = useRef("jump-present");
-        this.rootRef = signal(null, { type: types.instanceOf(HTMLDivElement) });
-        this.visibleState = useVisible(this.rootRef, () => {
-            this.updateShowJumpPresent();
-        });
-        /**
-         * This is the reference element with the scrollbar. The reference can
-         * either be the chatter scrollable (if chatter) or the thread
-         * scrollable (in other cases).
-         */
-        this.scrollableRef = computed(() => this.props.scrollRef?.() ?? this.rootRef());
+        this.visibleState = useVisible(this.rootRef);
         useListener(
             this.scrollableRef,
             "scrollend",
             () => (this.state.scrollTop = this.scrollableRef().scrollTop)
         );
         this.loadOlderState = useVisible(
-            "load-older",
+            this.loadOlderRef,
             async () => {
                 await Promise.all([
                     this.messageHighlight?.scrollPromise,
@@ -131,7 +151,7 @@ export class Thread extends Component {
             { ready: false }
         );
         this.loadNewerState = useVisible(
-            "load-newer",
+            this.loadNewerRef,
             async () => {
                 await Promise.all([
                     this.messageHighlight?.scrollPromise,
@@ -147,81 +167,58 @@ export class Thread extends Component {
             { ready: false }
         );
         this.messageSelection = useMessageSelection();
-        this.presentThresholdState = useVisible("present-treshold", () =>
-            this.updateShowJumpPresent()
-        );
+        this.presentThresholdState = useVisible(this.presentThresholdRef, (isVisible) => {
+            if (isVisible) {
+                this.jumpPresentHidden.set(false);
+            }
+        });
         this.setupScroll();
         useLayoutEffect(
-            (focus) => {
-                if (focus && this.state.mountedAndLoaded) {
+            (focus, isThreadLoadedAndPatched) => {
+                if (focus && isThreadLoadedAndPatched) {
                     this.rootRef().focus();
                 }
             },
-            () => [this.props.autofocus + this.props.thread.autofocus, this.state.mountedAndLoaded]
+            () => [
+                this.props.autofocus + this.props.thread.autofocus,
+                this.isThreadLoadedAndPatched(),
+            ]
         );
         useLayoutEffect(
             () => {
                 this.computeJumpPresentPosition();
             },
-            () => [this.jumpPresentRef.el, this.viewportEl]
+            () => [this.jumpPresentRef(), this.viewportEl]
         );
         useLayoutEffect(
-            () => this.updateShowJumpPresent(),
-            () => [this.props.thread.loadNewer]
-        );
-        useLayoutEffect(
-            () => {
-                if (this.props.jumpPresent !== this.lastJumpPresent) {
+            (jumpPresent) => {
+                if (jumpPresent !== this.lastJumpPresent) {
                     this.jumpToPresent({ immediate: true });
                 }
             },
             () => [this.props.jumpPresent]
         );
         useLayoutEffect(
-            () => {
-                if (this.props.thread.highlightMessage && this.state.mountedAndLoaded) {
-                    this.messageHighlight?.highlightMessage(this.props.thread.highlightMessage);
+            (highlightMessage, isThreadLoadedAndPatched) => {
+                if (highlightMessage && isThreadLoadedAndPatched) {
+                    this.messageHighlight?.highlightMessage(highlightMessage);
                     this.props.thread.highlightMessage = null;
                 }
             },
-            () => [this.props.thread.highlightMessage, this.state.mountedAndLoaded]
-        );
-        useLayoutEffect(
-            () => {
-                if (!this.state.mountedAndLoaded) {
-                    return;
-                }
-                this.updateShowJumpPresent();
-            },
-            () => [this.state.mountedAndLoaded]
+            () => [this.props.thread.highlightMessage, this.isThreadLoadedAndPatched()]
         );
         onMounted(() => {
-            if (!this.env.chatter || this.env.chatter?.shouldFetchMessages) {
-                if (this.env.chatter) {
-                    this.env.chatter.shouldFetchMessages = false;
-                }
-                this.fetchInitialMessages();
-            }
+            this.patchedThread.set(this.props.thread);
         });
+        onPatched(() => this.patchedThread.set(this.props.thread));
         onWillUnmount(() => {
             if (this.props.thread.isFocusedByThread) {
                 this.props.thread.isFocusedByThread = false;
             }
         });
         useLayoutEffect(
-            (isLoaded) => {
-                this.state.mountedAndLoaded = isLoaded;
-            },
-            /**
-             * Observe `mountedAndLoaded` as well because it might change from
-             * other parts of the code without `useLayoutEffect` detecting any change
-             * for `isLoaded`, and it should still be reset when patching.
-             */
-            () => [this.props.thread.isLoaded, this.state.mountedAndLoaded]
-        );
-        useLayoutEffect(
-            () => {
-                if (!this.props.jumpToNewMessage) {
+            (jumpToNewMessage) => {
+                if (!jumpToNewMessage) {
                     return;
                 }
                 const el = this.messageRefs.get(
@@ -242,17 +239,25 @@ export class Thread extends Component {
                 this.props.thread.fetchNewMessages();
             }
         });
-        onWillUpdateProps((nextProps) => {
-            if (nextProps.thread.notEq(this.props.thread)) {
-                this.lastJumpPresent = nextProps.jumpPresent;
-            }
-            if (!this.env.chatter || this.env.chatter?.shouldFetchMessages) {
-                if (this.env.chatter) {
-                    this.env.chatter.shouldFetchMessages = false;
+        let fetchedThread;
+        useOnChange(
+            () => [this.props.thread],
+            (thread) => {
+                if (thread.eq(fetchedThread)) {
+                    return;
                 }
-                nextProps.thread.fetchNewMessages();
+                fetchedThread = thread;
+                this.lastJumpPresent = this.props.jumpPresent;
+                // In a chatter, (re)fetch only when the form controller asks for
+                // it, to avoid fetching the same messages twice on load.
+                if (!this.env.chatter || this.env.chatter.shouldFetchMessages) {
+                    if (this.env.chatter) {
+                        this.env.chatter.shouldFetchMessages = false;
+                    }
+                    this.fetchInitialMessages();
+                }
             }
-        });
+        );
     }
 
     get channel() {
@@ -260,7 +265,7 @@ export class Thread extends Component {
     }
 
     computeJumpPresentPosition() {
-        if (!this.viewportEl || !this.jumpPresentRef.el) {
+        if (!this.viewportEl || !this.jumpPresentRef()) {
             return;
         }
         const width = this.viewportEl.clientWidth;
@@ -270,7 +275,7 @@ export class Thread extends Component {
         const pe = parseInt(computedStyle.getPropertyValue("padding-right"));
         const pt = parseInt(computedStyle.getPropertyValue("padding-top"));
         const pb = parseInt(computedStyle.getPropertyValue("padding-bottom"));
-        this.jumpPresentRef.el.style.transform = `translate(${
+        this.jumpPresentRef().style.transform = `translate(${
             this.env.inChatter ? 22 : width - ps - pe - 22
         }px, ${
             this.env.inChatter && !this.env.inChatter.aside
@@ -312,7 +317,7 @@ export class Thread extends Component {
         /**
          * The snapshot mechanism (point 2) should only apply after the messages
          * have been loaded and displayed at least once. Technically this is
-         * after the first patch following when `mountedAndLoaded` is true. This
+         * after the first patch following when `isThreadLoadedAndPatched` is true. This
          * is what this variable holds.
          */
         this.loadedAndPatched = false;
@@ -339,29 +344,14 @@ export class Thread extends Component {
          * in place (point 2).
          */
         this.loadNewer = undefined;
-        /**
-         * These states need to be immediately reset when the value changes on
-         * the record, because the transition is important, not only the final
-         * value. If resetting is depending on the update cycle, it can happen
-         * that the value quickly changes and then back again before there is
-         * any mounting/patching, and the change would therefore be undetected.
-         */
-        let stopOnChange = Record.onChange(this.props.thread, "isLoaded", () => {
-            if (!this.props.thread.isLoaded || !this.state.mountedAndLoaded) {
-                this.reset();
+        useOnChange(
+            () => [this.isThreadLoadedAndPatched()],
+            (isThreadLoadedAndPatched) => {
+                if (!isThreadLoadedAndPatched) {
+                    this.reset();
+                }
             }
-        });
-        onWillUpdateProps((nextProps) => {
-            if (nextProps.thread.notEq(this.props.thread)) {
-                stopOnChange();
-                stopOnChange = Record.onChange(nextProps.thread, "isLoaded", () => {
-                    if (!nextProps.thread.isLoaded || !this.state.mountedAndLoaded) {
-                        this.reset();
-                    }
-                });
-            }
-        });
-        onWillDestroy(() => stopOnChange());
+        );
         onWillPatch(() => {
             if (!this.loadedAndPatched) {
                 return;
@@ -381,8 +371,8 @@ export class Thread extends Component {
             this.applyScroll();
         });
         useLayoutEffect(
-            (el, mountedAndLoaded) => {
-                if (el && mountedAndLoaded) {
+            (el, isThreadLoadedAndPatched) => {
+                if (el && isThreadLoadedAndPatched) {
                     el.addEventListener("scroll", this.onScroll);
                     el.addEventListener("wheel", this.onWheel);
                     observer.observe(el);
@@ -393,12 +383,12 @@ export class Thread extends Component {
                     };
                 }
             },
-            () => [this.scrollableRef(), this.state.mountedAndLoaded]
+            () => [this.scrollableRef(), this.isThreadLoadedAndPatched()]
         );
     }
 
     applyScroll() {
-        if (!this.props.thread.isLoaded || !this.state.mountedAndLoaded) {
+        if (!this.props.thread.isLoaded || !this.isThreadLoadedAndPatched()) {
             this.reset();
             return;
         }
@@ -515,13 +505,7 @@ export class Thread extends Component {
 
     get PRESENT_THRESHOLD() {
         const threshold = (this.viewportEl?.clientHeight ?? 0) * PRESENT_VIEWPORT_THRESHOLD;
-        return this.state.showJumpPresent ? threshold - 200 : threshold;
-    }
-
-    updateShowJumpPresent() {
-        this.state.showJumpPresent =
-            this.visibleState.isVisible &&
-            (this.props.thread.loadNewer || this.presentThresholdState.isVisible === false);
+        return this.showJumpPresent() ? threshold - 200 : threshold;
     }
 
     onClickLoadOlder() {
@@ -579,7 +563,7 @@ export class Thread extends Component {
         if (!immediate || this.props.thread.loadNewer) {
             await this.props.thread.loadAround({ routeParams: this.messageFetchRouteParams });
             this.props.thread.loadNewer = false;
-            this.state.showJumpPresent = false;
+            this.jumpPresentHidden.set(true);
         }
         this.props.thread.scrollTop = immediate ? "bottom" : "bottom-smooth";
         if (!this.ui.isSmall) {
@@ -588,7 +572,6 @@ export class Thread extends Component {
     }
 
     reset() {
-        this.state.mountedAndLoaded = false;
         this.loadOlderState.ready = false;
         this.loadNewerState.ready = false;
         this.lastSetValue = undefined;
@@ -683,7 +666,7 @@ export class Thread extends Component {
     }
 
     get orderedMessages() {
-        const messages = this.state.mountedAndLoaded
+        const messages = this.isThreadLoadedAndPatched()
             ? this.props.thread.messages
             : this.props.thread.phantomMessages;
         return this.props.order === "asc" ? [...messages] : [...messages].reverse();
@@ -734,7 +717,7 @@ export class Thread extends Component {
 
     get showStartMessage() {
         return (
-            this.state.mountedAndLoaded &&
+            this.isThreadLoadedAndPatched() &&
             !this.props.thread.loadOlder &&
             ["channel", "group", "chat"].includes(this.channel?.channel_type)
         );
