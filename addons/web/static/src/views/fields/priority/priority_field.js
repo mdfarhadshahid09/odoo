@@ -59,10 +59,14 @@ export class PriorityField extends Component {
             : this.options.findIndex((o) => o[0] === this.props.record.data[this.props.name]);
     }
 
-    getTooltip(value) {
-        return this.tooltipLabel && this.tooltipLabel !== value
-            ? `${this.tooltipLabel}: ${value}`
-            : value;
+    getTooltip(value, label) {
+        if (!this.tooltipLabel || this.tooltipLabel === label) {
+            return label;
+        }
+        return _t("Set %(tooltipLabel)s: %(label)s", {
+            tooltipLabel: this.tooltipLabel,
+            label: this.props.record.data[this.props.name] === value ? _t("No Priority") : label,
+        });
     }
     /**
      * @param {string} value
