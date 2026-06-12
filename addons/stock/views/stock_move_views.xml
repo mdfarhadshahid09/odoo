@@ -160,6 +160,12 @@
                     <div class="d-flex">
                         <widget class="btn btn-link btn-group" name="generate_serials" invisible="not display_assign_serial"/>
                         <widget class="btn btn-link btn-group" name="import_lots" invisible="not display_import_lot"/>
+                        <button class="btn btn-link btn-group"
+                            name="action_put_in_pack"
+                            type="object"
+                            string="Put in Pack"
+                            groups="stock.group_tracking_lot"
+                        />
                     </div>
                     <field name="move_line_ids"
                            readonly="state == 'cancel' or (state == 'done' and is_locked) or not product_id"

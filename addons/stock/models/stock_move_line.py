@@ -1087,6 +1087,19 @@ class StockMoveLine(models.Model):
 
         return self.env['stock.move.line'].browse(ids_to_update)
 
+    def _put_lines_in_pack(self, package_id=False, package_type_id=False, package_name=False, split=False):
+        """ If we are splitting move lines, then we need to put only the first move line
+        in the provided package. For the rest, we need to create new packages
+        """
+        if not split:
+            return self._put_in_pack(package_id, package_type_id, package_name)
+        else:
+            for i, ml in enumerate(self):
+                if not i:
+                    ml._put_in_pack(package_id, package_type_id, package_name)
+                else:
+                    ml._put_in_pack(False, package_type_id, False)
+
     def _put_in_pack(self, package_id=False, package_type_id=False, package_name=False):
         if package_id:
             package = self.env['stock.package'].browse(package_id)
@@ -1123,10 +1136,16 @@ class StockMoveLine(models.Model):
                 return action
         return package
 
-    def action_put_in_pack(self, *, package_id=False, package_type_id=False, package_name=False):
+    def action_put_in_pack(self, *, package_id=False, package_type_id=False, package_name=False, package_size=None):
         move_lines = self
         if self.env.context.get('all_move_line_ids'):
             move_lines = self.env['stock.move.line'].browse(self.env.context['all_move_line_ids'])
+        elif package_size:
+            # create new lines of package_size quantity
+            move = move_lines.move_id
+            if not len(move_lines):
+                move = self.env['stock.move'].browse(self.env.context.get('move_id'))
+            move_lines = move.split_move_lines(package_size)
         # From the 'Moves' button, we want to take all move lines, without caring for picked or with/without packages.
         force_move_lines = bool(self.env.context.get('force_move_lines'))
 
@@ -1137,7 +1156,7 @@ class StockMoveLine(models.Model):
             if action:
                 return action
 
-            package = move_lines_to_pack._put_in_pack(package_id, package_type_id, package_name)
+            package = move_lines_to_pack._put_lines_in_pack(package_id, package_type_id, package_name, split=bool(package_size))
             done_pack = move_lines_to_pack._post_put_in_pack_hook(package)
         if done_pack and not force_move_lines:
             return done_pack
