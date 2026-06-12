@@ -2,6 +2,8 @@ import { useExternalListener, useLayoutEffect, useRef } from "@web/owl2/utils";
 import { scrollTo } from "@html_builder/utils/scrolling";
 import { Component, onMounted, onWillStart, onWillUnmount } from "@odoo/owl";
 
+let discardTarget;
+
 export class ImagePositionOverlay extends Component {
     static template = "html_builder.ImagePositionOverlay";
     static props = {
@@ -26,6 +28,9 @@ export class ImagePositionOverlay extends Component {
         this.overlayMaskRef = useRef("overlayMask");
         this.overlayContentRef = useRef("overlayContent");
         this.draggerRef = useRef("dragger");
+        // If the opener was clicked to discard, cancel the immediate reopen.
+        this.cancelOpen = !!(discardTarget && document.activeElement?.contains(discardTarget));
+        discardTarget = undefined;
 
         this.iframeEl = this.props.editable.ownerDocument.defaultView.frameElement;
         this.builderOverlayContainerEl = document.querySelector(
@@ -44,6 +49,10 @@ export class ImagePositionOverlay extends Component {
         useExternalListener(this.iframeEl.contentWindow, "scroll", this._dimensionOverlay);
 
         onWillStart(async () => {
+            if (this.cancelOpen) {
+                this.props.close(null);
+                return;
+            }
             const position = this.props
                 .getPosition()
                 .split(" ")
@@ -71,12 +80,18 @@ export class ImagePositionOverlay extends Component {
         });
 
         onMounted(() => {
+            if (this.cancelOpen) {
+                return;
+            }
             this.reloadSavePoint = this.props.history?.makeSavePoint() ?? (() => {});
             this.dimensionOverlay();
             this.props.targetEl.classList.add("o_we_image_positioning");
         });
 
         useLayoutEffect(() => {
+            if (this.cancelOpen) {
+                return;
+            }
             this.tooltip = window.Tooltip.getOrCreateInstance(this.draggerRef.el, {
                 trigger: "manual",
                 container: this.overlayRef.el,
@@ -86,8 +101,10 @@ export class ImagePositionOverlay extends Component {
 
         onWillUnmount(() => {
             this.props.targetEl.classList.remove("o_we_image_positioning");
-            this.builderOverlayContainerEl.style.clipPath = "";
-            this.tooltip.dispose();
+            if (this.builderOverlayContainerEl) {
+                this.builderOverlayContainerEl.style.clipPath = "";
+            }
+            this.tooltip?.dispose();
         });
     }
 
@@ -97,8 +114,11 @@ export class ImagePositionOverlay extends Component {
         this.props.close(position);
     }
 
-    discard() {
-        this.reloadSavePoint();
+    discard(ev) {
+        if (ev?.type === "pointerdown") {
+            discardTarget = ev.target;
+        }
+        this.reloadSavePoint?.();
         this.props.close(null);
     }
 
