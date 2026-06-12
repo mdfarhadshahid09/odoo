@@ -31,7 +31,6 @@ export class CustomContentKanbanLikeWidget extends Component {
         // Make quotation tab readonly on confirmation
         useLayoutEffect((saleOrderState) => {
             if (saleOrderState === 'sale') {
-                this.props.readonly = true;
                 this.props.record.save(); // trigger refresh to update form
             }
         }, () => [this.props.record.data.state]);
