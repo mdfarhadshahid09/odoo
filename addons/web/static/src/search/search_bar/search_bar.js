@@ -618,27 +618,8 @@ export class SearchBar extends Component {
     // Handlers
     //---------------------------------------------------------------------
 
-    onFacetLabelClick(target, facet) {
-        const { domain, groupId } = facet;
-        if ((this.env.searchModel.canOrderByCount && facet.type === "groupBy") || !domain) {
-            return;
-        }
-        const { resModel } = this.env.searchModel;
-        this.dialogService.add(DomainSelectorDialog, {
-            resModel,
-            domain,
-            context: this.env.searchModel.domainEvalContext,
-            onConfirm: (nextDomain) => {
-                if (nextDomain !== domain) {
-                    this.env.searchModel.splitAndAddDomain(nextDomain, groupId);
-                }
-            },
-            disableConfirmButton: (domain) => domain === `[]`,
-            title: _t("Custom Filter"),
-            confirmButtonText: _t("Search"),
-            discardButtonText: _t("Discard"),
-            isDebugMode: this.env.searchModel.isDebugMode,
-        });
+    onFacetLabelClick(facet) {
+        this.env.searchModel.spawnCustomFilterDialog(facet.domain, facet.groupId);
     }
 
     /**
