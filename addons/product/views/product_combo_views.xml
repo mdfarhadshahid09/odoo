@@ -18,6 +18,7 @@
                     </h1>
                 </div>
                 <group>
+                    <field name="qty_free" string="Includes"/>
                     <field
                         name="company_id"
                         placeholder="Visible to all"
@@ -26,22 +27,21 @@
                         class="oe_inline"
                     />
                 </group>
-                <field name="combo_item_ids">
-                    <list editable="bottom">
-                        <field name="currency_id" column_invisible="True"/>
-                        <field name="product_id"/>
-                        <field
-                            name="lst_price"
-                            widget="monetary"
-                            options="{'field_digits': True}"
-                        />
-                        <field
-                            name="extra_price"
-                            widget="monetary"
-                            options="{'field_digits': True}"
-                        />
-                    </list>
-                </field>
+                <notebook>
+                    <page string="Options">
+                        <field name="combo_item_ids">
+                            <list editable="bottom">
+                                <field name="currency_id" column_invisible="True"/>
+                                <field name="product_id" nolabel="1"/>
+                                <field
+                                    name="extra_price"
+                                    widget="monetary"
+                                    options="{'field_digits': True}"
+                                />
+                            </list>
+                        </field>
+                    </page>
+                </notebook>
             </form>
         </field>
     </record>
@@ -54,7 +54,6 @@
                 <field name="currency_id" column_invisible="True"/>
                 <field name="sequence" widget="handle"/>
                 <field name="name"/>
-                <field name="base_price" widget="monetary" options="{'field_digits': True}"/>
                 <field name="combo_item_count"/>
             </list>
         </field>

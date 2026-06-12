@@ -393,6 +393,9 @@ class SaleOrderLine(models.Model):
     collapse_composition = fields.Boolean(
         string="Collapse Composition", copy=True, default=False
     )  # Whether this section's lines will be hidden in reports and in the portal.
+    combo_item_ratio = fields.Float(
+        string="Combo Ratio", help="Remembers the initial quantity configured for this combo item."
+    )
 
     # === COMPUTE METHODS ===#
 
@@ -854,6 +857,7 @@ class SaleOrderLine(models.Model):
                 company=self.company_id,
                 date=self.order_id.date_order,
             )
+            * self.product_uom_qty
             for combo_id in combo_line.product_template_id.sudo().combo_ids
         }
         total_combo_base_price = sum(combo_base_prices.values())
@@ -879,16 +883,13 @@ class SaleOrderLine(models.Model):
             combo_prices[combo_line.product_template_id.sudo().combo_ids[-1]] += combo_price_delta
         # Add the extra price of this combo item, as well as the extra prices of any `no_variant`
         # attributes to the combo price.
-        extra_price = self.combo_item_id.currency_id._convert(
-            from_amount=self.combo_item_id.extra_price
+        return (
+            (combo_prices[self.combo_item_id.combo_id] / self.combo_item_id.combo_id.qty_free)
+            + self.combo_item_id.extra_price
             + self.product_id._get_no_variant_attributes_price_extra(
                 self.product_no_variant_attribute_value_ids
-            ),
-            to_currency=self.currency_id,
-            company=self.company_id,
-            date=self.order_id.date_order,
+            )
         )
-        return combo_prices[self.combo_item_id.combo_id] + extra_price
 
     @api.depends("product_id", "product_uom_id", "product_uom_qty")
     def _compute_discount(self):
