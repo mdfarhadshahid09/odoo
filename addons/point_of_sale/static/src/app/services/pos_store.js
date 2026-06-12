@@ -327,7 +327,7 @@ export class PosStore extends WithLazyGetterTrap {
     }
 
     get customerDisplayPath() {
-        return `/pos_customer_display/${this.config.id}/${this.device.identifier}?access_token=${this.pos.config.access_token}`;
+        return `/pos_customer_display/${this.config.id}/${this.device.identifier}?access_token=${this.config.access_token}`;
     }
 
     async reloadData(fullReload = false) {

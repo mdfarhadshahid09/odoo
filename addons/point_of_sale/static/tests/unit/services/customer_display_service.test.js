@@ -13,8 +13,7 @@ test("_buildDisplayPayload", async () => {
     const lines = payload.lines;
 
     expect(lines).toHaveLength(2);
-    expect(lines[0].isSelected).toBe(false);
-    expect(lines[1].isSelected).toBe(true);
+    expect(payload.selectedLineUuid).toBe(lines[1].uuid);
     expectFormattedPrice(payload.change, "$ 17.85");
 
     const prices = payload.extra_data.prices;

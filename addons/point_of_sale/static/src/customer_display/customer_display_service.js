@@ -59,12 +59,18 @@ export class CustomerDisplayService {
             qrPaymentData.amount = formatCurrency(qrPaymentData.amount);
         }
 
+        const isNegative = order.totalDue < 0;
+        const remainingDue = order.remainingDue;
+        const remainingAmount =
+            (isNegative && remainingDue > 0) || (!isNegative && remainingDue <= 0)
+                ? order.change
+                : order.remainingDue;
         return {
             ...orderData,
             qrPaymentData,
             payloadHash: uuidv4(),
             displayScreenSaver: false,
-            change: formatCurrency(order.remainingDue),
+            change: formatCurrency(remainingAmount),
             selectedLineUuid: order.uiState?.selected_orderline_uuid,
         };
     }
