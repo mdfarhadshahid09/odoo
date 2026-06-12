@@ -442,7 +442,7 @@ class HrWorkEntryType(models.Model):
     def get_allocation_data_request(self, target_date=None, hidden_allocations=True):
         employee = self.env["hr.employee"]._get_contextual_employee()
         if not employee:
-            return defaultdict(list)
+            return []
         domain = []
         if not hidden_allocations:
             domain.append(('hide_on_dashboard', '=', False))
