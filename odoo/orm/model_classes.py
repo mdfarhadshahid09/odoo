@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import typing
+import weakref
 
 from collections import defaultdict
 from types import MappingProxyType
@@ -28,6 +29,9 @@ if typing.TYPE_CHECKING:
     from odoo.modules.registry import Registry
 
 _logger = logging.getLogger('odoo.registry')
+
+
+FIELD_CACHE: weakref.WeakValueDictionary[tuple[str, tuple[Field, ...]], Field] = weakref.WeakValueDictionary()
 
 # THE MODEL DEFINITIONS, MODEL CLASSES, AND MODEL INSTANCES
 #
@@ -417,8 +421,16 @@ def _setup(model_cls: type[BaseModel], env: Environment):
                     # patch the field definition by adding an override
                     _logger.debug("Patching %s.%s with company_dependent=True", model_cls._name, name)
                     fields_.append(type(fields_[0])(company_dependent=True))
-        if len(fields_) == 1 and fields_[0]._direct and fields_[0].model_name == model_cls._name:
-            model_cls._fields__[name] = fields_[0]
+        if any(field._self_contained for field in fields_):
+            if len(fields_) == 1 and fields_[0].model_name == model_cls._name:
+                model_cls._fields__[name] = fields_[0]
+            else:
+                cache_key = (model_cls._name, tuple(fields_))
+                if (field_ := FIELD_CACHE.get(cache_key)) is None:
+                    Field = type(fields_[-1])
+                    field_ = Field(_base_fields__=tuple(fields_))
+                    field_ = FIELD_CACHE.setdefault(cache_key, field_)
+                add_field(model_cls, name, field_, shared=True)
         else:
             Field = type(fields_[-1])
             add_field(model_cls, name, Field(_base_fields__=tuple(fields_)))
@@ -602,7 +614,7 @@ def _add_manual_fields(model_cls: type[BaseModel], env: Environment):
                 _logger.exception("Failed to load field %s.%s: skipped", model_cls._name, field_data['name'])
 
 
-def add_field(model_cls: type[BaseModel], name: str, field: Field):
+def add_field(model_cls: type[BaseModel], name: str, field: Field, shared: bool = False):
     """ Add the given ``field`` under the given ``name`` on the model class of the given ``model``. """
     # Assert the name is an existing field in the model, or any model in the _inherits
     # or a custom field (starting by `x_`)
@@ -622,7 +634,7 @@ def add_field(model_cls: type[BaseModel], name: str, field: Field):
     if not isinstance(getattr(model_cls, name, field), fields.Field):
         _logger.warning("In model %r, field %r overriding existing value", model_cls._name, name)
     setattr(model_cls, name, field)
-    field._toplevel = True
+    field._shared = shared
     field.__set_name__(model_cls, name)
     # add field as an attribute and in model_cls._fields__ (for reflection)
     model_cls._fields__[name] = field

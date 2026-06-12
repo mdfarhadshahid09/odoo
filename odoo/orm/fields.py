@@ -266,12 +266,12 @@ class Field[T]:
     _args__: dict[str, typing.Any] | None = None  # the parameters given to __init__()
     _module: str | None = None          # the field's module name
     _modules: tuple[str, ...] = ()      # modules that define this field
-    _setup_done = True                  # whether the field is completely set up
+    _setup_done = False                 # whether the field is completely set up
     _sequence: int                      # absolute ordering of the field
     _base_fields__: tuple[Self, ...] = ()  # the fields defining self, in override order
     _extra_keys__: tuple[str, ...] = ()  # unknown attributes set on the field
-    _direct: bool = False               # whether self may be used directly (shared)
-    _toplevel: bool = False             # whether self is on the model's registry class
+    _self_contained: bool = True        # whether the field's attributes are only dependent on the field itself
+    _shared: bool = True                # whether this field instance can be shared across registries
 
     inherited: bool = False             # whether the field is inherited (_inherits)
     inherited_field: Field | None = None  # the corresponding inherited field
@@ -369,19 +369,20 @@ class Field[T]:
     # of fields in override order (or reverse MRO).
     #
     # In order to save memory, a field should avoid having field._args__ and/or
-    # many attributes when possible.  We call "direct" a field that can be set
-    # up directly from its definition class.  Direct fields are non-related
+    # many attributes when possible.  We call "self-contained" a field that can
+    # be set up directly from its definition class.  Self-contained fields are non-related
     # fields defined on models, and can be shared across registries.  We call
-    # "toplevel" a field that is put on the model's registry class, and is
-    # therefore specific to the registry.
+    # "shared" a field whose attributes are immutable and therefore safe to
+    # share across registries.
     #
-    # Toplevel field are set up once, and are no longer set up from scratch
-    # after that.  Those fields can save memory by discarding field._args__ and
-    # field._base_fields__ once set up, because those are no longer necessary.
+    # Non-shared fields are set up once on the registry class, and are no
+    # longer set up from scratch after that.  Those fields can save memory by
+    # discarding field._args__ and field._base_fields__ once set up, because
+    # those are no longer necessary.
     #
-    # Non-toplevel non-direct fields are the fields on definition classes that
+    # Non-shared non-self-contained fields are the fields on definition classes that
     # may not be shared.  In other words, those fields are never used directly,
-    # and are always recreated as toplevel fields.  On those fields, the base
+    # and are always recreated as non-shared fields.  On those fields, the base
     # setup is useless, because only field._args__ is used for setting up other
     # fields.  We therefore skip the base setup for those fields.  The only
     # attributes of those fields are: '_sequence', '_args__', 'model_name', 'name'
@@ -397,6 +398,13 @@ class Field[T]:
         # file, it is not yet available and we already declare fields:
         # id and display_name
         assert '_models' not in globals() or isinstance(owner, _models.MetaModel)
+        if self._setup_done:
+            assert getattr(owner, 'pool', None) is not None
+            assert self._shared and self._self_contained
+            assert self.name in ('id', 'display_name') or self._module is not None
+            assert owner._name == self.model_name
+            assert name == self.name
+            return
         self.model_name = owner._name
         self.name = name
         if getattr(owner, 'pool', None) is None:  # models.is_model_definition(owner)
@@ -404,11 +412,11 @@ class Field[T]:
             self._module = owner._module
             owner._field_definitions.append(self)
 
-        if not self._args__.get('related'):
-            self._direct = True
-        if self._direct or self._toplevel:
+        if self._args__.get('related'):
+            self._self_contained = False
+        if self._self_contained or not self._shared:
             self._setup_attrs__(owner, name)
-            if self._toplevel:
+            if not self._shared:
                 # free memory from stuff that is no longer useful
                 self.__dict__.pop('_args__', None)
                 if not self.related:
