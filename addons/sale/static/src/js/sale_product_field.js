@@ -1,7 +1,9 @@
 import { useLayoutEffect } from "@web/owl2/utils";
+import { props, t } from "@odoo/owl";
 import {
     ProductLabelSectionAndNoteField,
     productLabelSectionAndNoteField,
+    productLabelSectionAndNoteFieldProps,
 } from "@account/components/product_label_section_and_note_field/product_label_section_and_note_field";
 import { serializeDateTime } from "@web/core/l10n/dates";
 import { _t } from "@web/core/l10n/translation";
@@ -57,10 +59,10 @@ async function applyProduct(record, product) {
 
 export class SaleOrderLineProductField extends ProductLabelSectionAndNoteField {
     static template = "sale.SaleProductField";
-    static props = {
-        ...super.props,
-        readonlyField: { type: Boolean, optional: true },
-    };
+    props = props({
+        ...productLabelSectionAndNoteFieldProps,
+        readonlyField: t.boolean().optional(),
+    });
 
     setup() {
         super.setup();

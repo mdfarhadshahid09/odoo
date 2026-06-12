@@ -19,7 +19,7 @@ import { KanbanCompiler } from "./kanban_compiler";
 import { KanbanCoverImageDialog } from "./kanban_cover_image_dialog";
 import { KanbanDropdownMenuWrapper } from "./kanban_dropdown_menu_wrapper";
 
-import { Component, computed, onWillUpdateProps, proxy } from "@odoo/owl";
+import { Component, computed, onWillUpdateProps, props, proxy, t } from "@odoo/owl";
 
 const { COLORS } = ColorList;
 
@@ -138,6 +138,25 @@ function isBinSize(value) {
     return /^\d+(\.\d*)? [^0-9]+$/.test(value);
 }
 
+export const kanbanRecordProps = {
+    archInfo: t.any(),
+    canResequence: t.any().optional(),
+    colors: t.any().optional(COLORS),
+    Compiler: t.any().optional(),
+    forceGlobalClick: t.any().optional(),
+    getSelection: t.any().optional(() => () => []),
+    group: t.any().optional(),
+    groupByField: t.any().optional(),
+    deleteRecord: t.any().optional(() => () => {}),
+    archiveRecord: t.any().optional(() => () => {}),
+    openRecord: t.any().optional(() => () => {}),
+    readonly: t.any().optional(),
+    record: t.any(),
+    selectionAvailable: t.any().optional(false),
+    progressBarState: t.any().optional(),
+    toggleSelection: t.any().optional(() => () => {}),
+};
+
 export class KanbanRecord extends Component {
     static components = {
         Dropdown,
@@ -148,33 +167,7 @@ export class KanbanRecord extends Component {
         ViewButton,
         Widget,
     };
-    static defaultProps = {
-        colors: COLORS,
-        deleteRecord: () => {},
-        getSelection: () => [],
-        archiveRecord: () => {},
-        openRecord: () => {},
-        selectionAvailable: false,
-        toggleSelection: () => {},
-    };
-    static props = [
-        "archInfo",
-        "canResequence?",
-        "colors?",
-        "Compiler?",
-        "forceGlobalClick?",
-        "getSelection?",
-        "group?",
-        "groupByField?",
-        "deleteRecord?",
-        "archiveRecord?",
-        "openRecord?",
-        "readonly?",
-        "record",
-        "selectionAvailable?",
-        "progressBarState?",
-        "toggleSelection?",
-    ];
+    props = props(kanbanRecordProps);
     static KANBAN_CARD_ATTRIBUTE = KANBAN_CARD_ATTRIBUTE;
     static KANBAN_MENU_ATTRIBUTE = KANBAN_MENU_ATTRIBUTE;
     static menuTemplate = "web.KanbanRecordMenu";

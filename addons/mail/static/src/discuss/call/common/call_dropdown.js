@@ -1,6 +1,6 @@
 import { toggleFn } from "@mail/utils/common/signal";
 
-import { Component, signal, useListener } from "@odoo/owl";
+import { Component, props, signal, t, useListener } from "@odoo/owl";
 
 import { useLayoutEffect, useRef, useSubEnv } from "@web/owl2/utils";
 import { useNavigation } from "@web/core/navigation/navigation";
@@ -13,20 +13,14 @@ import { getFirstElementOfNode } from "@web/core/dropdown/dropdown";
  */
 export class CallDropdown extends Component {
     static template = "discuss.CallDropdown";
-    static props = {
-        position: { type: String, optional: true },
-        class: { type: String, optional: true },
-        menuClass: { type: String, optional: true },
-        slots: { optional: true },
-        openByDefault: { type: Boolean, optional: true },
-        state: { type: Object, optional: true },
-    };
-    static defaultProps = {
-        position: "bottom",
-        class: "",
-        menuClass: "",
-        openByDefault: false,
-    };
+    props = props({
+        position: t.string().optional("bottom"),
+        class: t.string().optional(""),
+        menuClass: t.string().optional(""),
+        slots: t.any().optional(),
+        openByDefault: t.boolean().optional(false),
+        state: t.object().optional(),
+    });
 
     setup() {
         super.setup();

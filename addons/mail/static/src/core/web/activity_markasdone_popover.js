@@ -1,19 +1,16 @@
 import { useRef } from "@web/owl2/utils";
-import { Component, onMounted, signal, useListener } from "@odoo/owl";
+import { Component, onMounted, props, signal, t, useListener } from "@odoo/owl";
 
 export class ActivityMarkAsDone extends Component {
     static template = "mail.ActivityMarkAsDone";
-    static props = [
-        "activity",
-        "close?",
-        "hasHeader?",
-        "onClickDone?",
-        "onClickDoneAndScheduleNext?",
-        "onActivityChanged",
-    ];
-    static defaultProps = {
-        hasHeader: false,
-    };
+    props = props({
+        activity: t.any(),
+        close: t.any().optional(),
+        hasHeader: t.any().optional(false),
+        onClickDone: t.any().optional(),
+        onClickDoneAndScheduleNext: t.any().optional(),
+        onActivityChanged: t.any(),
+    });
 
     setup() {
         super.setup();
