@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import requests.exceptions
+from lxml import etree
 from psycopg2 import OperationalError
 from werkzeug.urls import url_quote_plus, url_encode
 
@@ -131,14 +132,23 @@ class L10nEsEdiVerifactuDocument(models.Model):
         readonly=True,
         copy=False,
     )
-    # To use the binary widget in the form view to download the attachment
-    json_attachment_raw = fields.Binary(
-        string="JSON",
-        related='json_attachment_id.raw',
-    )
     json_attachment_filename = fields.Char(
         string="JSON Filename",
         compute='_compute_json_attachment_filename',
+    )
+    xml_attachment_id = fields.Many2one(
+        string="XML Attachment",
+        comodel_name='ir.attachment',
+        readonly=True,
+        copy=False,
+    )
+    xml_attachment_raw = fields.Binary(
+        string="XML",
+        compute='_compute_xml',
+    )
+    xml_attachment_filename = fields.Char(
+        string="XML Filename",
+        compute='_compute_xml_attachment_filename',
     )
     errors = fields.Html(
         string="Errors",
@@ -170,12 +180,20 @@ class L10nEsEdiVerifactuDocument(models.Model):
         for document in self:
             document.display_name = _("Veri*Factu Document %s", document.id)
 
-    @api.depends('chain_index', 'document_type')
-    def _compute_json_attachment_filename(self):
+    def _compute_attachment_filename(self, extension):
         for document in self:
             document_type = 'anulacion' if document.document_type == 'cancellation' else 'alta'
-            name = f"verifactu_registro_{document.chain_index}_{document_type}.json"
-            document.json_attachment_filename = name
+            document[f'{extension}_attachment_filename'] = (
+                f"verifactu_registro_{document.chain_index}_{document_type}.{extension}"
+            )
+
+    @api.depends('chain_index', 'document_type')
+    def _compute_json_attachment_filename(self):
+        self._compute_attachment_filename('json')
+
+    @api.depends('chain_index', 'document_type')
+    def _compute_xml_attachment_filename(self):
+        self._compute_attachment_filename('xml')
 
     @api.ondelete(at_uninstall=False)
     def _never_unlink_chained_documents(self):
@@ -420,13 +438,18 @@ class L10nEsEdiVerifactuDocument(models.Model):
     def _create_for_record(self, record_values):
         """Create Veri*Factu documents for input `record_values`.
         Return the created document.
-        The documents are also created in case the JSON generation fails; to inspect the errors.
-        Such documents are deleted in case the JSON generation succeeds for a record at a later time.
-        (In case we succesfully create a JSON we delete all linked documents that failed the JSON creation.)
+        The documents are also created in case the generation fails; to inspect the errors.
+        Such documents are deleted in case the generation succeeds for a record at a later time.
         :param list record_values: record values dictionary
+
+        Note on storage: the JSON is the internal source of truth (used to rebuild the
+        document dict when sending to the AEAT). The XML attachment is a read-only,
+        derived view shown to the user; it is the very XML zeep validated at creation.
         """
         document_vals = record_values['document_vals']
         error_title = _("The Veri*Factu document could not be created")
+        document_dict = None
+        xml_content = None
 
         if not record_values['errors']:
             record_values['errors'] = self._check_record_values(record_values)
@@ -440,12 +463,9 @@ class L10nEsEdiVerifactuDocument(models.Model):
             )
             document_dict = {render_vals['record_type']: render_vals[render_vals['record_type']]}
 
-            # We check whether zeep can generate a valid XML (according to the information from the WSDL / XSD)
-            # from the `document_dict`.
-            # Otherwise this may happen at sending. But then the issue may be hard to resolve:
-            # - Each generated document should also be sent to the AEAT.
-            # - Documents must not be altered after generation.
-            # The created XML (`create_message`) is just discarded.
+            # We check whether zeep can generate a valid XML (according to the WSDL / XSD)
+            # from the `document_dict`. We keep the generated XML and store it as a
+            # derived attachment for the user (it is the same XML that will be sent).
             create_message = None
             try:
                 # We only generate the XML; nothing is sent at this point.
@@ -459,7 +479,8 @@ class L10nEsEdiVerifactuDocument(models.Model):
             if create_message:
                 batch_dict = self.with_company(record_values['company'])._get_batch_dict([document_dict])
                 try:
-                    _xml_node = create_message(batch_dict['Cabecera'], batch_dict['RegistroFactura'])
+                    xml_node = create_message(batch_dict['Cabecera'], batch_dict['RegistroFactura'])
+                    xml_content = etree.tostring(xml_node, encoding='utf-8', xml_declaration=True, pretty_print=True)
                 except zeep.exceptions.ValidationError as error:
                     errors = [_("Validation error: %s", error)]
                     document_vals['errors'] = self._format_errors(error_title, errors)
@@ -474,14 +495,13 @@ class L10nEsEdiVerifactuDocument(models.Model):
                 try:
                     document_vals['chain_index'] = int(chain_sequence.next_by_id())
                 except ValueError:
-                    errors = [_("The Veri*Factu chain sequence must not have a prefix or suffix. Please remove it from the sequence configuration.")]
+                    errors = [
+                        _("The Veri*Factu chain sequence must not have a prefix or suffix. Please remove it from the sequence configuration.")]
                     document_vals['errors'] = self._format_errors(error_title, errors)
                 except OperationalError as e:
-                    # We chain all the created documents per company in generation order.
-                    # (indexed by `chain_index`).
-                    # Thus we can not generate multiple documents for the same company at the same time.
-                    # Function `next_by_id` effectively locks `company.l10n_es_edi_verifactu_chain_sequence_id`
-                    # to prevent different transactions from chaining documents at the same time.
+                    # We chain all the created documents per company in generation order
+                    # (indexed by `chain_index`). `next_by_id` effectively locks the chain
+                    # sequence to prevent concurrent transactions from chaining at the same time.
                     errors = [_("Error while chaining the document: %s", e)]
                     document_vals['errors'] = self._format_errors(error_title, errors)
                     _logger.error("%s\n%s\n%s", error_title, errors[0], json.dumps(batch_dict, indent=4))
@@ -489,15 +509,30 @@ class L10nEsEdiVerifactuDocument(models.Model):
         document = self.sudo().create(document_vals)
 
         if document.chain_index:
-            attachment = self.env['ir.attachment'].sudo().create({
+            # JSON attachment: internal source of truth, used when sending to the AEAT.
+            json_attachment = self.env['ir.attachment'].sudo().create({
                 'raw': json.dumps(document_dict, indent=4).encode(),
                 'name': document.json_attachment_filename,
                 'res_id': document.id,
                 'res_model': document._name,
                 'mimetype': 'application/json',
             })
-            document.sudo().json_attachment_id = attachment
-            # Remove (previously generated) documents that failed to generate a (valid) JSON
+            document.sudo().json_attachment_id = json_attachment
+
+            # XML attachment: read-only derived view for the user. It is the XML zeep
+            # validated above (same serialization as the one sent). In production zeep is
+            # always available, so `xml_content` is set whenever a document is chained.
+            if xml_content:
+                xml_attachment = self.env['ir.attachment'].sudo().create({
+                    'raw': xml_content,
+                    'name': document.xml_attachment_filename,
+                    'res_id': document.id,
+                    'res_model': document._name,
+                    'mimetype': 'application/xml',
+                })
+                document.sudo().xml_attachment_id = xml_attachment
+
+            # Remove previously generated documents that failed to generate a valid document.
             record_values['documents'].filtered(lambda rd: not rd.json_attachment_id).sudo().unlink()
 
         return document
@@ -1214,3 +1249,8 @@ class L10nEsEdiVerifactuDocument(models.Model):
                 except UserError as error:
                     _logger.error("Error while canceling journal entry %(name)s (id %(record_id)s) after Veri*Factu cancellation:\n%(error)s",
                                   record_id=invoice.id, name=invoice.name, error=error)
+
+    @api.depends('xml_attachment_id.raw')
+    def _compute_xml(self):
+        for doc in self:
+            doc.xml_attachment_raw = doc.xml_attachment_id.raw
