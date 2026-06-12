@@ -861,7 +861,7 @@ var owl = (() => {
 ${issueStrings}`);
     }
   }
-  function createContext(issues, value, path, parent) {
+  function createContext(issues, value, path, parent, depthOffset = 1) {
     return {
       issueDepth: 0,
       path,
@@ -882,11 +882,11 @@ ${issueStrings}`);
       validate(type) {
         type(this);
         if (!this.isValid && parent) {
-          parent.issueDepth = this.issueDepth + 1;
+          parent.issueDepth = this.issueDepth + depthOffset;
         }
       },
       withIssues(issues2) {
-        return createContext(issues2, this.value, this.path, this);
+        return createContext(issues2, this.value, this.path, this, 0);
       },
       withKey(key) {
         return createContext(issues, this.value[key], this.path.concat(key), this);
@@ -1092,9 +1092,14 @@ ${issueStrings}`);
       }
     }
     const missingKeys = [];
+    const requiredKeys = [];
     for (const key of keys) {
+      const isOptional = isOptionalType(shape[key]);
+      if (!isOptional) {
+        requiredKeys.push(key);
+      }
       if (context.value[key] === void 0) {
-        if (!isOptionalType(shape[key])) {
+        if (!isOptional) {
           missingKeys.push(key);
         }
         continue;
@@ -1107,7 +1112,9 @@ ${issueStrings}`);
       context.addIssue({
         message: "object value has missing keys",
         missingKeys,
-        expectedKeys: keys
+        // only required keys are expected to be present (optional keys still
+        // appear in the unknown-keys issue below: they are known to the schema)
+        expectedKeys: requiredKeys
       });
     }
     if (isStrict) {
@@ -4624,8 +4631,8 @@ ${issueStrings}`);
   };
   var __info__ = {
     version: App.version,
-    date: "2026-06-11T18:46:29.362Z",
-    hash: "c31eeddf",
+    date: "2026-06-12T11:02:40.056Z",
+    hash: "79873da1",
     url: "https://github.com/odoo/owl"
   };
 
