@@ -95,7 +95,7 @@ export function rpc(url, params = {}, settings = {}) {
 }
 
 function RPCWrapper(scope, throwOnAbort) {
-    const usingRPC = (...args) => {
+    function usingRPC(...args) {
         if (!scope) {
             return rpc(...args);
         }
@@ -106,17 +106,17 @@ function RPCWrapper(scope, throwOnAbort) {
         const abort = () => prom.abort(throwOnAbort);
         scope.abortSignal?.addEventListener("abort", abort);
         return prom.finally(() => scope.abortSignal?.removeEventListener("abort", abort));
-    };
-    usingRPC.use = (_scope, _throwOnAbort) => {
+    }
+    usingRPC.use = function use(_scope, _throwOnAbort) {
         _scope ??= scope;
         if (Object.is(scope, _scope) && _throwOnAbort === throwOnAbort) {
-            return { usingRPC }["usingRPC"];
+            return usingRPC;
         }
         return rpc.use(_scope, _throwOnAbort);
     };
-    return { usingRPC }["usingRPC"];
+    return usingRPC;
 }
-rpc.use = (scope, throwOnAbort = false) => {
+rpc.use = function use(scope, throwOnAbort) {
     try {
         scope ??= useScope();
     } catch {
