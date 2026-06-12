@@ -1,10 +1,8 @@
-from odoo.exceptions import ValidationError
-from odoo.tests import tagged
-from odoo.addons.account.tests.common import AccountTestInvoicingCommon
+from odoo.tests import TransactionCase, tagged
 
 
 @tagged('post_install', '-at_install')
-class TestAdditionalIdentifiers(AccountTestInvoicingCommon):
+class TestAdditionalIdentifiers(TransactionCase):
 
     @classmethod
     def setUpClass(cls):
@@ -41,21 +39,6 @@ class TestAdditionalIdentifiers(AccountTestInvoicingCommon):
         self.assertNotIn('type', gln_meta)
 
         self.assertNotIn('FR_VAT', metadata)  # Tax ids are excluded
-
-    def test_identifier_proxy_gln(self):
-        """ Test the "proxy" field (compute/inverse on the JSON) behavior. """
-        self.partner.global_location_number = '9780471117094'
-        self.assertEqual(self.partner.additional_identifiers, {'EAN_GLN': '9780471117094'})
-        self.partner.global_location_number = False
-        self.assertFalse(self.partner.additional_identifiers)
-
-        self.partner._set_additional_identifier('EAN_GLN', '9780471117094')
-        self.assertEqual(self.partner.additional_identifiers, {'EAN_GLN': '9780471117094'})
-        self.partner.global_location_number = ''
-        self.assertFalse(self.partner.additional_identifiers)
-
-        with self.assertRaisesRegex(ValidationError, "Invalid identifier: EAN/GLN."):
-            self.partner.global_location_number = 'wrong_gln'
 
     def test_identifier_metadata_by_country_multiple(self):
         """ Filters mapped directly to a country include generic and non-tax ids. """
@@ -118,7 +101,7 @@ class TestAdditionalIdentifiers(AccountTestInvoicingCommon):
 
     def test_unknown_key_dropped(self):
         """Unknown identifier keys should be dropped on save with a logger warning."""
-        with self.assertLogs('odoo.addons.account.models.partner', level='WARNING') as logger:
+        with self.assertLogs('odoo.addons.base.models.res_partner', level='WARNING') as logger:
             partner = self.env['res.partner'].create({
                 'name': 'Test Unknown Key',
                 'country_id': self.env.ref('base.be').id,

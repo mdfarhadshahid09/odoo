@@ -5,17 +5,18 @@ from odoo import _, api, models
 from odoo.tools import html2plaintext
 from odoo.tools.misc import formatLang, NON_BREAKING_SPACE
 from odoo.addons.account.tools import dict_to_xml
-from odoo.addons.account.tools.country_groups import EUROPEAN_ECONOMIC_AREA_COUNTRY_CODES
+from odoo.addons.base.tools.country_groups import EUROPEAN_ECONOMIC_AREA_COUNTRY_CODES
+from odoo.addons.base.tools.partner_identifiers import validate_identifier
 from odoo.addons.account_edi_ubl_cii.models.account_edi_common import (
     FloatFmt,
-    GST_COUNTRY_CODES,
 )
 from odoo.addons.account_edi_ubl_cii.models.account_edi_xml_ubl_20 import UBL_NAMESPACES
+from odoo.addons.account_edi_ubl_cii.tools.partner_identifiers import normalize_iso_identifier, ISO_IDENTIFIERS_METADATA
 
 from stdnum.no import mva
 from stdnum.be import vat as be_vat
 
-CHORUS_PRO_PEPPOL_ID = "0009:11000201100044"
+CHORUS_PRO_SIRET = "11000201100044"
 
 
 class AccountEdiXmlUbl_Bis3(models.AbstractModel):
@@ -42,7 +43,7 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
 
     @api.model
     def _is_customer_behind_chorus_pro(self, customer):
-        return customer.peppol_eas and customer.peppol_endpoint and f"{customer.peppol_eas}:{customer.peppol_endpoint}" == CHORUS_PRO_PEPPOL_ID
+        return customer.routing_scheme and customer.routing_endpoint and f"{customer.routing_scheme}:{customer.routing_endpoint}" == f'0009:{CHORUS_PRO_SIRET}'
 
     # -------------------------------------------------------------------------
     # EXPORT
@@ -211,10 +212,10 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
         # EXTENDS account.edi.xml.ubl
         super()._ubl_add_buyer_reference_node(vals)
 
-        # For B2G transactions in Germany: set the buyer_reference to the Leitweg-ID (code 0204)
+        # For B2G transactions in Germany: set the buyer_reference to the Leitweg-ID
         customer = vals['customer']
-        if customer.peppol_eas == "0204":
-            vals['document_node']['cbc:BuyerReference']['_text'] = customer.peppol_endpoint
+        if leitweg := customer.commercial_partner_id._get_additional_identifier('DE_LTW'):
+            vals['document_node']['cbc:BuyerReference']['_text'] = leitweg
         elif customer_ref := customer.commercial_partner_id.ref:
             vals['document_node']['cbc:BuyerReference']['_text'] = customer_ref
 
@@ -643,26 +644,20 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
         # EXTENDS account.edi.ubl
         super()._ubl_add_party_endpoint_id_node(vals)
         partner = vals['party_vals']['partner']
-        commercial_partner = partner.commercial_partner_id
-        if commercial_partner.peppol_endpoint and commercial_partner.peppol_eas:
-            vals['party_node']['cbc:EndpointID']['_text'] = commercial_partner.peppol_endpoint
-            vals['party_node']['cbc:EndpointID']['schemeID'] = commercial_partner.peppol_eas
+        identifier_vals = partner._get_preferred_routing_identifier_vals()
+        if identifier_vals:
+            normalized_value = normalize_iso_identifier(identifier_vals['scheme'], identifier_vals['value'])
+            vals['party_node']['cbc:EndpointID']['_text'] = normalized_value
+            vals['party_node']['cbc:EndpointID']['schemeID'] = identifier_vals.get('scheme')
 
     def _ubl_add_party_identification_nodes(self, vals):
         # EXTENDS account.edi.ubl
         super()._ubl_add_party_identification_nodes(vals)
+        self._ubl_add_party_identification_nodes_iso_6523_icd(vals)
         nodes = vals['party_node']['cac:PartyIdentification']
-        partner = vals['party_vals']['partner']
-        commercial_partner = partner.commercial_partner_id
+        commercial_partner = vals['party_vals']['partner'].commercial_partner_id
         country_code = commercial_partner.country_code
-        if country_code == 'BE' and commercial_partner.company_registry:
-            nodes.append({
-                'cbc:ID': {
-                    '_text': be_vat.compact(commercial_partner.company_registry),
-                    'schemeID': '0208',
-                },
-            })
-        elif commercial_partner.ref and country_code != 'DK':  # DK-R-013
+        if not nodes and commercial_partner.ref and country_code != 'DK':  # DK-R-013
             nodes.append({
                 'cbc:ID': {
                     '_text': commercial_partner.ref,
@@ -684,118 +679,24 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
             )
         ):
             return
+        self._ubl_add_party_tax_scheme_nodes_vat_gst(vals)
         nodes = vals['party_node']['cac:PartyTaxScheme']
-        partner = vals['party_vals']['partner']
-        commercial_partner = partner.commercial_partner_id
-
-        if commercial_partner.vat and commercial_partner.vat != '/':
-            vat = commercial_partner.vat
-            country_code = commercial_partner.country_id.code
-            if country_code in GST_COUNTRY_CODES:
-                tax_scheme_id = 'GST'
-            else:
-                tax_scheme_id = 'VAT'
-
-            if country_code == 'HU' and not vat.upper().startswith('HU'):
-                vat = 'HU' + vat[:8]
-
-            nodes.append({
-                'cbc:CompanyID': {'_text': vat},
-                'cac:TaxScheme': {
-                    'cbc:ID': {'_text': tax_scheme_id},
-                },
-            })
-        elif commercial_partner.peppol_endpoint and commercial_partner.peppol_eas:
-            # TaxScheme based on partner's EAS/Endpoint.
-            nodes.append({
-                'cbc:CompanyID': {'_text': commercial_partner.peppol_endpoint},
-                'cac:TaxScheme': {
-                    'cbc:ID': {'_text': commercial_partner.peppol_eas},
-                },
-            })
+        if not nodes:
+            # No VAT: fall back to the routing identifier as TaxScheme/CompanyID.
+            commercial_partner = vals['party_vals']['partner'].commercial_partner_id
+            eas, value = commercial_partner.routing_scheme, commercial_partner.routing_endpoint
+            if eas and value:
+                nodes.append({
+                    'cbc:CompanyID': {'_text': value},
+                    'cac:TaxScheme': {
+                        'cbc:ID': {'_text': eas},
+                    },
+                })
 
     def _ubl_add_party_legal_entity_nodes(self, vals):
         # EXTENDS account.edi.ubl
         super()._ubl_add_party_legal_entity_nodes(vals)
-        nodes = vals['party_node']['cac:PartyLegalEntity']
-        partner = vals['party_vals']['partner']
-        commercial_partner = partner.commercial_partner_id
-
-        if commercial_partner.peppol_eas in ('0106', '0190'):
-            nl_id = commercial_partner.peppol_endpoint
-        else:
-            nl_id = commercial_partner.company_registry
-
-        if commercial_partner.country_code == 'NL' and nl_id:
-            # For NL, VAT can be used as a Peppol endpoint, but KVK/OIN has to be used as PartyLegalEntity/CompanyID
-            # To implement a workaround on stable, company_registry field is used without recording whether
-            # the number is a KVK or OIN, and the length of the number (8 = KVK, 20 = OIN) is used to determine the type
-            nodes.append({
-                'cbc:RegistrationName': {'_text': commercial_partner.name},
-                'cbc:CompanyID': {
-                    '_text': nl_id,
-                    'schemeID': '0190' if len(nl_id) == 20 else '0106',
-                },
-            })
-        elif commercial_partner.country_code == 'NO' and vals['party_vals'].get('norway_normalized_vat'):
-            nodes.append({
-                'cbc:RegistrationName': {'_text': commercial_partner.name},
-                'cbc:CompanyID': {
-                    '_text': vals['party_vals']['norway_normalized_vat'],
-                    'schemeID': None,
-                },
-            })
-        elif commercial_partner.country_code == 'LU' and commercial_partner.company_registry:
-            nodes.append({
-                'cbc:RegistrationName': {'_text': commercial_partner.name},
-                'cbc:CompanyID': {
-                    '_text': commercial_partner.company_registry,
-                    'schemeID': None,
-                },
-            })
-        elif commercial_partner.country_code == 'SE' and commercial_partner.company_registry:
-            nodes.append({
-                'cbc:RegistrationName': {'_text': commercial_partner.name},
-                'cbc:CompanyID': {
-                    '_text': ''.join(char for char in commercial_partner.company_registry if char.isdigit()),
-                },
-            })
-        elif commercial_partner.country_code == 'BE' and commercial_partner.company_registry:
-            nodes.append({
-                'cbc:RegistrationName': {'_text': commercial_partner.name},
-                'cbc:CompanyID': {
-                    '_text': be_vat.compact(commercial_partner.company_registry),
-                    'schemeID': '0208',
-                },
-            })
-        elif (
-            commercial_partner.country_code == 'DK'
-            and commercial_partner.peppol_eas == '0184'
-            and commercial_partner.peppol_endpoint
-        ):
-            nodes.append({
-                'cbc:RegistrationName': {'_text': commercial_partner.name},
-                'cbc:CompanyID': {
-                    '_text': commercial_partner.peppol_endpoint,
-                    'schemeID': '0184',
-                },
-            })
-        elif commercial_partner.vat and commercial_partner.vat != '/':
-            nodes.append({
-                'cbc:RegistrationName': {'_text': commercial_partner.name},
-                'cbc:CompanyID': {
-                    '_text': commercial_partner.vat,
-                    'schemeID': None,
-                },
-            })
-        elif commercial_partner.peppol_endpoint:
-            nodes.append({
-                'cbc:RegistrationName': {'_text': commercial_partner.name},
-                'cbc:CompanyID': {
-                    '_text': commercial_partner.peppol_endpoint,
-                    'schemeID': None,
-                },
-            })
+        self._ubl_add_party_legal_entity_nodes_iso_6523_icd(vals)
 
     def _ubl_add_accounting_supplier_party_tax_scheme_nodes(self, vals):
         # EXTENDS account.edi.ubl
@@ -811,16 +712,6 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
                     'cbc:ID': {'_text': "TAX"},
                 },
             })
-
-            # The VAT number may not have 'NO' or 'MVA' parts and still be valid but those are mandatory for the ubl generation
-            vat = commercial_partner.vat or ""
-            if vat and not vat.startswith('NO'):
-                vat = 'NO' + vat
-            if vat and not vat.endswith('MVA'):
-                vat += 'MVA'
-            vals['party_vals']['norway_normalized_vat'] = vat
-            if nodes and nodes[0]['cac:TaxScheme']['cbc:ID']['_text'] == 'VAT':
-                nodes[0]['cbc:CompanyID']['_text'] = vat
 
         if commercial_partner.country_code == 'SE':
             nodes.append({
@@ -1202,11 +1093,11 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
                 # [NL-R-003] For suppliers in the Netherlands, the legal entity identifier MUST be either a
                 # KVK or OIN number (schemeID 0106 or 0190)
                 'nl_r_003': _(
-                    "%s should have a KVK or OIN number set in Company ID field or as Peppol e-address (EAS code 0106 or 0190).",
+                    "%s should have a KVK or OIN number set as additional identifier (NL_KVK or NL_OIN).",
                     vals['supplier'].display_name
-                ) if (
-                    not vals['supplier'].peppol_eas in ('0106', '0190') and
-                    (not vals['supplier'].company_registry or len(vals['supplier'].company_registry) not in (8, 9))
+                ) if not (
+                    vals['supplier']._get_additional_identifier('NL_KVK')
+                    or vals['supplier']._get_additional_identifier('NL_OIN')
                 ) else '',
 
                 # [NL-R-007] For suppliers in the Netherlands, the supplier MUST provide a means of payment
@@ -1226,11 +1117,11 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
                     # [NL-R-005] For suppliers in the Netherlands, if the customer is in the Netherlands,
                     # the customer's legal entity identifier MUST be either a KVK or OIN number (schemeID 0106 or 0190)
                     'nl_r_005': _(
-                        "%s should have a KVK or OIN number set in Company ID field or as Peppol e-address (EAS code 0106 or 0190).",
+                        "%s should have a KVK or OIN number set as additional identifier (NL_KVK or NL_OIN).",
                         vals['customer'].display_name
-                    ) if (
-                        not vals['customer'].commercial_partner_id.peppol_eas in ('0106', '0190') and
-                        (not vals['customer'].commercial_partner_id.company_registry or len(vals['customer'].commercial_partner_id.company_registry) not in (8, 9))
+                    ) if not (
+                        vals['customer'].commercial_partner_id._get_additional_identifier('NL_KVK')
+                        or vals['customer'].commercial_partner_id._get_additional_identifier('NL_OIN')
                     ) else '',
                 })
 
@@ -1245,16 +1136,16 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
                 ) if not mva.is_valid(vat) or len(vat) != 14 or vat[:2] != 'NO' or vat[-3:] != 'MVA' else "",
             })
 
-        if vals['supplier'].country_id.code == 'BE' and vals['supplier'].company_registry:
-            if not be_vat.is_valid(vals['supplier'].company_registry):
+        if vals['supplier'].country_id.code == 'BE' and (be_en := vals['supplier']._get_additional_identifier('BE_EN')):
+            if not be_vat.is_valid(be_en):
                 constraints.update({
-                    'PEPPOL-COMMON-R043_supplier': _('%s should have a valid KBO/BCE number in the Company ID field', vals['supplier'].display_name),
+                    'PEPPOL-COMMON-R043_supplier': _('%s should have a valid KBO/BCE number set as additional identifier (BE_EN).', vals['supplier'].display_name),
                 })
 
-        if vals['customer'].country_id.code == 'BE' and vals['customer'].company_registry:
-            if not be_vat.is_valid(vals['customer'].company_registry):
+        if vals['customer'].country_id.code == 'BE' and (be_en := vals['customer']._get_additional_identifier('BE_EN')):
+            if not be_vat.is_valid(be_en):
                 constraints.update({
-                    'PEPPOL-COMMON-R043_customer': _('%s should have a valid KBO/BCE number in the Company ID field', vals['customer'].display_name),
+                    'PEPPOL-COMMON-R043_customer': _('%s should have a valid KBO/BCE number set as additional identifier (BE_EN).', vals['customer'].display_name),
                 })
 
         return constraints
@@ -1268,14 +1159,29 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
         partner_vals = super()._import_retrieve_partner_vals(tree, role)
         endpoint_node = tree.find(f'.//cac:{role}Party/cac:Party/cbc:EndpointID', UBL_NAMESPACES)
         if endpoint_node is not None:
-            peppol_eas = endpoint_node.attrib.get('schemeID')
-            peppol_endpoint = endpoint_node.text
-            if peppol_eas and peppol_endpoint:
-                # include the EAS and endpoint in the search domain when retrieving the partner
-                partner_vals.update({
-                    'peppol_eas': peppol_eas,
-                    'peppol_endpoint': peppol_endpoint,
-                })
+            eas = endpoint_node.attrib.get('schemeID')
+            value = endpoint_node.text
+            if eas and value:
+                meta = ISO_IDENTIFIERS_METADATA.get(eas)
+                # Skip an endpoint whose value is malformed for its (known) scheme: a stale or
+                # invalid identifier carried as the endpoint (e.g. a VAT that no longer exists on
+                # the issuer) must not be used for partner matching/creation, otherwise it would
+                # wrongly match/create a partner instead of degrading to the fallback. EAS codes
+                # outside our typed registry can't be validated and are trusted as-is.
+                if not meta or validate_identifier(meta['key'], value)['valid']:
+                    # Surface the routing endpoint so downstream search/match can use it.
+                    partner_vals['routing_identifier'] = f"{eas}:{value}"
+                    # When the EAS maps to a typed identifier, also surface the structured key
+                    # so the partner-retrieval JSONB lookup can find existing partners.
+                    if meta:
+                        partner_vals.setdefault('additional_identifiers', {})[meta['key']] = value
+                elif partner_vals.get('vat') == value:
+                    # The endpoint is malformed for its scheme. Our export's fallback also
+                    # writes the routing value into the party's CompanyID nodes, which the base
+                    # import reads back as a vat: clear that bogus vat so import degrades to the
+                    # fallback partner instead of (re)creating one from a stale identifier.
+                    # (Set to None rather than pop: 'vat' is a required kwarg of _import_partner.)
+                    partner_vals['vat'] = None
         return partner_vals
 
     # -------------------------------------------------------------------------

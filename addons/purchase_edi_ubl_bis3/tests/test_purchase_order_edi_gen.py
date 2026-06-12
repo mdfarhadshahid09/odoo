@@ -10,8 +10,9 @@ from datetime import datetime
 @tagged('post_install', '-at_install')
 class TestPurchaseOrderEDIGen(AccountTestInvoicingCommon):
     def test_purchase_order_download_edi(self):
+        self.env.company.country_id = self.env.ref('base.be').id
         self.env.company.vat = 'BE0477472701'
-        self.partner_a.vat = 'NL123456782B90'
+        self.partner_a.write({'vat': 'NL123456782B90', 'country_id': self.env.ref('base.nl').id})
         self.product_a.default_code = 'AAA'
 
         po = self.env['purchase.order'].create({

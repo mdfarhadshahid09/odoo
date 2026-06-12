@@ -12,8 +12,8 @@ class TestUblExportBis3FRChorusPro(TestUblBis3Common, TestUblCiiCommonChorusPro,
         if cls.env['ir.module.module']._get('l10n_fr_pdp').state == 'installed':
             # The PDP module sets a 0225 identifier (based on the siret)
             cls.env.company.partner_id.write({
-                'peppol_eas': '0009',
-                'peppol_endpoint': '40678483500521'
+                'routing_scheme': '0009',
+                'routing_endpoint': '40678483500521'
             })
 
     @classmethod

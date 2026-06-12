@@ -47,7 +47,7 @@ export class AdditionalIdentifiersCommon extends Component {
 }
 
 export class AdditionalIdentifiersButton extends AdditionalIdentifiersCommon {
-    static template = "account.AdditionalIdentifiersButton";
+    static template = "web.AdditionalIdentifiersButton";
     static components = { Dropdown, DropdownItem };
 
     get identifiersInDropdown() {
@@ -70,7 +70,7 @@ export class AdditionalIdentifiersButton extends AdditionalIdentifiersCommon {
 }
 
 export class AdditionalIdentifiersList extends AdditionalIdentifiersCommon {
-    static template = "account.AdditionalIdentifiersList";
+    static template = "web.AdditionalIdentifiersList";
 
     get sortedIdentifiers() {
         return Object.entries(this.state.identifiers).sort(([keyA, _valA], [keyB, _valB]) => {
