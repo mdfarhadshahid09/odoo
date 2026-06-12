@@ -30,6 +30,9 @@ if typing.TYPE_CHECKING:
 
 _logger = logging.getLogger('odoo.registry')
 
+
+FIELD_CACHE: weakref.WeakValueDictionary[tuple[str, tuple[Field, ...]], Field] = weakref.WeakValueDictionary()
+
 # THE MODEL DEFINITIONS, MODEL CLASSES, AND MODEL INSTANCES
 #
 # The framework deals with two kinds of classes for models: the "model
@@ -418,17 +421,15 @@ def _setup(model_cls: type[BaseModel], env: Environment):
                     # patch the field definition by adding an override
                     _logger.debug("Patching %s.%s with company_dependent=True", model_cls._name, name)
                     fields_.append(type(fields_[0])(company_dependent=True))
-        if len(fields_) == 1 and fields_[0]._direct:
-            original_field_ = field_ = fields_[0]
-            if field_.model_name == model_cls._name:
-                model_cls._fields__[name] = field_
+        if any(field._direct for field in fields_):
+            if len(fields_) == 1 and fields_[0].model_name == model_cls._name:
+                model_cls._fields__[name] = fields_[0]
             else:
-                if not hasattr(field_, '_inherit_fields__'):
-                    original_field_._inherit_fields__ = weakref.WeakValueDictionary()
-                if (field_ := original_field_._inherit_fields__.get(model_cls._name)) is None:
+                cache_key = (model_cls._name, tuple(fields_))
+                if (field_ := FIELD_CACHE.get(cache_key)) is None:
                     Field = type(fields_[-1])
                     field_ = Field(_base_fields__=tuple(fields_))
-                    original_field_._inherit_fields__[model_cls._name] = field_
+                    field_ = FIELD_CACHE.setdefault(cache_key, field_)
                 add_field(model_cls, name, field_, toplevel=False)
         else:
             Field = type(fields_[-1])
