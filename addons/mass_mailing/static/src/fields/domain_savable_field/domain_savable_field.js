@@ -19,7 +19,6 @@ export class DomainSavableField extends DomainField {
     static template = "mass_mailing.DomainSavableField";
     static props = {
         ...DomainField.props,
-        savingDisabled: { type: Boolean, optional: true },
         model_id: { type: String, optional: false },
     };
 
@@ -29,7 +28,7 @@ export class DomainSavableField extends DomainField {
         this.dialogService = useService("dialog");
         this.state = proxy({
             ...super.state,
-            showSaveButton: !this.props.savingDisabled && this.getDomain() !== "[]",
+            showSaveButton: this.getDomain() !== "[]",
         });
         useRecordObserver(async () => {
             this.state.showSaveButton = this.getDomain() !== "[]";
@@ -71,11 +70,6 @@ export const domainSavableField = {
     supportedOptions: [
         ...domainField.supportedOptions,
         {
-            label: _t("Do not show the `Save as a Dynamic List` button"),
-            name: "saving_disabled",
-            type: "boolean",
-        },
-        {
             label: _t("Model id"),
             name: "model_id",
             type: "field",
@@ -84,7 +78,6 @@ export const domainSavableField = {
     ],
     extractProps: (fieldInfo, dynamicInfo) => ({
         ...domainField.extractProps(fieldInfo, dynamicInfo),
-        savingEnabled: fieldInfo.options.saving_disabled || false,
         model_id: fieldInfo.options.model_id,
     }),
 };
