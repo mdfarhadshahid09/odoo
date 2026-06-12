@@ -111,50 +111,12 @@ class MailingFilter(models.Model):
         })
         return action
 
+    def action_duplicate(self):
+        self.ensure_one()
+        if self.copy():
+            return {'type': 'ir.actions.client', 'tag': 'soft_reload'}
+        return False
+
     @api.model
     def _get_context_mailing_id(self):
         return self.env.context.get('mailing_id')
-
-    @api.model
-    def get_dynamic_list_templates_info(self):
-        return {
-            'start_from_scratch': {
-                'title': _('Start from Scratch'),
-                'description': _('Define your own rules'),
-                'icon': '/mass_mailing/static/img/strike.svg',
-                'function': 'get_mailing_list_template_values',
-                'domain': repr([])
-            },
-            'recent_sign_ups': {
-                'title': _('Recent Sign-ups'),
-                'description': _('Mailing Contacts added during the last 30 days'),
-                'icon': '/mass_mailing/static/img/wifi.svg',
-                'function': 'get_mailing_list_template_values',
-                'domain': repr(["&", ("create_date", ">=", "today -30d"), ("create_date", "<", "today")])
-            },
-            'super_fans': {
-                'title': _('Super Fans'),
-                'description': _('Mailing Contacts that have opened a mailing in the last 30 days'),
-                'icon': '/mass_mailing/static/img/rocket.svg',
-                'function': 'get_mailing_list_template_values',
-                'domain': repr(["&", ("last_opened_datetime", ">=", "today -30d"), ("last_opened_datetime", "<", "today")])
-            },
-        }
-
-    def get_mailing_list_template_values(self, domain, title):
-        mailing_contact_model_id = self.env['ir.model']._get_id('mailing.contact')
-        ctx = dict(
-            **self.env.context,
-            default_name=title,
-            default_mailing_model_id=mailing_contact_model_id)
-        if domain:
-            ctx['default_mailing_domain'] = domain
-
-        return {
-            'name': 'Create a Dynamic List',
-            'type': 'ir.actions.act_window',
-            'res_model': 'mailing.filter',
-            'views': [(self.env.ref("mass_mailing.mailing_filter_view_form_simplified").id, 'form')],
-            'target': 'new',
-            'context': ctx
-        }

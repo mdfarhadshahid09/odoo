@@ -128,15 +128,15 @@
                             class="oe_stat_button">
                             <field name="opened_ratio" string="Opened" widget="percentpie"/>
                         </button>
-                        <button name="action_view_replied"
-                            type="object"
-                            class="oe_stat_button">
-                            <field name="replied_ratio" string="Replied" widget="percentpie"/>
-                        </button>
                         <button name="action_view_clicked"
                             type="object"
                             class="oe_stat_button">
                             <field name="clicks_ratio" string="Clicked" widget="percentpie"/>
+                        </button>
+                        <button name="action_view_replied"
+                            type="object"
+                            class="oe_stat_button">
+                            <field name="replied_ratio" string="Replied" widget="percentpie"/>
                         </button>
                     </div>
                     <div class="oe_title">

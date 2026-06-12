@@ -254,15 +254,15 @@ class MailingContact(models.Model):
 
     def action_view_received(self):
         domain = Domain.AND([Domain('model', '=', 'mailing.contact'), Domain('res_id', 'in', self.ids)])
-        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(domain, 'delivered')
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(domain, 'delivered', additional_context={'search_default_filter_delivered': 1})
 
     def action_view_opened(self):
         domain = Domain.AND([Domain('model', '=', 'mailing.contact'), Domain('res_id', 'in', self.ids)])
-        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(domain, 'open')
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(domain, 'open', additional_context={'search_default_filter_opened': 1})
 
     def action_view_replied(self):
         domain = Domain.AND([Domain('model', '=', 'mailing.contact'), Domain('res_id', 'in', self.ids)])
-        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(domain, 'reply')
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(domain, 'reply', additional_context={'search_default_filter_replied': 1})
 
     def action_view_clicked(self):
         domain = [('mailing_trace_id.model', '=', 'mailing.contact'), ('mailing_trace_id.res_id', 'in', self.id)]
