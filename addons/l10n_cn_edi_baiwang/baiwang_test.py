@@ -121,7 +121,7 @@ def call_api(method: str, data_content: dict | None = None, token: str | None = 
     url_params['sign'] = compute_sign(url_params, APP_SECRET, body_str)
 
     if not quiet:
-        pass
+        print(f"Calling {method} (requestId={request_id})")
 
     response = requests.post(
         ENDPOINT,
@@ -132,15 +132,15 @@ def call_api(method: str, data_content: dict | None = None, token: str | None = 
     )
 
     if not quiet:
-        pass
+        print(f"HTTP {response.status_code}")
     try:
         result = response.json()
         if not quiet:
-            pass
+            print(json.dumps(result, ensure_ascii=False, indent=2))
         return result
-    except Exception:
+    except ValueError:
         if not quiet:
-            pass
+            print(f"Failed to parse JSON response: {response.text[:500]}")
         return None
 
 
@@ -184,7 +184,7 @@ def test_auth():
 
     try:
         result = response.json()
-    except Exception:
+    except ValueError:
         return None
 
     if result and result.get('success'):
@@ -568,7 +568,7 @@ def main():
             if len(raw_date) >= 14:
                 f"{raw_date[:4]}-{raw_date[4:6]}-{raw_date[6:8]} {raw_date[8:10]}:{raw_date[10:12]}:{raw_date[12:14]}"
     if not blue_invoice_no:
-        pass
+        print('Blue invoice issue did not return an invoice number; red-invoice tests may use fallback values.')
 
     # Test 4: Red letter confirmation (references blue invoice)
     red_info = test_redinvoice_add(token, blue_invoice_no)
