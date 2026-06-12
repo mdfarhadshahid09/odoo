@@ -421,7 +421,7 @@ def _setup(model_cls: type[BaseModel], env: Environment):
                     # patch the field definition by adding an override
                     _logger.debug("Patching %s.%s with company_dependent=True", model_cls._name, name)
                     fields_.append(type(fields_[0])(company_dependent=True))
-        if any(field._direct for field in fields_):
+        if any(field._self_contained for field in fields_):
             if len(fields_) == 1 and fields_[0].model_name == model_cls._name:
                 model_cls._fields__[name] = fields_[0]
             else:
@@ -430,7 +430,7 @@ def _setup(model_cls: type[BaseModel], env: Environment):
                     Field = type(fields_[-1])
                     field_ = Field(_base_fields__=tuple(fields_))
                     field_ = FIELD_CACHE.setdefault(cache_key, field_)
-                add_field(model_cls, name, field_, toplevel=False)
+                add_field(model_cls, name, field_, shared=True)
         else:
             Field = type(fields_[-1])
             add_field(model_cls, name, Field(_base_fields__=tuple(fields_)))
@@ -614,7 +614,7 @@ def _add_manual_fields(model_cls: type[BaseModel], env: Environment):
                 _logger.exception("Failed to load field %s.%s: skipped", model_cls._name, field_data['name'])
 
 
-def add_field(model_cls: type[BaseModel], name: str, field: Field, toplevel: bool = True):
+def add_field(model_cls: type[BaseModel], name: str, field: Field, shared: bool = False):
     """ Add the given ``field`` under the given ``name`` on the model class of the given ``model``. """
     # Assert the name is an existing field in the model, or any model in the _inherits
     # or a custom field (starting by `x_`)
@@ -634,7 +634,7 @@ def add_field(model_cls: type[BaseModel], name: str, field: Field, toplevel: boo
     if not isinstance(getattr(model_cls, name, field), fields.Field):
         _logger.warning("In model %r, field %r overriding existing value", model_cls._name, name)
     setattr(model_cls, name, field)
-    field._toplevel = toplevel
+    field._shared = shared
     field.__set_name__(model_cls, name)
     # add field as an attribute and in model_cls._fields__ (for reflection)
     model_cls._fields__[name] = field
