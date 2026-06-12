@@ -326,6 +326,7 @@ export function useColorPicker(refName, props, options = {}) {
             onCloseCallback();
             onClose();
         };
+        options.preventIframeSelection = true;
     }
 
     const colorPicker = usePopover(ColorPicker, options);
