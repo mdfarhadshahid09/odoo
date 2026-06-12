@@ -70,6 +70,25 @@ export class EmojiPlugin extends Plugin {
     handleDeleteBackward() {
         if (this.match) {
             this.dependencies.history.undo();
+            const selection = this.document.getSelection();
+            // A selection snapshot may already have been cached during `keydown` to
+            // work around virtual keyboards that move the DOM selection before
+            // `beforeinput`. Since `undo()` can also modify the current selection,
+            // that cached snapshot may become stale and no longer reflect the actual
+            // caret position.
+            //
+            // Update the cached selection after the undo so any subsequent
+            // `beforeinput` handlers operate on the correct selection state.
+            const range = selection.getRangeAt(0);
+            this.dependencies.selection.setCachedSelection({
+                anchorNode: selection.anchorNode,
+                anchorOffset: selection.anchorOffset,
+                focusNode: selection.focusNode,
+                focusOffset: selection.focusOffset,
+                rangeCount: 1,
+                isCollapsed: selection.isCollapsed,
+                getRangeAt: () => range.cloneRange(),
+            });
             this.match = null;
             return true;
         }
@@ -79,7 +98,7 @@ export class EmojiPlugin extends Plugin {
      * @param {InputEvent} ev
      */
     onInput(ev) {
-        if (!emojiLoader.loaded) {
+        if (!emojiLoader.loaded || ev.inputType === "deleteContentBackward") {
             return;
         }
         const selection = this.dependencies.selection.getEditableSelection();
