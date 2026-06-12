@@ -795,7 +795,7 @@ class TestMrpProductionBackorder(TestMrpCommon):
         - Ask (backorder=yes) + Never => only the ask is backordered
         - Always + Ask (backorder=no) => only the always is backordered
         - Ask (backorder=no) + Never => neither is backordered
-        In every case, we also include a MO Produce All (i.e. `qty_producing` untouched, so all produced)
+        In every case, we also include an MO 'Close Production' (i.e. `qty_producing` untouched, so all produced)
         and a fully produced (i.e. `qty_producing`=`product_qty`) to ensure they are always correctly passed
         as MOs that are done, but not backordered (i.e. their priority should be removed when done)
         """
@@ -928,11 +928,14 @@ class TestMrpProductionBackorder(TestMrpCommon):
         mo_form.save()
         self.assertTrue(all(p == '1' for p in mos.mapped("priority")))
 
-        warning = Form.from_action(self.env, mos.button_mark_done()).save()
-        Form.from_action(self.env, warning.action_confirm()).save().action_close_mo()
-        self.assertRecordValues(warning.mrp_consumption_warning_line_ids, [
+        partial_production_warning = Form.from_action(self.env, mos.button_mark_done()).save()
+        backorder = Form.from_action(self.env, partial_production_warning.action_confirm()).save()
+        self.assertRecordValues(partial_production_warning.mrp_consumption_warning_line_ids, [
             {'product_consumed_qty_uom': 0, 'product_expected_qty_uom': 5, 'mrp_production_id': mo_all_produced.id},
         ])
+        close_production_warning = Form.from_action(self.env, backorder.action_close_mo()).save()
+        close_production_warning.action_confirm()
+
         self.assertRecordValues(mo_produce_all, [{'state': 'done', 'qty_produced': product_qty, 'mrp_production_backorder_count': 1, 'priority': '0'}])
         self.assertRecordValues(mo_all_produced, [{'state': 'done', 'qty_produced': product_qty, 'mrp_production_backorder_count': 1, 'priority': '0'}])
         self.assertRecordValues(mo_always, [{'state': 'done', 'qty_produced': qty_produced, 'mrp_production_backorder_count': 2, 'priority': '0'}])
@@ -959,11 +962,14 @@ class TestMrpProductionBackorder(TestMrpCommon):
         mo_form.save()
         self.assertTrue(all(p == '1' for p in mos.mapped("priority")))
 
-        warning = Form.from_action(self.env, mos.button_mark_done()).save()
-        Form.from_action(self.env, warning.action_confirm()).save().action_close_mo()
-        self.assertRecordValues(warning.mrp_consumption_warning_line_ids, [
+        partial_production_warning = Form.from_action(self.env, mos.button_mark_done()).save()
+        backorder = Form.from_action(self.env, partial_production_warning.action_confirm()).save()
+        self.assertRecordValues(partial_production_warning.mrp_consumption_warning_line_ids, [
             {'product_consumed_qty_uom': 0, 'product_expected_qty_uom': 5, 'mrp_production_id': mo_all_produced.id},
         ])
+        close_production_warning = Form.from_action(self.env, backorder.action_close_mo()).save()
+        close_production_warning.action_confirm()
+
         self.assertRecordValues(mo_produce_all, [{'state': 'done', 'qty_produced': product_qty, 'mrp_production_backorder_count': 1, 'priority': '0'}])
         self.assertRecordValues(mo_all_produced, [{'state': 'done', 'qty_produced': product_qty, 'mrp_production_backorder_count': 1, 'priority': '0'}])
         self.assertRecordValues(mo_ask, [{'state': 'done', 'qty_produced': qty_produced, 'mrp_production_backorder_count': 1, 'priority': '0'}])
