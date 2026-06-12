@@ -1,4 +1,4 @@
-from odoo import Command
+from odoo import Command, fields
 from odoo.addons.account_edi_ubl_cii.tests.common import TestUblBis3Common, TestUblCiiBECommon
 from odoo.addons.base.tests.files import DOCX_RAW, XLSX_RAW
 
@@ -13,6 +13,22 @@ class TestUblExportBis3BE(TestUblBis3Common, TestUblCiiBECommon):
     def subfolders(cls):
         subfolder_format, _subfolder_document, subfolder_country = super().subfolders()
         return subfolder_format, 'invoice', subfolder_country
+
+    def _create_sdd_mandate(self, partner, account_number, start_date=None, end_date=None):
+        partner_bank = self.env['res.partner.bank'].create({
+            'account_number': account_number,
+            'partner_id': partner.id,
+            'company_id': self.env.company.id,
+        })
+        mandate = self.env['sdd.mandate'].create({  # noqa: OLS03001
+            'name': f'mandate_{partner.name}_{account_number[-4:]}',
+            'partner_id': partner.id,
+            'partner_bank_id': partner_bank.id,
+            'start_date': start_date or fields.Date.today(),
+            'end_date': end_date,
+            'company_id': self.env.company.id,
+        })
+        mandate.action_validate_mandate()
 
     def test_invoice_item_description_name(self):
         tax_21 = self.percent_tax(21.0)
@@ -47,6 +63,65 @@ class TestUblExportBis3BE(TestUblBis3Common, TestUblCiiBECommon):
 
         self._generate_invoice_ubl_file(invoice)
         self._assert_invoice_ubl_file(invoice, 'test_invoice_payee_financial_account')
+
+    def test_invoice_payment_mandate_active(self):
+        """Ensure active mandate with an 'end_date' set will be exported as a PaymentMandate node"""
+        self.ensure_installed('account_sepa_direct_debit')
+
+        self._create_sdd_mandate(
+            partner=self.partner_be,
+            account_number='BE68539007547034',
+            end_date=fields.Date.add(fields.Date.today(), days=5),
+        )
+        tax_21 = self.percent_tax(21.0)
+        product = self._create_product(lst_price=100.0, taxes_id=tax_21)
+        invoice = self._create_invoice_one_line(
+            product_id=product,
+            partner_id=self.partner_be,
+            post=True,
+        )
+        self._generate_invoice_ubl_file(invoice)
+        self._assert_invoice_ubl_file(invoice, 'test_invoice_payment_mandate_active')
+
+    def test_invoice_payment_mandate_open_ended_active(self):
+        """"Ensure active mandate with an 'end_date' unset will be exported as a PaymentMandate node"""
+        self.ensure_installed('account_sepa_direct_debit')
+
+        # open-ended mandate
+        self._create_sdd_mandate(
+            partner=self.partner_be,
+            account_number='BE68539007547034',
+            end_date=None,
+        )
+        tax_21 = self.percent_tax(21.0)
+        product = self._create_product(lst_price=100.0, taxes_id=tax_21)
+        invoice = self._create_invoice_one_line(
+            product_id=product,
+            partner_id=self.partner_be,
+            post=True,
+        )
+        self._generate_invoice_ubl_file(invoice)
+        self._assert_invoice_ubl_file(invoice, 'test_invoice_payment_mandate_active')
+
+    def test_invoice_payment_mandate_expired(self):
+        """Ensure inactive mandate (expired) will not be exported as a PaymentMandate node"""
+        self.ensure_installed('account_sepa_direct_debit')
+
+        self._create_sdd_mandate(
+            partner=self.partner_be,
+            account_number='BE68539007547034',
+            start_date=fields.Date.subtract(fields.Date.today(), days=3),
+            end_date=fields.Date.subtract(fields.Date.today(), days=1),
+        )
+        tax_21 = self.percent_tax(21.0)
+        product = self._create_product(lst_price=100.0, taxes_id=tax_21)
+        invoice = self._create_invoice_one_line(
+            product_id=product,
+            partner_id=self.partner_be,
+            post=True,
+        )
+        self._generate_invoice_ubl_file(invoice)
+        self._assert_invoice_ubl_file(invoice, 'test_invoice_payment_mandate_expired')
 
     def test_invoice_negative_price_unit(self):
         """ Ensure the price_unit and the quantity sign are inversed during the generation of the

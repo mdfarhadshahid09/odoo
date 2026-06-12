@@ -1,7 +1,7 @@
 from markupsafe import Markup
 from typing import Literal
 
-from odoo import _, api, models
+from odoo import _, api, models, fields
 from odoo.tools import html2plaintext
 from odoo.tools.misc import formatLang, NON_BREAKING_SPACE
 from odoo.addons.account.tools import dict_to_xml
@@ -336,8 +336,18 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
         if not invoice:
             return
 
+        sdd_mandate = None
+        if self.module_installed('account_sepa_direct_debit'):
+            sdd_mandate = self.env['sdd.mandate']._sdd_get_usable_mandate(  # noqa: OLS03001
+                partner_id=invoice.commercial_partner_id.id,
+                company_id=invoice.company_id.id,
+                date=fields.Date.today(),
+            )
+
         if invoice.move_type == 'out_invoice':
-            if invoice.partner_bank_id:
+            if sdd_mandate:
+                payment_means_code, payment_means_name = 59, 'sepa direct debit'
+            elif invoice.partner_bank_id:
                 payment_means_code, payment_means_name = 30, 'credit transfer'
             else:
                 payment_means_code, payment_means_name = 'ZZZ', 'mutually defined'
@@ -364,6 +374,11 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
             payment_means_node['cac:PayeeFinancialAccount'] = self._ubl_get_payment_means_payee_financial_account_node_from_partner_bank(vals, partner_bank)
         else:
             payment_means_node['cac:PayeeFinancialAccount'] = None
+
+        if sdd_mandate:
+            payment_means_node['cac:PaymentMandate'] = self._ubl_get_payment_means_payment_mandate_node_from_mandate(vals, sdd_mandate)
+        else:
+            payment_means_node['cac:PaymentMandate'] = None
 
         nodes.append(payment_means_node)
 
