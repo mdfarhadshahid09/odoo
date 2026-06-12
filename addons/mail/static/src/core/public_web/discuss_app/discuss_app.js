@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useSubEnv } from "@web/owl2/utils";
 import { DiscussSidebar } from "@mail/core/public_web/discuss_app/sidebar/sidebar";
 import { useMessageScrolling } from "@mail/utils/common/hooks";
 
-import { Component, useListener, onMounted, onWillUnmount } from "@odoo/owl";
+import { Component, props, t, useListener, onMounted, onWillUnmount } from "@odoo/owl";
 import { getActiveHotkey } from "@web/core/hotkeys/hotkey_service";
 
 import { useService } from "@web/core/utils/hooks";
@@ -15,11 +15,10 @@ export class Discuss extends Component {
         DiscussSidebar,
         MessagingMenu,
     };
-    static props = {
-        hasSidebar: { type: Boolean, optional: true },
-        thread: { optional: true },
-    };
-    static defaultProps = { hasSidebar: true };
+    props = props({
+        hasSidebar: t.boolean().optional(true),
+        thread: t.any().optional(),
+    });
     static template = "mail.Discuss";
 
     setup() {

@@ -1,7 +1,7 @@
 /** @odoo-module */
 
 import { on, queryAll } from "@odoo/hoot-dom";
-import { App, types as t, useEffect, useListener, validateType } from "@odoo/owl";
+import { App, t, useEffect, useListener, validateType } from "@odoo/owl";
 import { isNode } from "@web/../lib/hoot-dom/helpers/dom";
 import {
     isInstanceOf,
@@ -126,8 +126,8 @@ export const T_NULL = t.literal(null);
 export const T_UNDEFINED = t.literal(undefined);
 
 export const T_DEEP_EQUAL_OPTIONS = t.object({
-    "ignoreOrder?": t.boolean(),
-    "partial?": t.boolean(),
+    ignoreOrder: t.boolean().optional(),
+    partial: t.boolean().optional(),
 });
 
 //-----------------------------------------------------------------------------
@@ -637,15 +637,13 @@ let fuzzyScoreMap = null;
  */
 export function assertArguments(args, types, noOptions) {
     const argsLength = args.length;
-    if (argsLength > types.length) {
-        throw new TypeError(
-            `expected a maximum of ${types.length} arguments and got ${argsLength}`
-        );
+    if (argsLength > t.length) {
+        throw new TypeError(`expected a maximum of ${t.length} arguments and got ${argsLength}`);
     }
     const allIssues = [];
     for (let i = 0; i < argsLength; i++) {
         const value = args[i];
-        if (!noOptions && i === types.length - 1 && isNil(value)) {
+        if (!noOptions && i === t.length - 1 && isNil(value)) {
             // This means that the value for the 'options' argument is empty
             // -> no need to validate it.
             break;
@@ -1516,7 +1514,7 @@ export function toExplicitString(value) {
 
 /**
  * @template {HTMLElement} T
- * @param {typeof types.ref<T>} ref
+ * @param {typeof t.ref<T>} ref
  */
 export function useAutofocus(ref) {
     let displayed = new Set();

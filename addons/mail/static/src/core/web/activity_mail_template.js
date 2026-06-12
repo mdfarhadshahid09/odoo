@@ -1,4 +1,4 @@
-import { Component } from "@odoo/owl";
+import { Component, props, t } from "@odoo/owl";
 
 import { useService } from "@web/core/utils/hooks";
 import { _t } from "@web/core/l10n/translation";
@@ -11,10 +11,11 @@ import { _t } from "@web/core/l10n/translation";
  * @extends {Component<Props, Env>}
  */
 export class ActivityMailTemplate extends Component {
-    static defaultProps = {
-        onClickButtons: () => {},
-    };
-    static props = ["activity", "onClickButtons?", "onActivityChanged?"];
+    props = props({
+        activity: t.any(),
+        onClickButtons: t.function().optional(() => () => {}),
+        onActivityChanged: t.any().optional(),
+    });
     static template = "mail.ActivityMailTemplate";
 
     setup() {

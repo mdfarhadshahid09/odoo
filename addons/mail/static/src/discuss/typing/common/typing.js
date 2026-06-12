@@ -1,4 +1,4 @@
-import { Component } from "@odoo/owl";
+import { Component, props, t } from "@odoo/owl";
 import { isBrowserSafari } from "@web/core/browser/feature_detection";
 
 import { _t } from "@web/core/l10n/translation";
@@ -11,11 +11,12 @@ import { _t } from "@web/core/l10n/translation";
  * @extends {Component<Props, Env>}
  */
 export class Typing extends Component {
-    static defaultProps = {
-        size: "small",
-        displayText: true,
-    };
-    static props = ["channel?", "size?", "displayText?", "member?"];
+    props = props({
+        channel: t.any().optional(),
+        size: t.any().optional("small"),
+        displayText: t.any().optional(true),
+        member: t.any().optional(),
+    });
     static template = "discuss.Typing";
 
     setup() {
