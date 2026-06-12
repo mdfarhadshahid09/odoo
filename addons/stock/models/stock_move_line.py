@@ -1134,16 +1134,16 @@ class StockMoveLine(models.Model):
                 return action
         return package
 
-    def action_put_in_pack(self, *, package_id=False, package_type_id=False, package_name=False, package_size=None):
+    def action_put_in_pack(self, *, package_id=False, package_type_id=False, package_name=False, package_capacity=None):
         move_lines = self
         if self.env.context.get('all_move_line_ids'):
             move_lines = self.env['stock.move.line'].browse(self.env.context['all_move_line_ids'])
-        elif package_size:
-            # create new lines of package_size quantity
+        elif package_capacity:
+            # create new lines of package_capacity quantity
             move = move_lines.move_id
             if not len(move_lines):
                 move = self.env['stock.move'].browse(self.env.context.get('move_id'))
-            move_lines = move.split_move_lines(package_size)
+            move_lines = move.split_move_lines(package_capacity)
         # From the 'Moves' button, we want to take all move lines, without caring for picked or with/without packages.
         force_move_lines = bool(self.env.context.get('force_move_lines'))
 
@@ -1154,7 +1154,7 @@ class StockMoveLine(models.Model):
             if action:
                 return action
 
-            package = move_lines_to_pack._put_lines_in_pack(package_id, package_type_id, package_name, split=bool(package_size))
+            package = move_lines_to_pack._put_lines_in_pack(package_id, package_type_id, package_name, split=bool(package_capacity))
             done_pack = move_lines_to_pack._post_put_in_pack_hook(package)
         if done_pack and not force_move_lines:
             return done_pack

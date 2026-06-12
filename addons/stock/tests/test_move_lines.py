@@ -306,7 +306,7 @@ class TestStockMoveLine(TestStockCommon):
             'location_dest_id': move1.location_dest_id.id,
         })
 
-        move1.move_line_ids.action_put_in_pack(package_size=6)
+        move1.move_line_ids.action_put_in_pack(package_capacity=6)
         self.assertEqual(len(move1.move_line_ids), 2)
         move_line1 = move1.move_line_ids[0]
         move_line2 = move1.move_line_ids[1]
@@ -342,7 +342,7 @@ class TestStockMoveLine(TestStockCommon):
             'location_dest_id': move1.location_dest_id.id,
         })
 
-        move1.move_line_ids.action_put_in_pack(package_id=pack.id, package_type_id=package_type.id, package_size=4)
+        move1.move_line_ids.action_put_in_pack(package_id=pack.id, package_type_id=package_type.id, package_capacity=4)
         self.assertEqual(len(move1.move_line_ids), 3)
 
         [move_line1, move_line2, move_line3] = move1.move_line_ids

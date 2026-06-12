@@ -2785,7 +2785,7 @@ Please change the quantity done or the rounding precision in your settings.""",
 
         # if set_package type of the operation type is false
         # put all in one package for this move
-        picking_type = self.picking_id.picking_type_id
+        picking_type = self.picking_type_id
 
         if not picking_type.set_package_type:
             return self.move_line_ids.action_put_in_pack()
@@ -2795,24 +2795,24 @@ Please change the quantity done or the rounding precision in your settings.""",
 
         action['context'] = {
             **literal_eval(action.get('context', '{}')),
-            'limit_size': True,
+            'show_package_capacity': True,
             'force_move_lines': True,
             'default_move_line_ids': self.move_line_ids.ids,
             'picking_ids': self.picking_id.ids,
-            'move_id': self.id,
+            'default_move_id': self.id,
         }
         action['target'] = 'new'
 
         return action
 
-    def split_move_lines(self, package_size):
-        """ This function is used when user tries to Put in Pack move lines
-        and limits the package size. It creates N move lines, where N == product_qty // package_size
+    def split_move_lines(self, chunk_capacity):
+        """ This function separates move lines to create new ones with
+        capacity of chunk_capacity.
         """
         self.ensure_one()
         curr_move_lines = deque(self.move_line_ids)
-        num_of_moves = self.product_qty // package_size
-        residual_qty = self.product_qty % package_size
+        num_of_moves = self.product_qty // chunk_capacity
+        residual_qty = self.product_qty % chunk_capacity
         move_line_commands = []
 
         for _i in range(int(num_of_moves)):
@@ -2820,7 +2820,7 @@ Please change the quantity done or the rounding precision in your settings.""",
             if len(curr_move_lines):
                 ml = curr_move_lines.popleft()
                 move_line_commands.append(Command.update(ml.id, {
-                    'quantity': package_size,
+                    'quantity': chunk_capacity,
                     'uom_id': self.uom_id,
                     'result_package_id': None,
                 }))
@@ -2834,7 +2834,7 @@ Please change the quantity done or the rounding precision in your settings.""",
                     'location_dest_id': self.location_dest_id.id,
                     'picking_id': self.picking_id.id,
                     'company_id': self.company_id.id,
-                    'quantity': package_size,
+                    'quantity': chunk_capacity,
                 }))
 
         # if some package is not full, put there the quantity that is left
