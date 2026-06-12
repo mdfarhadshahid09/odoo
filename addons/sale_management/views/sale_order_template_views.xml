@@ -140,14 +140,9 @@
                                         <div class="d-inline-block">days</div>
                                     </div>
                                     <field name="require_signature" widget="boolean_toggle"/>
-                                    <label for="require_payment"/>
+                                    <label for="prepayment_percent"/>
                                     <div>
-                                        <field
-                                            name="require_payment"
-                                            class="oe_inline"
-                                            widget="boolean_toggle"
-                                        />
-                                        <span invisible="not require_payment">
+                                        <span>
                                             of
                                             <field
                                                 name="prepayment_percent"

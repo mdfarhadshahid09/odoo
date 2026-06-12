@@ -111,7 +111,7 @@
                             />
                             (<t
                                 t-out="sale_order.prepayment_percent * 100"
-                                t-options="{'widget': 'float'}"
+                                t-options="{'widget': 'float', 'precision': 2}"
                             />%)
                         </h2>
                     </t>
@@ -439,7 +439,7 @@
                             <t t-if="sale_order._get_prepayment_required_amount() == amount">
                                 (<b
                                     t-out="sale_order.prepayment_percent * 100"
-                                    t-options="{'widget': 'float'}"
+                                    t-options="{'widget': 'float', 'precision': 2}"
                                 />%),
                             </t>
                         </span>
