@@ -10,9 +10,16 @@ from collections import defaultdict
 from odoo import _, api, fields, models, modules, tools
 from odoo.exceptions import AccessError, MissingError
 from odoo.osv import expression
+<<<<<<< e6a402933822adcd85f771159ab4abf58bda5d24
 from odoo.tools import clean_context, format_list, groupby, SQL
 from odoo.tools.misc import OrderedSet
 from odoo.addons.mail.tools.discuss import Store
+||||||| 6e6fd2280b118d69d992fd719cf1565b4b833850
+from odoo.tools import clean_context, groupby as tools_groupby, SQL
+=======
+from odoo.tools import clean_context, groupby as tools_groupby, SQL
+from odoo.tools.misc import OrderedSet
+>>>>>>> d4b704ad413a1940509e7ef7567abb14c3f24952
 
 _logger = logging.getLogger(__name__)
 _image_dataurl = re.compile(r'(data:image/[a-z]+?);base64,([a-z0-9+/\n]{3,}=*)\n*([\'"])(?: data-filename="([^"]*)")?', re.I)
@@ -350,14 +357,15 @@ class Message(models.Model):
         allowed, based on '_get_mail_message_access' behavior and potential
         model override. """
         DocumentModel = self.env[doc_model].with_context(active_test=False).with_prefetch(doc_res_ids)
-        documents_per_operation = defaultdict(self.env[doc_model].browse)
+        documents_ids_per_operation = defaultdict(OrderedSet)
         for document in DocumentModel.browse(doc_res_ids):
             if hasattr(document, '_get_mail_message_access'):
                 doc_operation = DocumentModel._get_mail_message_access(document.ids, operation)  # why not giving model here?
             else:
                 doc_operation = self.env['mail.thread']._get_mail_message_access(document.ids, operation, model_name=document._name)
-            documents_per_operation[doc_operation] |= document
+            documents_ids_per_operation[doc_operation].add(document.id)
 
+<<<<<<< e6a402933822adcd85f771159ab4abf58bda5d24
         forbidden_doc_ids = set()
         for record_operation, records in documents_per_operation.items():
             try:
@@ -369,6 +377,24 @@ class Message(models.Model):
             forbidden_doc_ids |= set(operation_result[0]._ids) if operation_result else set()
 
         return self.env[doc_model].browse([doc_id for doc_id in doc_res_ids if doc_id not in forbidden_doc_ids])
+||||||| 6e6fd2280b118d69d992fd719cf1565b4b833850
+        allowed = self.env[doc_model]
+        for record_operation, records in documents_per_operation.items():
+            operation_allowed = records.check_access_rights(record_operation, raise_exception=False)
+            if operation_allowed:
+                filter_method = records._filter_access_rules_python if filter_python else records._filter_access_rules
+                allowed += filter_method(record_operation)
+        return allowed
+=======
+        allowed = self.env[doc_model]
+        for record_operation, documents_ids in documents_ids_per_operation.items():
+            records = self.env[doc_model].browse(documents_ids)
+            operation_allowed = records.check_access_rights(record_operation, raise_exception=False)
+            if operation_allowed:
+                filter_method = records._filter_access_rules_python if filter_python else records._filter_access_rules
+                allowed += filter_method(record_operation)
+        return allowed
+>>>>>>> d4b704ad413a1940509e7ef7567abb14c3f24952
 
     @api.model
     def _find_allowed_model_wise(self, doc_model, doc_dict):
