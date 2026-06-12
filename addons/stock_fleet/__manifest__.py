@@ -2,8 +2,8 @@
 
 {
     'name': 'Stock Transport',
-    'summary': 'Stock Transport: Dispatch Management System',
-    'description': 'Transport Management: organize packs in your fleet, or carriers.',
+    'summary': 'Stock Transport: Transport Management',
+    'description': 'Organize deliveries by docks, assign drivers and vehicles, print consignment note, ...',
     'depends': ['stock_picking_batch', 'fleet'],
     'demo': [
         'data/stock_fleet_demo.xml',
@@ -14,9 +14,16 @@
         'views/stock_picking_type.xml',
         'views/stock_picking_view.xml',
         'report/report_picking_batch.xml',
+        'report/report_picking_cmr.xml',
+        'report/stock_fleet_reports.xml',
         'views/stock_location.xml',
     ],
     'author': 'Odoo S.A.',
     'license': 'LGPL-3',
     'post_init_hook': '_enable_dispatch_management',
+    'assets': {
+        'web.report_assets_common': [
+            'stock_fleet/static/src/scss/report_picking_cmr.scss',
+        ],
+    },
 }
