@@ -70,7 +70,7 @@ class RepairOrder(models.Model):
         return {
             **super()._get_action_add_from_catalog_extra_context(),
             'catalog_bom_product_ids': product_ids,
-            'search_default_bom_parts': bool(product_ids)
+            'search_default_bom_parts': bool(product_ids) and not self.service_catalog
         }
 
 
