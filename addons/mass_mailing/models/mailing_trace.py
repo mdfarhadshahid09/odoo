@@ -211,12 +211,30 @@ class MailingTrace(models.Model):
         traces.write({'trace_status': 'cancel'})
         return traces
 
-    def _action_view_mailing_statistics_filtered(self, domain: Domain, view_filter: str):
+    def _action_view_mailing_statistics_filtered(self, domain: Domain, view_filter: str, additional_context: dict = {}):
         """Display the mailing statistics for the given domain and KPI
 
         :param domain: the base domain
         :param view_filter: the KPI to which the statistics are related. Supported filters
-        are: `reply`, `bounce`, `open`, `delivered`, and `sent`"""
+        are: `reply`, `bounce`, `open`, `delivered`, and `sent`
+        :param additional_context: context the append to the action's context. e.g. `search_default_some_filter`
+        Note: if the `search_default_filter_view_filter` is passed in the context, the `view_filter` is not added
+        to the domain of the action, and the filter is applied as a search filter instead."""
+
+        def get_domain_for_filter(domain):
+            """If the default search filter is passed in the context, the filter is not added in the domain."""
+            if view_filter == 'reply' and not additional_context.get('search_default_filter_replied'):
+                domain &= Domain('trace_status', '=', 'reply')
+            elif view_filter == 'bounce' and not additional_context.get('search_default_filter_bounced'):
+                domain &= Domain('trace_status', '=', 'bounce')
+            elif view_filter == 'open' and not additional_context.get('search_default_filter_opened'):
+                domain &= Domain('trace_status', 'in', ('open', 'reply'))
+            elif view_filter == 'delivered' and not additional_context.get('search_default_filter_delivered'):
+                domain &= Domain('trace_status', 'in', ('sent', 'open', 'reply'))
+            elif view_filter == 'sent' and not additional_context.get('search_default_filter_sent'):
+                domain &= Domain('sent_datetime', '!=', False)
+            return domain
+
         helper_header = None
         helper_message = None
         context = {
@@ -224,34 +242,35 @@ class MailingTrace(models.Model):
             'create': False,
             'graph_mode': 'bar',
             'stacked': True,
+            **additional_context
         }
         if view_filter == 'reply':
             action_name = _('Mailing Statistics')
-            domain &= Domain('trace_status', '=', 'reply')
+            domain = get_domain_for_filter(domain)
             context = {**context, 'search_default_group_reply_date': True}
             helper_header = _("No Recipient replied to your mailing yet!")
             helper_message = _("To track how many replies this mailing gets, make sure "
                                "its reply-to address belongs to this database.")
         elif view_filter == 'bounce':
             action_name = _('Mailing Statistics')
-            domain &= Domain('trace_status', '=', 'bounce')
+            domain = get_domain_for_filter(domain)
             helper_header = _("No Recipient address bounced yet!")
             helper_message = _("Bounce happens when a mailing cannot be delivered (fake address, "
                                "server issues, ...). Check each record to see what went wrong.")
         elif view_filter == 'open':
             action_name = _('Mailing Statistics')
-            domain &= Domain('trace_status', 'in', ('open', 'reply'))
+            domain = get_domain_for_filter(domain)
             context = {**context, 'search_default_group_open_date': True}
             helper_header = _("No Recipient opened your mailing yet!")
             helper_message = _("Come back once your mailing has been sent to track who opened your mailing.")
         elif view_filter == 'delivered':
             action_name = _('Mailing Statistics')
-            domain &= Domain('trace_status', 'in', ('sent', 'open', 'reply'))
+            domain = get_domain_for_filter(domain)
             helper_header = _("No Recipient received your mailing yet!")
             helper_message = _("Wait until your mailing has been sent to check how many recipients you managed to reach.")
         elif view_filter == 'sent':
             action_name = _('Mailing Statistics')
-            domain &= Domain('sent_datetime', '!=', False)
+            domain = get_domain_for_filter(domain)
 
         action = {
             'name': action_name,
