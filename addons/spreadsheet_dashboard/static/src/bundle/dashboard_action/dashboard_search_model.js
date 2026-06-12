@@ -29,23 +29,18 @@ function normalizeValue(filter, value) {
     return isEmptyFilterValue(filter, value) ? undefined : value;
 }
 
-const GLOBAL_FILTER_COMMANDS = new Set(["SET_GLOBAL_FILTER_VALUE", "SET_MANY_GLOBAL_FILTER_VALUE"]);
-
 export class DashboardSearchModel {
     constructor(env, orm, spreadsheetModel) {
         this.env = env;
         this.orm = orm;
         this.spreadsheetModel = spreadsheetModel;
-
-        // Deduplicates multiple filter commands in a single synchronous tick.
-        this._isRefreshScheduled = false;
         this.state = proxy({
             isLoading: false,
             facets: [],
         });
         this.spreadsheetModel.on("command-dispatched", this, (command) => {
-            if (GLOBAL_FILTER_COMMANDS.has(command.type)) {
-                this._scheduleFacetRefresh();
+            if (command.type === "SET_MANY_GLOBAL_FILTER_VALUE") {
+                this._refreshFacets();
             }
         });
     }
@@ -90,17 +85,6 @@ export class DashboardSearchModel {
             await this._refreshFacets();
         }
         this.state.isLoading = false;
-    }
-
-    _scheduleFacetRefresh() {
-        if (this._isRefreshScheduled) {
-            return;
-        }
-        this._isRefreshScheduled = true;
-        queueMicrotask(() => {
-            this._isRefreshScheduled = false;
-            this._refreshFacets();
-        });
     }
 
     async _refreshFacets() {
@@ -214,12 +198,14 @@ export class DashboardSearchModel {
                     id: filterId,
                     value: baselineValue,
                 });
+                this._refreshFacets();
                 return;
             }
         }
 
         // No active favorite, or filter not tracked by the favorite — clear it outright.
         this.spreadsheetModel.dispatch("SET_GLOBAL_FILTER_VALUE", { id: filterId });
+        this._refreshFacets();
     }
 
     getFavoriteList(filterFn) {
@@ -260,7 +246,7 @@ export class DashboardSearchModel {
             }
         }
         if (!filters.length) {
-            this._scheduleFacetRefresh();
+            this._refreshFacets();
             return;
         }
         this.spreadsheetModel.dispatch("SET_MANY_GLOBAL_FILTER_VALUE", { filters });
@@ -282,9 +268,8 @@ export class DashboardSearchModel {
                 filters.push({ filterId: filter.id, value: undefined });
             }
         }
-
         if (!filters.length) {
-            this._scheduleFacetRefresh();
+            this._refreshFacets();
             return;
         }
         this.spreadsheetModel.dispatch("SET_MANY_GLOBAL_FILTER_VALUE", { filters });

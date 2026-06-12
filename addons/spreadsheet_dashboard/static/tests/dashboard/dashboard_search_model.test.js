@@ -212,7 +212,7 @@ describe("Facet state", () => {
         expect(facet.values[0]).toBe("xphone");
     });
 
-    test("refresh facets when SET_GLOBAL_FILTER_VALUE is dispatched", async () => {
+    test("refresh facets when SET_MANY_GLOBAL_FILTER_VALUE is dispatched", async () => {
         const searchModel = await createSearchModel({
             serverData,
             dashboardId: 789,
@@ -229,9 +229,8 @@ describe("Facet state", () => {
         expect(facet.type).toBe("field");
         expect(facet.values[0]).toBe("xphone");
 
-        searchModel.spreadsheetModel.dispatch("SET_GLOBAL_FILTER_VALUE", {
-            id: "1",
-            value: { operator: "in", ids: [41] },
+        searchModel.spreadsheetModel.dispatch("SET_MANY_GLOBAL_FILTER_VALUE", {
+            filters: [{ filterId: "1", value: { operator: "in", ids: [41] } }],
         });
         await animationFrame();
 
@@ -274,9 +273,8 @@ describe("Favorite as baseline facets", () => {
 
     test("shows override facet when a filter value differs from the favorite baseline", async () => {
         expect(searchModel.activeFavoriteId).toBe(10);
-        searchModel.spreadsheetModel.dispatch("SET_GLOBAL_FILTER_VALUE", {
-            id: "1",
-            value: { operator: "in", ids: [41] }, // xpad
+        searchModel.spreadsheetModel.dispatch("SET_MANY_GLOBAL_FILTER_VALUE", {
+            filters: [{ filterId: "1", value: { operator: "in", ids: [41] } }], // xpad
         });
         await animationFrame();
 
@@ -289,9 +287,8 @@ describe("Favorite as baseline facets", () => {
     });
 
     test("shows no override facet when filter value matches the favorite baseline", async () => {
-        searchModel.spreadsheetModel.dispatch("SET_GLOBAL_FILTER_VALUE", {
-            id: "1",
-            value: { operator: "in", ids: [37] },
+        searchModel.spreadsheetModel.dispatch("SET_MANY_GLOBAL_FILTER_VALUE", {
+            filters: [{ filterId: "1", value: { operator: "in", ids: [37] } }],
         });
         await animationFrame();
 
@@ -301,9 +298,8 @@ describe("Favorite as baseline facets", () => {
     });
 
     test("shows cleared facet when a favorite filter is explicitly cleared", async () => {
-        searchModel.spreadsheetModel.dispatch("SET_GLOBAL_FILTER_VALUE", {
-            id: "1",
-            value: undefined,
+        searchModel.spreadsheetModel.dispatch("SET_MANY_GLOBAL_FILTER_VALUE", {
+            filters: [{ filterId: "1", value: undefined }],
         });
         await animationFrame();
 
@@ -315,9 +311,8 @@ describe("Favorite as baseline facets", () => {
     });
 
     test("clearFilter on an override reverts the filter to the favorite baseline", async () => {
-        searchModel.spreadsheetModel.dispatch("SET_GLOBAL_FILTER_VALUE", {
-            id: "1",
-            value: { operator: "in", ids: [41] }, // xpad
+        searchModel.spreadsheetModel.dispatch("SET_MANY_GLOBAL_FILTER_VALUE", {
+            filters: [{ filterId: "1", value: { operator: "in", ids: [41] } }], // xpad
         });
         await animationFrame();
 
@@ -333,9 +328,8 @@ describe("Favorite as baseline facets", () => {
     });
 
     test("clearFilter on favorite facet clears baseline filters but preserves overrides", async () => {
-        searchModel.spreadsheetModel.dispatch("SET_GLOBAL_FILTER_VALUE", {
-            id: "1",
-            value: { operator: "in", ids: [41] }, // xpad
+        searchModel.spreadsheetModel.dispatch("SET_MANY_GLOBAL_FILTER_VALUE", {
+            filters: [{ filterId: "1", value: { operator: "in", ids: [41] } }], // xpad
         });
         await animationFrame();
         searchModel.clearFilter(10);
@@ -351,9 +345,8 @@ describe("Favorite as baseline facets", () => {
     });
 
     test("clearFilter on favorite facet does not restore (Any value) - cleared filters", async () => {
-        searchModel.spreadsheetModel.dispatch("SET_GLOBAL_FILTER_VALUE", {
-            id: "1",
-            value: undefined,
+        searchModel.spreadsheetModel.dispatch("SET_MANY_GLOBAL_FILTER_VALUE", {
+            filters: [{ filterId: "1", value: undefined }], // xpad
         });
         await animationFrame();
 
@@ -397,9 +390,8 @@ describe("Date filter with favorite", () => {
     });
 
     test("first date filter never appears as a facet -> date filter UI covers it", async () => {
-        searchModel.spreadsheetModel.dispatch("SET_GLOBAL_FILTER_VALUE", {
-            id: "date_1",
-            value: { type: "year", year: 2025 },
+        searchModel.spreadsheetModel.dispatch("SET_MANY_GLOBAL_FILTER_VALUE", {
+            filters: [{ filterId: "date_1", value: { type: "year", year: 2025 } }],
         });
         await animationFrame();
         expect(searchModel.activeFavoriteId).toBe(10);
@@ -419,9 +411,8 @@ describe("Date filter with favorite", () => {
     });
 
     test("clearing the favorite preserves a user-overridden date filter value", async () => {
-        searchModel.spreadsheetModel.dispatch("SET_GLOBAL_FILTER_VALUE", {
-            id: "date_1",
-            value: { type: "year", year: 2025 },
+        searchModel.spreadsheetModel.dispatch("SET_MANY_GLOBAL_FILTER_VALUE", {
+            filters: [{ filterId: "date_1", value: { type: "year", year: 2025 } }],
         });
         await animationFrame();
 
