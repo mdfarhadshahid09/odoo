@@ -24,6 +24,8 @@ class WebsiteSaleProductConfiguratorController(SaleProductConfiguratorController
         :rtype: bool
         :return: Whether the product configurator dialog should be shown.
         """
+        if self.env["product.template"].sudo().browse(product_template_id)._is_donation():
+            return False
         product_template = self.env["product.template"].browse(product_template_id)
         single_product_variant = product_template.get_single_product_variant()
         has_optional_products = bool(

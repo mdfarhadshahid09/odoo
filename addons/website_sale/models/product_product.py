@@ -103,6 +103,9 @@ class ProductProduct(models.Model):
         self.ensure_one()
         if self.env.user.has_group("base.group_system"):
             return True
+        product_sudo = self.sudo()
+        if product_sudo.product_tmpl_id._is_donation():
+            return product_sudo.active
         if not self.active or not self.website_published:
             return False
         if not self.filtered_domain(self.env["website"]._product_domain()):

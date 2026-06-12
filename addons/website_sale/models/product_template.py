@@ -1602,3 +1602,9 @@ class ProductTemplate(models.Model):
                     )
                 data["free_qty"] = max_quantity
         return data
+
+    def _is_donation(self):
+        self.ensure_one()
+        return self.id == self.env["ir.model.data"]._xmlid_to_res_id(
+            "website_sale.product_donation"
+        )

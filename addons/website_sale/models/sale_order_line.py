@@ -145,6 +145,16 @@ class SaleOrderLine(models.Model):
         """
         return self.product_id.is_published and not self.is_delivery
 
+    def _is_donation(self):
+        self.ensure_one()
+        return self.product_id and self.product_id.product_tmpl_id._is_donation()
+
+    @api.depends("product_id", "product_uom_id", "product_uom_qty")
+    def _compute_discount(self):
+        donation_lines = self.filtered(lambda line: line._is_donation())
+        donation_lines.discount = 0.0
+        super(SaleOrderLine, self - donation_lines)._compute_discount()
+
     def _get_max_line_qty(self):
         max_quantity = self._get_max_available_qty()
         return self.product_uom_qty + max_quantity if (max_quantity is not None) else None
