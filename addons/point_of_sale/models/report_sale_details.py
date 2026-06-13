@@ -311,8 +311,9 @@ class ReportPoint_Of_SaleReport_Saledetails(models.AbstractModel):
         session_name = False
         if len(order_sessions) == 1:
             state = order_sessions[0].state
-            date_start = order_sessions[0].start_at
-            date_stop = order_sessions[0].stop_at
+            if session_ids:
+                date_start = order_sessions[0].start_at
+                date_stop = order_sessions[0].stop_at
             session_name = order_sessions[0].name
         else:
             state = "multiple"
