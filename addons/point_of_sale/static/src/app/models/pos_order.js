@@ -723,6 +723,7 @@ export class PosOrder extends PosOrderAccounting {
         return {
             line: line,
             data: {
+                uuid: line.uuid,
                 basic_name: line.order_id?.config_id.module_pos_restaurant
                     ? line.product_id.name
                     : line.product_id.display_name,

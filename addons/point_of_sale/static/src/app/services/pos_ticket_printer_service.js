@@ -294,8 +294,11 @@ export class PosTicketPrinterService {
             const generator = this.getGenerator({ models: this.data.models, order });
             const categoryIds = new Set(printer.product_categories_ids.map((c) => c.id));
             const changes = generator.generatePreparationData(categoryIds, opts);
+            const tickets = printer.is_split_per_product
+                ? this._splitTicketsPerProduct(changes)
+                : changes;
 
-            for (const ticket of changes) {
+            for (const ticket of tickets) {
                 rawChangeForRetry = rawChangeForRetry || ticket._rawChange;
                 if (ticket.extra_data.reprint && !opts.explicitReprint) {
                     continue;
@@ -354,6 +357,55 @@ export class PosTicketPrinterService {
         }
 
         return isPrinted;
+    }
+
+    /**
+     * Split tickets so each product gets its own ticket.
+     * Combo parent + its combo choices count as one item.
+     */
+    _splitTicketsPerProduct(tickets) {
+        const result = [];
+        for (const ticket of tickets) {
+            const data = ticket.changes?.data || [];
+            if (!data.length) {
+                result.push(ticket);
+                continue;
+            }
+            // Group combo children with their parent, even if the parent payload
+            // itself does not expose combo_line_ids.
+            const childrenByParentUuid = new Map();
+            for (const line of data) {
+                if (!line.combo_parent_uuid) {
+                    continue;
+                }
+                const children = childrenByParentUuid.get(line.combo_parent_uuid) || [];
+                children.push(line);
+                childrenByParentUuid.set(line.combo_parent_uuid, children);
+            }
+            const items = [];
+            for (const line of data) {
+                if (line.combo_parent_uuid && childrenByParentUuid.has(line.combo_parent_uuid)) {
+                    continue;
+                }
+                const children = line.uuid ? childrenByParentUuid.get(line.uuid) || [] : [];
+                if (children.length) {
+                    items.push([line, ...children]);
+                } else {
+                    items.push([line]);
+                }
+            }
+            for (const itemLines of items) {
+                result.push({
+                    ...ticket,
+                    changes: {
+                        ...ticket.changes,
+                        data: itemLines,
+                        groupedData: undefined,
+                    },
+                });
+            }
+        }
+        return result;
     }
 
     /**
