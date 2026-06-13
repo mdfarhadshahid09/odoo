@@ -627,7 +627,9 @@ class MailActivity(models.Model):
                 # removing attachments linked to activity if record is missing
                 elif message_attachments:
                     attachments_to_remove += message_attachments
-                messages += activity_message
+                if activity_message:
+                    messages += activity_message
+                    activity._action_done_message_hook(activity_message)
 
         # remove lost activities and attachments, not actionnable anyway anymore
         if attachments_to_remove:
@@ -640,6 +642,12 @@ class MailActivity(models.Model):
         if feedback:
             (self - activities_to_remove).feedback = feedback
         return messages
+
+    def _action_done_message_hook(self, activity_message):
+        """Hook called for each activity processed in _action_done, right after
+        its feedback message is created. Override this to perform additional
+        operations linking the activity to its message.
+        """
 
     @api.readonly
     def action_close_dialog(self):
