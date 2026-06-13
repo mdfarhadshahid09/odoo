@@ -154,10 +154,25 @@ class PaymentTransaction(models.Model):
         elif status_code in const.PAYMENT_STATUS_MAPPING['cancel']:
             self._set_canceled()
         elif status_code in const.PAYMENT_STATUS_MAPPING['error']:
-            self._set_error(_(
-                "An error occurred during the processing of your payment (%s). Please try again.",
-                payment_data.get('Ds_ErrorCode'),
-            ))
+            error_code = payment_data.get('Ds_ErrorCode')
+            error_message = self._redsys_get_error_msg(error_code)
+            self._set_error(error_message)
         else:
             _logger.warning("Received invalid payment status (%s).", status_code)
             self._set_error(_("Unknown status code: %s", status_code))
+
+    @api.model
+    def _redsys_get_error_msg(self, error_code):
+        """ Return the error message corresponding to the payment status.
+
+        :param str error_code: The error code sent by the provider.
+        :return: The error message.
+        :rtype: str
+        """
+        default_message = _(
+            "An error occurred during the processing of your payment (%s). Please try again.",
+            error_code,
+        )
+        return const.ERROR_MESSAGE_MAPPING.get(
+            error_code, default_message
+        )
