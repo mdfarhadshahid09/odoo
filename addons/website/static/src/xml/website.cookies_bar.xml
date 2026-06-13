@@ -24,10 +24,14 @@
         <a href="#" id="cookies-consent-essential" role="button"
            class="js_close_popup o_cookies_bar_accept_essential o_cookies_bar_text_button_essential btn btn-outline-primary rounded-circle mt-1 mb-2 px-2 py-1">Only allow essential cookies</a>
     </t>
+    <t t-name="website.cookies_bar.close_button">
+        <button type="button" class="btn-close btn-close-white o_cookies_bar_close position-absolute top-0 end-0 mt-3 me-3" aria-label="Close"/>
+    </t>
     <t t-name="website.cookies_bar.discrete">
         <!-- When updating this template, do not forget to also update the
              backend `website.cookies_bar` template -->
-        <section class="o_colored_level o_cc o_cc1">
+        <section class="o_colored_level o_cc o_cc1 position-relative o_cookies_bar_discrete_layout">
+            <t t-call="website.cookies_bar.close_button"/>
             <div class="container">
                 <div class="row">
                     <div class="col-lg-8 pt16">
@@ -47,7 +51,8 @@
         </section>
     </t>
     <t t-name="website.cookies_bar.classic">
-        <section class="o_colored_level o_cc o_cc1 pt32 pb16">
+        <section class="o_colored_level o_cc o_cc1 position-relative pt32 pb16">
+            <t t-call="website.cookies_bar.close_button"/>
             <div class="container">
                 <div class="row">
                     <div class="col-lg-6">
@@ -70,7 +75,8 @@
         </section>
     </t>
     <t t-name="website.cookies_bar.popup">
-        <section class="o_colored_level o_cc o_cc1 p-5">
+        <section class="o_colored_level o_cc o_cc1 position-relative p-5">
+            <t t-call="website.cookies_bar.close_button"/>
             <div class="container text-center">
                 <div class="row">
                     <div class="col-lg-12">
