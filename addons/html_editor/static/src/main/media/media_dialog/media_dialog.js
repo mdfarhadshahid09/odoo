@@ -15,6 +15,8 @@ export const mediaDialogProps = {
     visibleTabs: t.array(t.string()).optional(),
     activeTab: t.string().optional(),
     useMediaLibrary: t.boolean().optional(true),
+    save: t.function(),
+    close: t.function(),
 };
 
 export class MediaDialog extends Component {

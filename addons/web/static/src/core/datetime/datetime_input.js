@@ -1,5 +1,5 @@
 import { Component, props, t } from "@odoo/owl";
-import { omit } from "../utils/objects";
+// import { omit } from "../utils/objects";
 import { dateTimePickerProps } from "./datetime_picker";
 import { useDateTimePicker } from "./datetime_picker_hook";
 
@@ -26,20 +26,19 @@ const dateTimeInputOwnProps = {
 /** @extends {Component<DateTimeInputProps>} */
 export class DateTimeInput extends Component {
     props = props({
-        ...dateTimePickerProps,
         ...dateTimeInputOwnProps,
     });
-
+    pickerProps = props(dateTimePickerProps);
     static template = "web.DateTimeInput";
 
     setup() {
-        const getPickerProps = () => omit(this.props, ...Object.keys(dateTimeInputOwnProps));
-
+        // const getPickerProps = () => omit(this.props, ...Object.keys(dateTimeInputOwnProps));
+        const pickerProps = this.pickerProps;
         useDateTimePicker({
             format: this.props.format,
             showSeconds: this.props.rounding <= 0,
             get pickerProps() {
-                return getPickerProps();
+                return pickerProps;
             },
             onApply: (...args) => this.props.onApply?.(...args),
             onChange: (...args) => this.props.onChange?.(...args),

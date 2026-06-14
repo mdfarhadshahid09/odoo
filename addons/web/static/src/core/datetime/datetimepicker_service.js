@@ -477,7 +477,7 @@ export const datetimePickerService = {
                 // Hook variables
 
                 /** @type {DateTimePickerProps} */
-                const rawPickerProps = {
+                const defaults = {
                     ...getPickerDefaults(),
                     onReset: () => {
                         updateValue(
@@ -494,10 +494,16 @@ export const datetimePickerService = {
                             saveAndClose();
                         }
                     },
-                    ...params.pickerProps,
                 };
-                const pickerProps = proxy(rawPickerProps);
 
+                const rawPickerProps = params.pickerProps;
+                const initialPickerProps = { ...defaults };
+                for (const [key, value] of Object.entries(rawPickerProps)) {
+                    if (value !== undefined) {
+                        initialPickerProps[key] = value;
+                    }
+                }
+                const pickerProps = proxy(initialPickerProps);
                 const popover = createPopover(DateTimePickerPopover, {
                     useBottomSheet: useBottomSheet(),
                     async onClose() {
@@ -555,6 +561,9 @@ export const datetimePickerService = {
                         inputsChanged = ensureArray(nextProps.value).map(() => false);
 
                         for (const [key, value] of Object.entries(nextProps)) {
+                            if (value === undefined) {
+                                continue;
+                            }
                             if (!areDatesEqual(pickerProps[key], value)) {
                                 pickerProps[key] = value;
                             }

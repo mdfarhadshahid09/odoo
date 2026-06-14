@@ -53,7 +53,7 @@ import { KeepLast } from "@web/core/utils/concurrency";
 
 export const notebookProps = {
     slots: t.object().optional(),
-    pages: t.object().optional(),
+    pages: t.array().optional(),
     class: t.any().optional(),
     className: t.string().optional(""),
     defaultPage: t.string().optional(),
