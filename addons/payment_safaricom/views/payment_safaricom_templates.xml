@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="inline_form">
+        <div name="o_safaricom_form">
+            <div class="alert alert-info mb-3">
+                <i class="fa fa-info-circle me-2"></i>
+                After clicking <b>Pay</b>, an M-PESA prompt will be sent to the mobile number below.
+                Please enter your PIN on your device to authorize the transaction.
+            </div>
+
+            <div class="mb-3">
+                <label for="o_safaricom_phone_number" class="form-label fw-bold">
+                    M-PESA Phone Number
+                </label>
+                <input type="text"
+                       id="o_safaricom_phone_number"
+                       name="o_safaricom_phone_number"
+                       class="form-control"
+                       placeholder="e.g., 254712345678"
+                       t-att-value="env.user.partner_id.phone or ''"
+                       required="required"/>
+            </div>
+        </div>
+    </template>
+</odoo>
