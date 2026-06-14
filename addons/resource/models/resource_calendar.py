@@ -476,6 +476,45 @@ class ResourceCalendar(models.Model):
                         current_start_day += timedelta(days=7)
 
                     result_per_resource_id[resource.id] = Intervals(intervals, keep_distinct=True)
+                elif self.duration_based:
+                    duration_based_intervals = []
+                    current_date = start_datetime.date()
+
+                    while current_date <= end_datetime.date():
+                        week_type = ResourceCalendarAttendance.get_week_type(current_date)
+                        day_attendances = attendances_per_day[current_date.weekday() + 7 * week_type]
+
+                        if day_attendances:
+                            day_start = tz.localize(datetime.combine(current_date, time.min))
+                            day_end = tz.localize(datetime.combine(current_date, time.max))
+
+                            interval_start = max(start_datetime, day_start)
+                            interval_end = min(end_datetime, day_end)
+
+                            total_day_hours = sum(att.duration_hours for att in day_attendances)
+                            requested_hours = (interval_end - interval_start).total_seconds() / 3600
+                            actual_hours = min(requested_hours, total_day_hours)
+
+                            if actual_hours > 0:
+                                actual_end = interval_start + timedelta(hours=actual_hours)
+                                duration_based_intervals.append((interval_start, actual_end, day_attendances[0]))
+
+                        current_date += timedelta(days=1)
+
+                    bounds_start = bounds_per_tz[tz][0]
+                    bounds_end = bounds_per_tz[tz][1]
+
+                    matching_vals = [val for val in base_result
+                                    if tz.localize(val[0]) >= bounds_start
+                                    and tz.localize(val[1]) <= bounds_end]
+
+                    if matching_vals and (
+                        bounds_start == tz.localize(matching_vals[0][0])
+                        and bounds_end == tz.localize(matching_vals[-1][1])
+                    ):
+                        result_per_resource_id[resource.id] = res_intervals
+                    else:
+                        result_per_resource_id[resource.id] = Intervals(duration_based_intervals, keep_distinct=True)
                 else:
                     result_per_resource_id[resource.id] = res_intervals
         return result_per_resource_id
