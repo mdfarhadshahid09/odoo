@@ -332,3 +332,51 @@ class TestReportStockQuantity(tests.TransactionCase):
             ['product_qty:sum'])
         forecast_report = [qty for __, __, qty in report]
         self.assertEqual(forecast_report, [0, 40])
+
+    def test_move_grams_on_kg_product(self):
+        """Subconracted move in g for a kg-tracked product must aggregate in kg."""
+        uom_kg = self.env.ref('uom.product_uom_kgm')
+        uom_g = self.env.ref('uom.product_uom_gram')
+        product_kg = self.env['product.product'].create({
+            'name': 'KG product',
+            'is_storable': True,
+            'uom_id': uom_kg.id,
+        })
+        production_loc = self.env['stock.location'].search(
+            [('usage', '=', 'production'), ('company_id', '=', self.wh.company_id.id)],
+            limit=1,
+        )
+        # Purchase Move in kg
+        self.env['stock.move'].create({
+            'location_id': self.supplier_location.id,
+            'location_dest_id': self.wh.lot_stock_id.id,
+            'product_id': product_kg.id,
+            'product_uom': uom_kg.id,
+            'product_uom_qty': 5.0,
+            'quantity': 5.0,
+            'state': 'done',
+            'date': fields.Datetime.now(),
+        })
+        # Subcontracted Move in g
+        self.env['stock.move'].create({
+            'location_id': self.wh.lot_stock_id.id,
+            'location_dest_id': production_loc.id,
+            'product_id': product_kg.id,
+            'product_uom': uom_g.id,
+            'product_uom_qty': 500.0,
+            'quantity': 500.0,
+            'state': 'done',
+            'date': fields.Datetime.now(),
+        })
+        from_date = fields.Date.to_string(fields.Date.add(fields.Date.today(), days=-1))
+        to_date = fields.Date.to_string(fields.Date.add(fields.Date.today(), days=0))
+        report = self.env['report.stock.quantity']._read_group(
+            [
+                ('date', '>=', from_date), ('date', '<=', to_date),
+                ('product_id', '=', product_kg.id), ('state', '=', 'forecast'),
+            ],
+            ['date:day', 'product_id'],
+            ['product_qty:sum'],
+        )
+        forecast = [qty for __, __, qty in report]
+        self.assertEqual(forecast, [0, 4.5])
