@@ -12,6 +12,7 @@ class MrpProductionSerials(models.TransientModel):
     production_id = fields.Many2one('mrp.production', 'Production')
 
     workorder_id = fields.Many2one('mrp.workorder', 'Workorder')
+    qty_produced = fields.Float('Quantity Produced')
 
     lot_name = fields.Char('First SN', compute="_compute_lot_name", store=True, readonly=False)
     lot_quantity = fields.Integer('Number of SN', compute="_compute_lot_quantity", store=True, readonly=False)
