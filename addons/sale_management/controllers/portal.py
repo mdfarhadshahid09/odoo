@@ -47,6 +47,9 @@ class CustomerPortal(portal.CustomerPortal):
             order_line.unlink()
         else:
             order_line.product_uom_qty = quantity
+            # Recalculate price_unit based on the new quantity
+            # This ensures that pricelist rules with quantity tiers are applied correctly
+            order_line.with_context(pricelist_update=True)._compute_price_unit()
 
     @route(["/my/orders/<int:order_id>/add_option/<int:option_id>"], type='json', auth="public", website=True)
     def portal_quote_add_option(self, order_id, option_id, access_token=None, **kwargs):
