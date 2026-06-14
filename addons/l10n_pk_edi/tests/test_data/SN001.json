@@ -1,0 +1,36 @@
+{
+  "invoiceType": "Sale Invoice",
+  "invoiceDate": "2026-06-02",
+  "sellerNTNCNIC": "",
+  "sellerBusinessName": "Test Seller Company",
+  "sellerProvince": "SINDH",
+  "sellerAddress": "Plot 1 Block A SITE Area Karachi Sindh Pakistan",
+  "buyerNTNCNIC": "2046004",
+  "buyerBusinessName": "Bahum Associates",
+  "buyerProvince": "sinDh",
+  "buyerAddress": "Street 1 Street 2 Karachi Sindh Pakistan",
+  "buyerRegistrationType": "Registered",
+  "invoiceRefNo": "SN001-INV-001",
+  "scenarioId": "SN001",
+  "items": [
+    {
+      "hsCode": "0101.2100",
+      "productDescription": "Standared Rated dummy FBR Product",
+      "rate": "18%",
+      "uoM": "Numbers, pieces, units",
+      "quantity": 1.0,
+      "totalValues": 118.0,
+      "valueSalesExcludingST": 100.0,
+      "fixedNotifiedValueOrRetailPrice": "",
+      "salesTaxApplicable": 18.0,
+      "salesTaxWithheldAtSource": 0.0,
+      "extraTax": 0.0,
+      "furtherTax": 0.0,
+      "sroScheduleNo": "",
+      "fedPayable": 0.0,
+      "discount": 0.0,
+      "saleType": "Goods at standard rate (default)",
+      "sroItemSerialNo": ""
+    }
+  ]
+}

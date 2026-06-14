@@ -1,0 +1,36 @@
+{
+  "invoiceType": "Sale Invoice",
+  "invoiceDate": "2026-06-02",
+  "sellerNTNCNIC": "",
+  "sellerBusinessName": "Test Seller Company",
+  "sellerProvince": "SINDH",
+  "sellerAddress": "Plot 1 Block A SITE Area Karachi Sindh Pakistan",
+  "buyerNTNCNIC": "0000000",
+  "buyerBusinessName": "Shahid Afridi",
+  "buyerProvince": "BALOCHISTAN",
+  "buyerAddress": "Street 1 Street 2 Karachi Balochistan Pakistan",
+  "buyerRegistrationType": "Unregistered",
+  "invoiceRefNo": "SN003-INV-001",
+  "scenarioId": "SN003",
+  "items": [
+    {
+      "hsCode": "7214.1010",
+      "productDescription": "SN003_Dummy FBR Product",
+      "rate": "18%",
+      "uoM": "MT",
+      "quantity": 1.0,
+      "totalValues": 243480.6,
+      "valueSalesExcludingST": 206170.0,
+      "fixedNotifiedValueOrRetailPrice": 206170.0,
+      "salesTaxApplicable": 37110.6,
+      "salesTaxWithheldAtSource": 0.0,
+      "extraTax": 0.0,
+      "furtherTax": 0.0,
+      "sroScheduleNo": "",
+      "fedPayable": 0.0,
+      "discount": 0.0,
+      "saleType": "Steel melting and re-rolling",
+      "sroItemSerialNo": ""
+    }
+  ]
+}
