@@ -1248,7 +1248,14 @@ class CalendarEvent(models.Model):
                 if 'user_id' in fields:
                     activity_values['user_id'] = event.user_id.id
                 if activity_values.keys():
+<<<<<<< 894144482668651df85b035b10b307354fee8f5a
                     event.meeting_activity_ids.write(activity_values)
+||||||| cbf85a3772398b22ec9bb886355a06badb997f79
+                    event.activity_ids.write(activity_values)
+=======
+                    # also protect against loops in case of ill-managed timezones
+                    event.activity_ids.with_context(calendar_event_meeting_update=True).write(activity_values)
+>>>>>>> 3375d31c8ae718361bf9a902ff75ca1c0590c6d5
 
     @api.model
     def _get_activity_deadline_from_start(self, start, allday):
