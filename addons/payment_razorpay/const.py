@@ -107,13 +107,14 @@ OAUTH_SUPPORTED_COUNTRY_CODES = ["IN"]
 DEFAULT_PAYMENT_METHOD_CODES = {
     # Primary payment methods.
     "card",
-    "netbanking",
-    "upi",
     # Brand payment methods.
-    "visa",
-    "mastercard",
     "amex",
+    "diners",
     "discover",
+    "maestro",
+    "mastercard",
+    "rupay",
+    "visa",
 }
 
 # The codes of payment methods that are not recognized by the orders API.

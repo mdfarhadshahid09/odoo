@@ -302,19 +302,14 @@ class CustomerPortal(payment_portal.PaymentPortal):
                 **kwargs,
             )
         )  # In sudo mode to read the fields of providers and partner (if logged out).
-        payment_methods_sudo = (
-            self
-            .env["payment.method"]
-            .sudo()
-            ._get_compatible_payment_methods(
-                providers_sudo.ids,
-                partner_sudo.id,
-                currency_id=currency.id,
-                sale_order_id=order_sudo.id,
-                report=availability_report,
-                **kwargs,
-            )
-        )  # In sudo mode to read the fields of providers.
+        payment_methods_sudo = self._prepare_payment_form_methods(
+            providers_sudo.ids,
+            partner_sudo.id,
+            report=availability_report,
+            currency_id=currency.id,
+            sale_order_id=order_sudo.id,
+            **kwargs,
+        )
         tokens_sudo = (
             self
             .env["payment.token"]

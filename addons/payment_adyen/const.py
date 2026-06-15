@@ -23,10 +23,22 @@ DEFAULT_PAYMENT_METHOD_CODES = {
     # Primary payment methods.
     "card",
     # Brand payment methods.
-    "visa",
-    "mastercard",
     "amex",
+    "carnet",
+    "cartes_bancaires",
+    "dankort",
+    "diners",
     "discover",
+    "elo",
+    "hipercard",
+    "ideal_brand",
+    "jcb",
+    "maestro",
+    "mastercard",
+    "troy",
+    "unionpay",
+    "visa",
+    "wero",
 }
 
 # Mapping of payment method codes to Adyen codes.

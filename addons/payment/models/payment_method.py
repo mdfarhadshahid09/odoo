@@ -2,7 +2,7 @@
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
-from odoo.fields import Command, Domain
+from odoo.fields import Domain
 
 from odoo.addons.payment import utils as payment_utils
 from odoo.addons.payment.const import REPORT_REASONS_MAPPING
@@ -36,10 +36,13 @@ class PaymentMethod(models.Model):
         compute="_compute_is_primary",
         search="_search_is_primary",
     )
-    provider_ids = fields.Many2many(
-        string="Providers",
-        help="The list of providers supporting this payment method.",
+    provider_id = fields.Many2one(
+        string="Provider",
+        help="The provider supporting this payment method.",
         comodel_name="payment.provider",
+        ondelete="cascade",
+        required=True,
+        index=True,
     )
     active = fields.Boolean(string="Active", default=True)
     image = fields.Image(
@@ -106,6 +109,11 @@ class PaymentMethod(models.Model):
         context={"active_test": False},
     )
 
+    # Constraints
+    _provider_id_code_uniq = models.Constraint(
+        "UNIQUE(provider_id, code)",
+        "A payment method with this code already exists for this provider.",
+    )
     # === COMPUTE METHODS === #
 
     def _compute_is_primary(self):
@@ -119,32 +127,20 @@ class PaymentMethod(models.Model):
 
     # === ONCHANGE METHODS === #
 
-    @api.onchange("active", "provider_ids", "support_tokenization")
+    @api.onchange("active", "support_tokenization")
     def _onchange_warn_before_disabling_tokens(self):
-        """Display a warning about the consequences of archiving the payment method, detaching it
-        from a provider, or removing its support for tokenization.
-
-        Let the user know that the related tokens will be archived.
+        """Warn the user that tokens linked to the payment method get archived when its archived or
+        when support for tokenization is removed.
 
         :return: A client action with the warning message, if any.
         :rtype: dict
         """
-        disabling = self._origin.active and not self.active
-        detached_providers = self._origin.provider_ids.filtered(
-            lambda p: p.id not in self.provider_ids.ids
-        )  # Cannot use recordset difference operation because self.provider_ids is a set of NewIds.
-        blocking_tokenization = self._origin.support_tokenization and not self.support_tokenization
-        if disabling or detached_providers or blocking_tokenization:
-            related_tokens_domain = Domain(
-                "payment_method_id", "in", (self._origin + self._origin.brand_ids).ids
-            )
-            if detached_providers:
-                related_tokens_domain &= Domain("provider_id", "in", detached_providers.ids)
+        if not self.active or not self.support_tokenization:
             related_tokens = (
                 self
                 .env["payment.token"]
                 .with_context(active_test=True)  # Fix the context forwarded by the view.
-                .search(related_tokens_domain)
+                .search(Domain("payment_method_id", "in", (self + self.brand_ids).ids))
             )
             if related_tokens:
                 return {
@@ -158,28 +154,6 @@ class PaymentMethod(models.Model):
                     }
                 }
 
-    @api.onchange("provider_ids")
-    def _onchange_provider_ids_warn_before_attaching_payment_method(self):
-        """Display a warning before attaching a payment method to a provider.
-
-        :return: A client action with the warning message, if any.
-        :rtype: dict
-        """
-        attached_providers = self.provider_ids.filtered(
-            lambda p: p.id.origin not in self._origin.provider_ids.ids
-        )
-        if attached_providers:
-            return {
-                "warning": {
-                    "title": self.env._("Warning"),
-                    "message": self.env._(
-                        "Please make sure that %(payment_method)s is supported by %(provider)s.",
-                        payment_method=self.name,
-                        provider=", ".join(attached_providers.mapped("name")),
-                    ),
-                }
-            }
-
     # === CONSTRAINT METHODS === #
 
     @api.constrains("active", "support_manual_capture")
@@ -188,7 +162,7 @@ class PaymentMethod(models.Model):
             lambda pm: (
                 pm.active
                 and (pm.primary_payment_method_id or pm).support_manual_capture == "none"
-                and any(provider.capture_manually for provider in pm.provider_ids)
+                and pm.provider_id.capture_manually
             )
         )
         if incompatible_pms:
@@ -203,57 +177,21 @@ class PaymentMethod(models.Model):
     # === CRUD METHODS === #
 
     def write(self, vals):
-        # Handle payment methods being archived, detached from providers, or blocking tokenization.
-        archiving = vals.get("active") is False
-        if "provider_ids" in vals:
-            detached_provider_ids = [
-                v[0] for command, *v in vals["provider_ids"] if command == Command.UNLINK
-            ]
-        else:
-            detached_provider_ids = []
-        blocking_tokenization = vals.get("support_tokenization") is False
-        if archiving or detached_provider_ids or blocking_tokenization:
-            related_tokens_domain = Domain("payment_method_id", "in", (self + self.brand_ids).ids)
-            if detached_provider_ids:
-                related_tokens_domain &= Domain("provider_id", "in", detached_provider_ids)
+        # Archive tokens when the payment method is archived or tokenization support is removed.
+        if vals.get("active") is False or vals.get("support_tokenization") is False:
             linked_tokens = (
                 self
                 .env["payment.token"]
                 .with_context(active_test=True)  # Fix the context forwarded by the view.
-                .search(related_tokens_domain)
+                .search(Domain("payment_method_id", "in", (self + self.brand_ids).ids))
             )
             linked_tokens.active = False
-
-        # Prevent enabling a payment method if it is not linked to an installed provider.
-        if vals.get("active"):
-            for pm in self:
-                primary_pm = pm if pm.is_primary else pm.primary_payment_method_id
-                if (
-                    not primary_pm.active  # Don't bother for already enabled payment methods.
-                    and all(
-                        p.module_state in ["uninstalled", "uninstallable"]
-                        for p in primary_pm.provider_ids
-                    )
-                ):
-                    raise UserError(
-                        pm.env._(
-                            "This payment method needs a partner in crime; you should install a"
-                            " payment provider supporting this method first."
-                        )
-                    )
-
         return super().write(vals)
 
     @api.ondelete(at_uninstall=False)
     def _unlink_if_not_default_payment_method(self):
-        payment_method_unknown = self.env.ref("payment.payment_method_unknown")
-        if payment_method_unknown in self:
+        if any(pm.code == "unknown" for pm in self):
             raise UserError(self.env._("You cannot delete the default payment method."))
-
-    @api.ondelete(at_uninstall=False)
-    def _unlink_if_not_linked_to_providers(self):
-        if any(record.provider_ids for record in self):
-            raise UserError(self.env._("You cannot delete a payment method linked to a provider."))
 
     # === BUSINESS METHODS === #
 
@@ -287,21 +225,12 @@ class PaymentMethod(models.Model):
         :return: The compatible payment methods.
         :rtype: payment.method
         """
-        # Search compatible payment methods with the base domain.
-        payment_methods = self.env["payment.method"].search([("is_primary", "=", True)])
+        # Search compatible primary payment methods of the given providers.
+        payment_methods = self.env["payment.method"].search([
+            ("is_primary", "=", True),
+            ("provider_id", "in", provider_ids),
+        ])
         payment_utils.add_to_report(report, payment_methods)
-
-        # Filter by compatible providers.
-        unfiltered_pms = payment_methods
-        payment_methods = payment_methods.filtered(
-            lambda pm: any(p in provider_ids for p in pm.provider_ids.ids)
-        )
-        payment_utils.add_to_report(
-            report,
-            unfiltered_pms - payment_methods,
-            available=False,
-            reason=REPORT_REASONS_MAPPING["provider_not_available"],
-        )
 
         # Handle the partner country; allow all countries if the list is empty.
         partner = self.env["res.partner"].browse(partner_id)
@@ -359,18 +288,15 @@ class PaymentMethod(models.Model):
 
         return payment_methods
 
-    def _get_from_code(self, code, mapping=None):
-        """Get the payment method corresponding to the given provider-specific code.
+    def _sort_key(self):
+        """Return a sort key ordering by provider sequence > provider name > PM sequence.
 
-        If a mapping is given, the search uses the generic payment method code that corresponds to
-        the given provider-specific code.
-
-        :param str code: The provider-specific code of the payment method to get.
-        :param dict mapping: A non-exhaustive mapping of generic payment method codes to
-                             provider-specific codes.
-        :return: The corresponding payment method, if any.
-        :rtype: payment.method
+        A sequence of 0 is treated as unset and sorted last.
         """
-        generic_to_specific_mapping = mapping or {}
-        specific_to_generic_mapping = {v: k for k, v in generic_to_specific_mapping.items()}
-        return self.search([("code", "=", specific_to_generic_mapping.get(code, code))], limit=1)
+        return (
+            self.provider_id.sequence == 0,
+            self.provider_id.sequence,
+            self.provider_id.name,
+            self.sequence == 0,
+            self.sequence,
+        )

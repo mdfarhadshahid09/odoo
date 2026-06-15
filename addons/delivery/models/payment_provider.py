@@ -54,7 +54,7 @@ class PaymentProvider(models.Model):
                 report,
                 unfiltered_providers - compatible_providers,
                 available=False,
-                reason=self.env._("cash on delivery not allowed by selected delivery method"),
+                reason=self.env._("Cash on delivery not allowed by selected delivery method"),
             )
 
         return compatible_providers

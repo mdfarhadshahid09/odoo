@@ -246,9 +246,7 @@
             - pm_sudo: The payment method to display, as a sudoed `payment.method` recordset.
             - is_selected: Whether the radio button of the payment method should be checked.
         -->
-        <t t-set="provider_sudo"
-           t-value="pm_sudo.provider_ids.filtered(lambda p: p in providers_sudo)[:1]"
-        />
+        <t t-set="provider_sudo" t-value="pm_sudo.provider_id"/>
         <t t-set="is_test" t-value="not provider_sudo.is_live"/>
         <t t-set="is_unpublished" t-value="not provider_sudo.is_published"/>
         <t t-set="pms_to_display_sudo" t-value="pm_sudo.brand_ids or pm_sudo"/>
@@ -367,6 +365,7 @@
         <span t-field="logo_pm_sudo.image_payment_form"
               t-options="{'widget': 'image', 'alt-field': 'name'}"
               class="position-relative d-block rounded overflow-hidden z-1 shadow-sm"
+              style="max-height: 30px; max-width: 45px"
               t-att-title="logo_pm_sudo.name"
               data-bs-toggle="tooltip"
               data-bs-placement="top"
@@ -487,15 +486,31 @@
         <div
             t-if="env.user._is_system() and availability_report"
             id="payment_availability_report"
-            class="collapse"
+            class="collapse mt-3"
         >
-            <h5> Availability report </h5>
-            <h6 class="mt-3"> Payment providers </h6>
-            <t t-call="payment.availability_report_records"
-                records="availability_report.get('providers')"/>
-            <h6 class="mt-3"> Payment methods </h6>
-            <t t-call="payment.availability_report_records"
-                records="availability_report.get('payment_methods')"/>
+            <h5>Availability report</h5>
+            <ul class="nav nav-tabs mt-3" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" type="button" role="tab"
+                            data-bs-toggle="tab" data-bs-target="#report_tab_providers"
+                    >Payment providers</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" type="button" role="tab"
+                            data-bs-toggle="tab" data-bs-target="#report_tab_methods"
+                    >Payment methods</button>
+                </li>
+            </ul>
+            <div class="tab-content border border-top-0 rounded-bottom">
+                <div id="report_tab_providers" class="tab-pane fade show active" role="tabpanel">
+                    <t t-call="payment.availability_report_records"
+                        records="availability_report.get('providers')"/>
+                </div>
+                <div id="report_tab_methods" class="tab-pane fade" role="tabpanel">
+                    <t t-call="payment.availability_report_records"
+                        records="availability_report.get('payment_methods')"/>
+                </div>
+            </div>
         </div>
     </template>
 
@@ -504,39 +519,22 @@
             - records: The records to list in the availability report, as a dict with the structure
                        {record: {'available': bool, 'reason': str, supported_providers: list}}.
         -->
-        <ul class="list-group">
+        <ul class="list-group list-group-flush">
             <t t-foreach="records" t-as="r">
                 <t t-set="available" t-value="records[r]['available']"/>
-                <li class="list-group-item ps-0">
-                    <div class="d-flex gap-2">
-                        <div class="ms-2">
-                            <i
-                                t-attf-class="fa fa-fw fa-{{'check-circle' if available else 'times-circle'}}"
-                                t-attf-style="color: {{'green' if available else 'red'}};"
-                            />
-                        </div>
-                        <div>
-                            <p class="lead mb-0">
-                                <span class="fw-normal"><t t-out="r.name"/></span>
-                                <span class="text-muted">(ID: <t t-out="r.id"/>)</span>
-                            </p>
-                            <t t-if="not available">
-                                <p class="mb-0 fw-light">
-                                    Reason: <t t-out="records[r]['reason']"/>
-                                </p>
-                            </t>
-                            <t t-if="r._name == 'payment.method' and 'supported_providers' in records[r]">
-                                <p class="mb-0 fw-light">
-                                    Supported providers:
-                                     <t t-foreach="records[r]['supported_providers']" t-as="p">
-                                        <span t-attf-class="text-{{'success' if p[1] else 'danger'}}">
-                                            <t t-out="p[0].name"/>
-                                        </span>
-                                        <t t-if="records[r]['supported_providers'][-1] != p">,</t>
-                                    </t>
-                                </p>
-                            </t>
-                        </div>
+                <li t-attf-class="list-group-item">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <i t-attf-class="fa fa-fw fa-{{'check-circle text-success' if available else 'times-circle text-danger'}}"/>
+                        <span class="fw-semibold"><t t-out="r.name"/></span>
+                        <t t-if="r._name == 'payment.method'">
+                            <span class="badge rounded-pill text-bg-light fw-normal"><t t-out="r.provider_id.name"/></span>
+                        </t>
+                        <t t-else="">
+                            <span class="badge rounded-pill text-bg-light border text-muted fw-normal">#<t t-out="r.id"/></span>
+                        </t>
+                        <span t-if="not available" class="ms-auto small text-danger">
+                            <t t-out="records[r]['reason']"/>
+                        </span>
                     </div>
                 </li>
             </t>

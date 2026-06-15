@@ -9,6 +9,7 @@ from odoo.exceptions import AccessError
 from odoo.http import request
 
 from odoo.addons.payment import utils as payment_utils
+from odoo.addons.payment.const import REPORT_REASONS_MAPPING
 from odoo.addons.payment.controllers.payment_status import PaymentStatus
 from odoo.addons.portal.controllers import portal
 
@@ -128,17 +129,12 @@ class PaymentPortal(portal.CustomerPortal):
                 **kwargs,
             )
         )
-        payment_methods_sudo = (
-            self
-            .env["payment.method"]
-            .sudo()  # In sudo mode to read the fields of providers.
-            ._get_compatible_payment_methods(
-                providers_sudo.ids,
-                partner_sudo.id,
-                currency_id=currency.id,
-                report=availability_report,
-                **kwargs,
-            )
+        payment_methods_sudo = self._prepare_payment_form_methods(
+            providers_sudo.ids,
+            partner_sudo.id,
+            report=availability_report,
+            currency_id=currency.id,
+            **kwargs,
         )
         tokens_sudo = (
             self
@@ -236,16 +232,8 @@ class PaymentPortal(portal.CustomerPortal):
                 **kwargs,
             )
         )
-        payment_methods_sudo = (
-            self
-            .env["payment.method"]
-            .sudo()  # In sudo mode to read the fields of providers.
-            ._get_compatible_payment_methods(
-                providers_sudo.ids,
-                partner_sudo.id,
-                force_tokenization=True,
-                report=availability_report,
-            )
+        payment_methods_sudo = self._prepare_payment_form_methods(
+            providers_sudo.ids, partner_sudo.id, report=availability_report, force_tokenization=True
         )
         tokens_sudo = (
             self
@@ -278,6 +266,43 @@ class PaymentPortal(portal.CustomerPortal):
             **self._get_extra_payment_form_values(**kwargs),
         }
         return request.render("payment.payment_methods", rendering_context)
+
+    def _prepare_payment_form_methods(self, provider_ids, partner_id, report=None, **kwargs):
+        """Return the payment methods to display on the payment form.
+
+        Calls :meth:`payment.method._get_compatible_payment_methods` and deduplicates by code,
+        keeping the first match per the sort order (provider sequence > provider name > PM
+        sequence, with 0 treated as last).
+
+        :param list provider_ids: The list of providers, as a list of `payment.provider` ids.
+        :param int partner_id: The partner making the payment, as a `res.partner` id.
+        :param dict report: The report in which availability status and reasons must be logged.
+        :param dict kwargs: Optional data passed to the hook.
+        :return: The payment methods to display on the form.
+        :rtype: payment.method
+        """
+        payment_methods = (
+            self
+            .env["payment.method"]
+            .sudo()  # In sudo mode to read the fields of providers.
+            ._get_compatible_payment_methods(provider_ids, partner_id, report=report, **kwargs)
+        )
+        pms_sorted = payment_methods.sorted(key=lambda pm: pm._sort_key())
+        seen = set()
+        payment_methods_sudo = pms_sorted.filtered(
+            lambda pm: not (pm.code in seen or seen.add(pm.code))
+        )
+        payment_utils.add_to_report(
+            report,
+            payment_methods - payment_methods_sudo,
+            available=False,
+            reason=REPORT_REASONS_MAPPING["duplicate_code"],
+        )
+        if report and "payment_methods" in report:
+            report["payment_methods"] = dict(
+                sorted(report["payment_methods"].items(), key=lambda item: item[0]._sort_key())
+            )
+        return payment_methods_sudo
 
     def _get_extra_payment_form_values(self, **_kwargs):
         """Return a dict of extra payment form values to include in the rendering context.
@@ -388,7 +413,7 @@ class PaymentPortal(portal.CustomerPortal):
         )
         if is_validation:  # Providers determine the amount and currency in validation operations
             amount = provider_sudo._get_validation_amount()
-            payment_method = self.env["payment.method"].browse(payment_method_id)
+            payment_method = self.env["payment.method"].sudo().browse(payment_method_id)
             currency_id = (
                 provider_sudo
                 .with_context(

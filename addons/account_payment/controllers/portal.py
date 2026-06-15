@@ -126,12 +126,12 @@ class PortalAccount(portal.PortalAccount, PaymentPortal):
             report=availability_report,
             **kwargs,
         )  # In sudo mode to read the fields of providers and partner (if logged out).
-        payment_methods_sudo = request.env['payment.method'].sudo()._get_compatible_payment_methods(
+        payment_methods_sudo = self._prepare_payment_form_methods(
             providers_sudo.ids,
             partner_sudo.id,
-            currency_id=invoices_data['currency'].id,
             report=availability_report,
-        )  # In sudo mode to read the fields of providers.
+            currency_id=invoices_data['currency'].id,
+        )
         tokens_sudo = request.env['payment.token'].sudo()._get_available_tokens(
             providers_sudo.ids, partner_sudo.id
         )  # In sudo mode to read the partner's tokens (if logged out) and provider fields.

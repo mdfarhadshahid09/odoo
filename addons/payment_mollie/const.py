@@ -67,10 +67,14 @@ DEFAULT_PAYMENT_METHOD_CODES = {
     # Primary payment methods.
     "card",
     # Brand payment methods.
-    "visa",
-    "mastercard",
     "amex",
+    "cartes_bancaires",
     "discover",
+    "ideal_brand",
+    "maestro",
+    "mastercard",
+    "visa",
+    "wero",
 }
 
 # Mapping of payment method codes to Mollie codes.

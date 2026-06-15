@@ -10,7 +10,6 @@
         # Record data.
         "data/ir_actions_server_data.xml",
         "data/ir_cron_data.xml",
-        "data/payment_method_data.xml",
         "data/payment_provider_data.xml",
         "data/portal_entry_data.xml",
         # QWeb templates.

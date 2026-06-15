@@ -9,6 +9,15 @@
         <field name="domain_force">[('company_id', 'parent_of', company_ids)]</field>
     </record>
 
+    <!-- Payment methods -->
+
+    <record id="payment_method_company_rule" model="ir.rule">
+        <field name="name">Access payment methods in own companies only</field>
+        <field name="model_id" ref="payment.model_payment_method"/>
+        <field name="domain_force">[('provider_id', 'access', 'read')]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+
     <!-- Transactions -->
 
     <record id="transaction_company_rule" model="ir.rule">

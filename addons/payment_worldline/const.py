@@ -6,9 +6,23 @@ DEFAULT_PAYMENT_METHOD_CODES = {
     "card",
     # Brand payment methods.
     "amex",
+    "cartes_bancaires",
+    "cirrus",
+    "dankort",
+    "diners",
     "discover",
+    "ideal_brand",
+    "jcb",
+    "maestro",
     "mastercard",
+    "meeza",
+    "naps",
+    "omannet",
+    "rupay",
+    "troy",
+    "unionpay",
     "visa",
+    "wero",
 }
 
 # Mapping of payment method codes to Worldline codes.

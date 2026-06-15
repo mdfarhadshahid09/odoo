@@ -162,7 +162,7 @@ class TestPaymentTransaction(NuveiCommon):
         """Ensure that for USD currency with Webpay payment method, processing_values should
         contain a value which is the amount rounded down to the nearest 0."""
         currency_usd = self.env.ref("base.USD")
-        webpay_id = self.env.ref("payment.payment_method_webpay")
+        webpay_id = self.provider._get_pm_from_code("webpay")
         tx = self._create_transaction(
             "redirect", amount=1000.50, currency_id=currency_usd.id, payment_method_id=webpay_id.id
         )

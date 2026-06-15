@@ -12,6 +12,14 @@ PAYMENT_STATUS_MAPPING = {
 
 # The codes of the payment methods to activate when DPO is activated.
 DEFAULT_PAYMENT_METHOD_CODES = {
-    # Primary payment methods
-    "dpo"
+    # Primary payment methods.
+    "card",
+    "mobile",
+    # Brand payment methods.
+    "amex",
+    "mastercard",
+    "visa",
 }
+
+# Mapping of payment method codes to DPO codes.
+PAYMENT_METHODS_MAPPING = {"card": "CC", "mobile": "MO"}

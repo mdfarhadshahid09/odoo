@@ -62,10 +62,12 @@ DEFAULT_PAYMENT_METHOD_CODES = {
     # Primary payment methods.
     "card",
     # Brand payment methods.
-    "visa",
-    "mastercard",
     "amex",
-    "discover",
+    "diners",
+    "jcb",
+    "mastercard",
+    "unionpay",
+    "visa",
 }
 
 # Mapping of payment method codes to AsiaPay codes.
@@ -81,7 +83,7 @@ PAYMENT_METHODS_MAPPING = {
     "card": "CC",
     "cimb": "CIMBCLICK",
     "dana": "DANA",
-    "ditnow": "DuitNow",
+    "duitnow": "DuitNow",
     "diners": "Diners",
     "enets": "ENETS",
     "enetsbanking": "ENETSBANKING",
@@ -93,8 +95,8 @@ PAYMENT_METHODS_MAPPING = {
     "hoolah": "HOOLAH",
     "humm": "humm",
     "jkopay": "JKOPAY",
-    "jcs": "JCB",
-    "kungthai_bank": "KTB",
+    "jcb": "JCB",
+    "krungthai_bank": "KTB",
     "linepay": "LINEPAY",
     "maya": "PayMaya",
     "mastercard": "Master",
@@ -104,6 +106,7 @@ PAYMENT_METHODS_MAPPING = {
     "octopus": "OCTOPUS",
     "ovo": "OVO",
     "pace": "Pace",
+    "paypal": "PAYPAL",
     "pay_id": "PAYID",
     "paymaya": "PayMaya",
     "payme": "PayMe",
