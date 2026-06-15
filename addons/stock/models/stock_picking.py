@@ -1257,7 +1257,10 @@ class Picking(models.Model):
             if picking.owner_id:
                 picking.move_ids.write({'restrict_partner_id': picking.owner_id.id})
                 picking.move_line_ids.write({'owner_id': picking.owner_id.id})
-        todo_moves._action_done(cancel_backorder=self.env.context.get('cancel_backorder'))
+
+        # Pre-group moves by product in context; avoids per-move filtering in _action_done.
+        picking_moves_by_product = self.move_ids.grouped('product_id')
+        todo_moves.with_context(picking_moves_by_product=picking_moves_by_product)._action_done(cancel_backorder=self.env.context.get('cancel_backorder'))
         self.write({'date_done': fields.Datetime.now(), 'priority': '0'})
 
         # if incoming/internal moves make other confirmed/partially_available moves available, assign them
