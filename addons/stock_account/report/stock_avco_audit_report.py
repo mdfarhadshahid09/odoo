@@ -45,7 +45,7 @@ SELECT
     sm.company_id,
     sm.reference,
     CASE WHEN sm.is_in THEN sm.value ELSE -sm.value END AS value,
-    CASE WHEN sm.is_in THEN sm.quantity ELSE -sm.quantity END AS quantity,
+    CASE WHEN sm.is_in THEN sm.product_qty ELSE -sm.product_qty END AS quantity,
     'stock.move' AS res_model_name,
     'Operation' AS description
 FROM
