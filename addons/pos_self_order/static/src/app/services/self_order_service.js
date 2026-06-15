@@ -478,6 +478,10 @@ export class SelfOrder extends Reactive {
         );
     }
 
+    getTipProduct() {
+        return this.config.tip_product_id || null;
+    }
+
     async confirmOrder() {
         const payAfter = this.config.self_ordering_pay_after; // each, meal
         const device = this.config.self_ordering_mode; // kiosk, mobile
@@ -802,11 +806,13 @@ export class SelfOrder extends Reactive {
     }
 
     async sendDraftOrderToServer() {
-        if (
-            Object.keys(this.currentOrder.changes).length === 0 ||
-            this.currentOrder.lines.length === 0
-        ) {
-            return this.currentOrder;
+        const order = this.currentOrder;
+        const tipProduct = this.getTipProduct();
+        const hasTipLine =
+            tipProduct && order.lines.some((l) => l.product_id?.id === tipProduct.id);
+
+        if ((Object.keys(order.changes).length === 0 && !hasTipLine) || order.lines.length === 0) {
+            return order;
         }
 
         try {
@@ -959,11 +965,15 @@ export class SelfOrder extends Reactive {
         const unavailableProducts = new Set();
 
         const deliveryProductId = this.currentOrder.preset_id?.delivery_product_id?.id;
+        const tipProduct = this.getTipProduct();
         for (const line of this.currentOrder.unsentLines) {
             if (line.combo_parent_id?.uuid) {
                 continue;
             }
             if (deliveryProductId && line.product_id?.id === deliveryProductId) {
+                continue;
+            }
+            if (tipProduct?.id && line.product_id?.id === tipProduct.id) {
                 continue;
             }
 
