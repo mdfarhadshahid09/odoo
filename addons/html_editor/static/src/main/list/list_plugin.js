@@ -1153,7 +1153,7 @@ export class ListPlugin extends Plugin {
                     removeClass(node, ...classesToRemove);
 
                     if (node.style.color) {
-                        removeStyle(node, "color");
+                        this.dependencies.color.colorElement(node, color, mode);
                     }
                 }
 
@@ -1232,7 +1232,7 @@ export class ListPlugin extends Plugin {
                 ]) {
                     removeClass(node, ...FONT_SIZE_CLASSES, "o_default_font_size");
                     if (node.style.fontSize) {
-                        node.style.fontSize = "";
+                        removeStyle(node, "font-size");
                     }
                 }
 
