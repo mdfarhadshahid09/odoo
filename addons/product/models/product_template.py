@@ -817,9 +817,6 @@ class ProductTemplate(models.Model):
             # User duplicating the template might not have access to pricings
             template_sudo = template.sudo()
 
-            if not template_sudo._duplicate_pricelist_rules_on_copy():
-                continue
-
             # Force the order to be on id, since the others keys will have the same value/order
             # This guarantees the order of the copied pricings is the same as the original ones
             # regardless of the 'id desc' in the _order of product.pricelist.item model.
@@ -836,13 +833,16 @@ class ProductTemplate(models.Model):
 
             # Duplicate variant-specific rules
             if variant_specific_pricings:
-                variant_mapping = dict(
-                    zip(
-                        template_sudo.product_variant_ids.ids,
-                        template_copy.product_variant_ids.ids,
-                        strict=True,
-                    )
-                )
+                variant_mapping = {}
+
+                for source_variant, copied_variant in zip(
+                    template_sudo.with_context(active_test=False).product_variant_ids,
+                    template_copy.with_context(active_test=False).product_variant_ids,
+                    strict=True,
+                ):
+                    # Do not copy pricelist rules from archived variants
+                    if source_variant.active:
+                        variant_mapping[source_variant.id] = copied_variant.id
 
                 for product_id, pricings in variant_specific_pricings.grouped(
                     lambda pricing: pricing.product_id.id
@@ -856,11 +856,6 @@ class ProductTemplate(models.Model):
                         'product_id': variant_mapping.get(product_id),
                     })
         return copied_tmpls
-
-    def _duplicate_pricelist_rules_on_copy(self):
-        # Safety net, the current heuristic/approach might not be safe enough
-        # to be applied by default on all products (inactive variants, exclusions, ...)
-        return False
 
     @api.depends('name', 'default_code')
     @api.depends_context('formatted_display_name', 'display_default_code')
