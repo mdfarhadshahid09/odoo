@@ -1010,27 +1010,50 @@ class Website(Home):
     @http.route(['/website/get_alt_images'], type='jsonrpc', auth="user", website=True)
     def get_alt_images(self, models):
         result = []
+        current_lang = self.env.context.get('lang')
         for model in models:
             record = request.env[model['model']].browse(model['id'])
-            model['field'] = 'arch_db' if model['field'] == 'arch' else model['field']
-            tree = html.fromstring(str(record[model['field']]))
+            field_name = 'arch_db' if model['field'] == 'arch' else model['field']
+            base_lang = record._get_base_lang()
+            is_translated = current_lang != base_lang
+            record_to_read = record.with_context(check_translations=True) if is_translated else record
+            tree = html.fromstring(str(record_to_read[field_name]))
+            imgs = tree.xpath('//img[@src]')
+            source_record = record.with_context(lang=base_lang)
+            source_imgs = html.fromstring(str(source_record[field_name])).xpath('//img[@src]') if is_translated else imgs
             # Only process static img elements (with src) - skip dynamic
             # template images (t-att*)
-            for index, el in enumerate(tree.xpath('//img[@src]')):
+            for index, el in enumerate(imgs):
                 role = el.get('role')
                 decorative = role == "presentation"
-                alt = el.get('alt')
-                if not decorative or alt is None:
-                    result.append({
-                        "src": el.get("src"),
-                        "alt": alt or "",
-                        "decorative": False,
-                        "updated": False,
-                        "res_model": model['model'],
-                        "res_id": model['id'],
-                        "id": f"{model['model']}-{model['id']}-{index}",
-                        "field": model.get('field'),
-                    })
+                raw_alt = el.get('alt')
+                if decorative and raw_alt is not None:
+                    continue
+                alt = (raw_alt or '').strip()
+                values = {
+                    "src": el.get("src"),
+                    "alt": alt,
+                    "decorative": False,
+                    "updated": False,
+                    "res_model": model['model'],
+                    "res_id": model['id'],
+                    "id": f"{model['model']}-{model['id']}-{index}",
+                    "field": field_name,
+                }
+                # In Translation mode we rely on the hash of the source-language
+                # alt text to identify the corresponding source string.
+                if is_translated:
+                    source_alt = (
+                    (source_imgs[index].get('alt') or '').strip()
+                        if index < len(source_imgs)
+                        else alt
+                    )
+                    # Translation updates are only allowed when the alt text
+                    # exists in the base language.
+                    if not source_alt:
+                        continue
+                    values["source_sha"] = sha256(source_alt.encode()).hexdigest()
+                result.append(values)
         return json.dumps(result)
 
     @http.route(['/website/update_alt_images'], type='jsonrpc', auth="user", website=True)
@@ -1051,7 +1074,7 @@ class Website(Home):
                         element.set('alt', '')
                         element.set('role', 'presentation')
                     else:
-                        element.set('alt', markup_escape(img['alt']))
+                        element.set('alt', markup_escape((img.get('alt') or '').strip()))
                         element.attrib.pop('role', None)
                     modified = True
             if modified:
