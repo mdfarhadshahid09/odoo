@@ -30,7 +30,7 @@ export class SuggestionService {
      * @returns {Array<[string, number, number]>}
      */
     getSupportedDelimiters(thread, env) {
-        const delimiters = [["@"], ["#"], ["::"]];
+        const delimiters = [["@"], ["::"]];
         // the emoji plugin handles the emoji suggestions already
         if (!this.composer.htmlEnabled) {
             delimiters.push([":", undefined, 2]);
@@ -56,9 +56,6 @@ export class SuggestionService {
                     internalUsersOnly: composerType === COMPOSER_TYPES.NOTE,
                     thread,
                 });
-                break;
-            case "#":
-                await this.fetchThreads(cleanedSearchTerm, { abortSignal });
                 break;
             case "::":
                 await this.store.cannedReponses.fetch();
@@ -121,20 +118,6 @@ export class SuggestionService {
         this.store.insert(data);
     }
 
-    /**
-     * @param {string} term
-     */
-    async fetchThreads(term, { abortSignal } = {}) {
-        const data = await this.makeOrmCall(
-            "discuss.channel",
-            "get_mention_suggestions",
-            [],
-            { search: term },
-            { abortSignal }
-        );
-        this.store.insert(data);
-    }
-
     searchCannedResponseSuggestions(cleanedSearchTerm) {
         const cannedResponses = Object.values(this.store["mail.canned.response"].records).filter(
             (cannedResponse) => cleanTerm(cannedResponse.source).includes(cleanedSearchTerm)
@@ -181,7 +164,7 @@ export class SuggestionService {
      * Returns suggestions that match the given search term from specified type.
      *
      * @param {Object} [param0={}]
-     * @param {String} [param0.delimiter] can be one one of the following: ["@", "#"]
+     * @param {String} [param0.delimiter] can be one of the following: ["@", "::", ":"]
      * @param {String} [param0.term]
      * @param {Object} [options={}]
      * @param {COMPOSER_TYPES} [options.composerType]
@@ -203,8 +186,6 @@ export class SuggestionService {
                     suggestions: [...partners.suggestions, ...roles.suggestions],
                 };
             }
-            case "#":
-                return this.searchChannelSuggestions(cleanedSearchTerm);
             case "::":
                 return this.searchCannedResponseSuggestions(cleanedSearchTerm);
             case ":":
@@ -345,50 +326,6 @@ export class SuggestionService {
             }
         }
         return { latestMessageIdByAuthorId };
-    }
-
-    searchChannelSuggestions(cleanedSearchTerm) {
-        const suggestionList = Object.values(this.store["discuss.channel"].records).filter(
-            (channel) =>
-                channel.channel_type === "channel" &&
-                channel.displayName &&
-                cleanTerm(channel.displayName).includes(cleanedSearchTerm)
-        );
-        const sortFunc = (c1, c2) => {
-            const isPublicChannel1 = c1.channel_type === "channel" && !c2.group_public_id;
-            const isPublicChannel2 = c2.channel_type === "channel" && !c2.group_public_id;
-            if (isPublicChannel1 && !isPublicChannel2) {
-                return -1;
-            }
-            if (!isPublicChannel1 && isPublicChannel2) {
-                return 1;
-            }
-            if (c1.self_member_id && !c2.self_member_id) {
-                return -1;
-            }
-            if (!c1.self_member_id && c2.self_member_id) {
-                return 1;
-            }
-            const cleanedDisplayName1 = cleanTerm(c1.displayName);
-            const cleanedDisplayName2 = cleanTerm(c2.displayName);
-            if (
-                cleanedDisplayName1.startsWith(cleanedSearchTerm) &&
-                !cleanedDisplayName2.startsWith(cleanedSearchTerm)
-            ) {
-                return -1;
-            }
-            if (
-                !cleanedDisplayName1.startsWith(cleanedSearchTerm) &&
-                cleanedDisplayName2.startsWith(cleanedSearchTerm)
-            ) {
-                return 1;
-            }
-            return localeCompare(c1.displayName, c2.displayName) || c1.id - c2.id;
-        };
-        return {
-            type: "discuss.channel",
-            suggestions: suggestionList.sort(sortFunc),
-        };
     }
 }
 

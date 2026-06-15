@@ -5,7 +5,6 @@ import {
     generatePartnerMentionElement,
     generateRoleMentionElement,
     generateSpecialMentionElement,
-    generateChannelMentionElement,
 } from "@mail/utils/common/format";
 import { proxy, status } from "@odoo/owl";
 import { ConnectionAbortedError } from "@web/core/network/rpc";
@@ -205,8 +204,6 @@ export class UseSuggestion {
             this.composer.mentionedPartners.add({ id: option.partner.id });
         } else if (option.role) {
             this.composer.mentionedRoles.add(option.role);
-        } else if (option.channel) {
-            this.composer.mentionedChannels.add(option.channel.id);
         } else if (option.cannedResponse) {
             this.composer.cannedResponses.push(option.cannedResponse);
         }
@@ -324,15 +321,6 @@ export function mapSuggestionsToOptions(type, suggestions, { thread } = {}) {
                     };
                 }),
             };
-        case "discuss.channel":
-            return {
-                optionTemplate: "mail.Composer.suggestionChannel",
-                options: suggestions.map((suggestion) => ({
-                    label: suggestion.fullNameWithParent,
-                    channel: suggestion,
-                    classList,
-                })),
-            };
         case "ChannelCommand":
             return {
                 optionTemplate: "mail.Composer.suggestionChannelCommand",
@@ -380,8 +368,6 @@ export function makeMentionFromOption(option, { thread } = {}) {
         inlineElement = generateSpecialMentionElement(option.label);
     } else if (option.role) {
         inlineElement = generateRoleMentionElement(option.role);
-    } else if (option.channel) {
-        inlineElement = generateChannelMentionElement(option.channel);
     } else {
         inlineElement = document.createTextNode(option.label);
     }

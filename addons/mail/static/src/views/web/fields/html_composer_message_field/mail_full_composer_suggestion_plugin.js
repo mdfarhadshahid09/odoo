@@ -29,14 +29,14 @@ export class MailFullComposerSuggestionPlugin extends Plugin {
     }
 
     onBeforeInput(ev) {
-        if (ev.data === "@" || ev.data === "#") {
+        if (ev.data === "@") {
             this.historySavePointRestore = this.dependencies.history.makeSavePoint();
             this.mentionList.open({
                 props: {
                     composerType: this.config.composerType,
                     onSelect: this.onSelect.bind(this),
                     thread: this.config.thread,
-                    type: ev.data === "@" ? "Partner" : "discuss.channel",
+                    type: "Partner",
                     close: () => {
                         this.mentionList.close();
                     },
