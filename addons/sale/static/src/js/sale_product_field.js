@@ -186,24 +186,43 @@ export class SaleOrderLineProductField extends ProductLabelSectionAndNoteField {
         return this.props.record.data[this.props.name];
     }
 
-    async _onProductTemplateUpdate() {
-        const result = await this.orm.call(
-            'product.template',
-            'get_single_product_variant',
-            [this.props.record.data.product_template_id.id],
+    async _getProductConfiguratorData(edit = false) {
+        const saleOrder = this.props.record.model.root.data;
+        const saleOrderLine = this.props.record.data;
+        const ptavIds = this._getVariantPtavIds(saleOrderLine);
+        if (edit) {
+            /**
+             * no_variant don't need to be given to the configurator for new
+             * products.
+             */
+            ptavIds.push(...this._getNoVariantPtavIds(saleOrderLine));
+        }
+        return rpc('/sale/product_configurator/get_values',
             {
-                context: this.props.context,
-            }
-        );
+                product_template_id: saleOrderLine.product_template_id.id,
+                quantity: saleOrderLine.product_uom_qty,
+                currency_id: saleOrderLine.currency_id.id,
+                so_date: serializeDateTime(saleOrder.date_order),
+                product_uom_id: saleOrderLine.product_uom_id.id,
+                company_id: saleOrder.company_id.id,
+                pricelist_id: saleOrder.pricelist_id.id,
+                ptav_ids: ptavIds,
+                only_main_product: edit,
+                ...this._getAdditionalRpcParams(),
+            });
+    }
+
+    async _onProductTemplateUpdate() {
+        const result = await this._getProductConfiguratorData();
         if (result && result.product_id) {
             if (this.props.record.data.product_id != result.product_id.id) {
                 if (result.is_combo) {
                     await this.props.record.update({
                         product_id: { id: result.product_id, display_name: result.product_name },
                     });
-                    this._openComboConfigurator(false, result.has_optional_products);
+                    this._openComboConfigurator(false, result);
                 } else if (result.has_optional_products) {
-                    this._openProductConfigurator();
+                    this._openProductConfigurator({ data: result });
                 } else {
                     await this.props.record.update({
                         product_id: { id: result.product_id, display_name: result.product_name },
@@ -212,7 +231,7 @@ export class SaleOrderLineProductField extends ProductLabelSectionAndNoteField {
                 }
             }
         } else if (!result.mode || result.mode === 'configurator') {
-            this._openProductConfigurator();
+            this._openProductConfigurator({ data: result });
         } else {
             // only triggered when sale_product_matrix is installed.
             this._openGridConfigurator();
@@ -223,35 +242,40 @@ export class SaleOrderLineProductField extends ProductLabelSectionAndNoteField {
 
     async _onProductUpdate() {} // event_booth_sale, event_sale, sale_renting
 
-    onEditConfiguration() {
+    async onEditConfiguration() {
+        const data = await this._getProductConfiguratorData(true)
         if (this.isCombo) {
-            this._openComboConfigurator(true);
+            this._openComboConfigurator(true, data);
         } else if (this.isConfigurableTemplate) {
-            this._openProductConfigurator(true);
+            this._openProductConfigurator({edit: true, data: data});
         }
     }
 
-    async _openProductConfigurator(edit = false, selectedComboItems = []) {
+    async _openProductConfigurator({
+        edit = false,
+        selectedComboItems = [],
+        data,
+    } = {}) {
         const saleOrderRecord = this.props.record.model.root;
         const saleOrderLine = this.props.record.data;
-        const ptavIds = [...this._getVariantPtavIds(saleOrderLine)];
         let customPtavs = [];
 
         if (edit) {
             /**
-             * no_variant and custom attribute don't need to be given to the configurator for new
+             * custom attribute don't need to be given to the configurator for new
              * products.
              */
-            ptavIds.push(...this._getNoVariantPtavIds(saleOrderLine));
             customPtavs = await this._getCustomPtavs(saleOrderLine);
         }
-
+        const {
+            products,
+            optional_products,
+        } = data;
         this.dialog.add(ProductConfiguratorDialog, {
             productTemplateId: saleOrderLine.product_template_id.id,
-            ptavIds: ptavIds,
+            products: products,
+            optionalProducts: optional_products,
             customPtavs: customPtavs,
-            quantity: saleOrderLine.product_uom_qty,
-            productUOMId: saleOrderLine.product_uom_id.id,
             companyId: saleOrderRecord.data.company_id.id,
             pricelistId: saleOrderRecord.data.pricelist_id.id,
             currencyId: saleOrderLine.currency_id.id,
@@ -291,7 +315,7 @@ export class SaleOrderLineProductField extends ProductLabelSectionAndNoteField {
         });
     }
 
-    async _openComboConfigurator(edit = false, hasOptionalProducts = false) {
+    async _openComboConfigurator(edit = false, data) {
         const saleOrder = this.props.record.model.root.data;
         const comboLineRecord = this.props.record;
         const comboItemLineRecords = getLinkedSaleOrderLines(comboLineRecord).filter(record => !!record.data.combo_item_id);
@@ -320,7 +344,7 @@ export class SaleOrderLineProductField extends ProductLabelSectionAndNoteField {
                 { 'quantity' : remainingData.quantity },
                 preselectedComboItems,
                 edit,
-                hasOptionalProducts
+                data
             );
         }
         this.dialog.add(ComboConfiguratorDialog, {
@@ -335,7 +359,7 @@ export class SaleOrderLineProductField extends ProductLabelSectionAndNoteField {
                     comboProductData,
                     selectedComboItems,
                     edit,
-                    hasOptionalProducts
+                    data,
                 );
             },
             discard: () => saleOrder.order_line.delete(comboLineRecord),
@@ -343,7 +367,12 @@ export class SaleOrderLineProductField extends ProductLabelSectionAndNoteField {
         });
     }
 
-    async handleComboSave(comboProductData, selectedComboItems, edit, hasOptionalProducts) {
+    async handleComboSave(
+        comboProductData,
+        selectedComboItems,
+        edit,
+        data,
+    ) {
         const saleOrder = this.props.record.model.root.data;
         const comboLineRecord = this.props.record;
         saleOrder.order_line.leaveEditMode();
@@ -360,11 +389,14 @@ export class SaleOrderLineProductField extends ProductLabelSectionAndNoteField {
         // Ensure that the order lines are sorted according to their sequence.
         await saleOrder.order_line._sort();
 
-        if (hasOptionalProducts && !edit) {
+        if (data.has_optional_products && !edit) {
             const selectedComboProducts = selectedComboItems.map(
                 item => ({ name: item.product.display_name })
             );
-            await this._openProductConfigurator(false, selectedComboProducts);
+            await this._openProductConfigurator({
+                selectedComboItems: selectedComboProducts,
+                data: data,
+            });
         }
     }
 
