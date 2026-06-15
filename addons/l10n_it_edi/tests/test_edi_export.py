@@ -381,7 +381,7 @@ class TestItEdiExport(TestItEdi):
             'country_id': self.env.ref('base.us').id,
             'zip': '12345',
             'street': '123 Rainbow Road',
-            'vat': 'OO99999999999',
+            'vat': '99999999999',
         })
 
         # =============== create invoices ===============

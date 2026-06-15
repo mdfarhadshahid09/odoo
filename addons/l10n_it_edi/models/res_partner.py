@@ -4,6 +4,7 @@ from stdnum.it import codicefiscale, iva
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
+from odoo.tools.business_data import split_vat
 
 
 class ResPartner(models.Model):
@@ -72,28 +73,12 @@ class ResPartner(models.Model):
         is_sm = self.country_id and self.country_id.code == "SM"
 
         # VAT number and country code
-        normalized_vat = self.vat
-        normalized_country = self.country_code
-        if has_vat := self.vat not in [False, '/', 'NA']:
-            normalized_vat = self.vat.replace(' ', '')
-            if in_eu:
-                # If there is no country-code prefix, it's domestic to Italy
-                if normalized_vat[:2].isdecimal():
-                    if not normalized_country:
-                        normalized_country = 'IT'
-                # If the partner is from the EU, the country-code prefix of the VAT must be taken away
-                else:
-                    if not normalized_country:
-                        normalized_country = normalized_vat[:2].upper()
-                    normalized_vat = normalized_vat.removeprefix(normalized_country)
-            # If customer is from San Marino
-            elif is_sm:
-                normalized_vat = normalized_vat if normalized_vat[:2].isdecimal() else normalized_vat[2:]
+        normalized_country, normalized_vat = split_vat(self.vat, default_country_code=self.country_code)
 
         # If it has a codice fiscale (and no country), it's an Italian partner
         if not normalized_country and self.l10n_it_codice_fiscale:
             normalized_country = 'IT'
-        elif not has_vat and self.country_id and self.country_id.code != 'IT':
+        elif self.vat in [False, '/', 'NA'] and self.country_id and self.country_id.code != 'IT':
             if in_eu:
                 normalized_vat = '0000000'
             else:

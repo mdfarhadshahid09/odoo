@@ -148,7 +148,7 @@ class TestResPartner(TransactionCase):
                 'vat': '911-92-3333',
                 'l10n_it_codice_fiscale': False,
                 'normalized_country_code': 'US',
-                'normalized_vat': '911-92-3333',
+                'normalized_vat': '911923333',
             },
             {
                 'country_id': self.france,
@@ -176,7 +176,7 @@ class TestResPartner(TransactionCase):
                 'vat': False,
                 'l10n_it_codice_fiscale': False,
                 'normalized_country_code': 'IT',
-                'normalized_vat': False,
+                'normalized_vat': '',
             },
             {
                 'country_id': self.italy,
@@ -192,7 +192,7 @@ class TestResPartner(TransactionCase):
                 'l10n_it_codice_fiscale': 'MRTMTT91D08F205J',
                 'normalized_codice_fiscale': 'MRTMTT91D08F205J',
                 'normalized_country_code': 'IT',
-                'normalized_vat': False,
+                'normalized_vat': '',
             },
         ])
 
