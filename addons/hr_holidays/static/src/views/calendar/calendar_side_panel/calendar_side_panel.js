@@ -2,7 +2,7 @@ import { CalendarSidePanel } from "@web/views/calendar/calendar_side_panel/calen
 import { serializeDate, serializeDateTime } from "@web/core/l10n/dates";
 import { Cache } from "@web/core/utils/cache";
 import { useService } from "@web/core/utils/hooks";
-import { onWillStart, onWillUpdateProps, proxy } from "@odoo/owl";
+import { useEffect, proxy } from "@odoo/owl";
 
 export class TimeOffCalendarSidePanel extends CalendarSidePanel {
     static components = {
@@ -40,13 +40,9 @@ export class TimeOffCalendarSidePanel extends CalendarSidePanel {
 
         this.currentDateTime = luxon.DateTime.now();
 
-        onWillStart(async () => {
-            await this.updateSpecialDays();
-            await this.loadHolidayData();
-        });
-        onWillUpdateProps(async () => {
-            await this.updateSpecialDays();
-            await this.loadHolidayData();
+        useEffect(() => {
+            this.updateSpecialDays();
+            this.loadHolidayData();
         });
     }
 
