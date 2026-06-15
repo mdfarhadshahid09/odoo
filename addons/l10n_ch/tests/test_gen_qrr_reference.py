@@ -74,3 +74,38 @@ class TestGenQRRReference(AccountTestInvoicingCommon):
         self.invoice.partner_bank_id = self.bank_acc_qriban
         self.invoice.currency_id = self.env.ref("base.BTN")
         self.assertFalse(self.invoice.get_l10n_ch_qrr_number())
+
+    def test_payment_reference_foreign_debtor(self):
+        """Swiss communication standard must set a QRR reference even for non-CH/LI debtors."""
+        foreign_partner = self.env['res.partner'].create({
+            'name': 'US Customer',
+            'country_id': self.env.ref('base.us').id,
+        })
+        sale_journal = self.env['account.journal'].search([
+            ('type', '=', 'sale'),
+            ('company_id', '=', self.env.company.id),
+        ], limit=1)
+        sale_journal.invoice_reference_model = 'ch'
+        partner_bank = self.env['res.partner.bank'].create({
+            'acc_number': QR_IBAN,
+            'bank_id': self.bank.id,
+            'partner_id': self.env.company.partner_id.id,
+            'allow_out_payment': True,
+        })
+
+        invoice = self.env['account.move'].create({
+            'move_type': 'out_invoice',
+            'partner_id': foreign_partner.id,
+            'partner_bank_id': partner_bank.id,
+            'currency_id': self.env.ref('base.CHF').id,
+            'invoice_date': '2026-01-01',
+            'invoice_line_ids': [Command.create({'product_id': self.product_a.id})],
+        })
+        invoice.action_post()
+
+        invoice_ref = ''.join(filter(str.isdigit, invoice.name))
+        expected_qrr = self.env['account.move']._compute_qrr_number(invoice_ref)
+
+        self.assertTrue(invoice.payment_reference)
+        self.assertEqual(invoice.payment_reference, expected_qrr)
+        self.assertEqual(len(invoice.payment_reference), 27)
