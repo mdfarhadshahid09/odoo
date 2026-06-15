@@ -4,6 +4,11 @@ import { patch } from "@web/core/utils/patch";
 
 /** @type {import("models").ResUsers} */
 const resUsersPatch = {
+    setup() {
+        super.setup();
+        /** @type {boolean} */
+        this.on_public_leave;
+    },
     /** @returns {string} */
     get outOfOfficeDateEndText() {
         const employee = this.employee_id || this.partner_id?.employee_id;
