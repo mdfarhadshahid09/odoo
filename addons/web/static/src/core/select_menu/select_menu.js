@@ -137,12 +137,10 @@ export class SelectMenu extends Component {
         this.menuRef = useChildRef();
         this.choicesRef = useRef("choicesRef");
         this.props.menuRef?.(this.menuRef);
-        this.debouncedOnInput = useDebounced((ev) => {
+        this.debouncedOnInput = useDebounced((searchString) => {
             if (!this.dropdownState.isOpen) {
                 this.dropdownState.open();
             }
-            const searchString = ev.target.value;
-            this.state.searchValue = searchString;
             this.onInput(searchString);
         }, DEBOUNCED_DELAY);
         this.dropdownState = useDropdownState();
@@ -276,6 +274,7 @@ export class SelectMenu extends Component {
     }
 
     onInputBlur(ev) {
+<<<<<<< 330619437ce5abc4a2a8cecc8306593994385e2e
         // if the input is not in the toggler, it is in the dropdown.
         // if the input blurs, it means that something else has gained
         // focus, so that the dropdown will be closing.
@@ -284,6 +283,19 @@ export class SelectMenu extends Component {
         }
         if (ev.target.value === "" && this.canDeselect && !this.props.multiSelect) {
             this.onInputClear();
+||||||| 19c0e59cc37c7671f13cbda1b2d4850a7731eade
+        this.state.isFocused = false;
+        if (ev.target.value === "" && this.canDeselect && !this.props.multiSelect) {
+            this.onInputClear();
+=======
+        this.state.isFocused = false;
+        if (ev.target.value === "" && !this.props.multiSelect) {
+            if (this.canDeselect) {
+                this.onInputClear();
+            } else {
+                this.state.searchValue = null;
+            }
+>>>>>>> 120b95118d0ffe3fd77ec82f8eb012e8726a87e9
         }
     }
 
@@ -291,6 +303,11 @@ export class SelectMenu extends Component {
         if (!ev.target.classList.contains("o_select_menu_toggler")) {
             ev.stopPropagation();
         }
+    }
+
+    onSearchInput(ev) {
+        this.state.searchValue = ev.target.value;
+        this.debouncedOnInput(this.state.searchValue);
     }
 
     onInputClear() {
