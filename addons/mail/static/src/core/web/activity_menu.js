@@ -18,6 +18,7 @@ export class ActivityMenu extends Component {
         super.setup();
         this.store = useService("mail.store");
         this.action = useService("action");
+        this.orm = useService("orm");
         this.userId = user.userId;
         this.ui = useService("ui");
         this.dropdown = useDropdownState();
@@ -34,8 +35,37 @@ export class ActivityMenu extends Component {
         });
     }
 
-    onBeforeOpen() {
+    async onBeforeOpen() {
         this.store.fetchStoreData("systray_get_activities");
+        this.store.unassignedRoleActivitiesCount = await this.orm.call(
+            "mail.activity",
+            "get_activities_to_assign_count",
+            []
+        );
+    }
+
+    openUnassignedRoleActivities(newWindow) {
+        this.dropdown.close();
+        this.action.doAction(
+            {
+                name: _t("Activities to Assign"),
+                type: "ir.actions.act_window",
+                res_model: "mail.activity",
+                views: [
+                    [false, "list"],
+                    [false, "form"],
+                ],
+                domain: [
+                    ["user_id", "=", false],
+                    ["role_id.user_ids", "in", [this.userId]],
+                ],
+                context: { force_search_count: 1 },
+            },
+            {
+                newWindow,
+                clearBreadcrumbs: true,
+            }
+        );
     }
 
     availableViews(group) {

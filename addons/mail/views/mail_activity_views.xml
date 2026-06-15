@@ -17,6 +17,7 @@
                             <field name="category"/>
                             <field name="default_user_id" options="{'no_create': True}" domain="[('share', '=', False)]"
                                    widget="many2one_avatar_user"/>
+                            <field name="default_role_id" required="not default_user_id"/>
                             <field name="res_model" invisible="context.get('default_res_model')"
                                 placeholder="Available everywhere"/>
                             <field name="summary" placeholder="e.g. &quot;Discuss proposal&quot;"/>
@@ -149,8 +150,9 @@
                             <field name="date_deadline"/>
                         </group>
                         <field name="user_id" widget="many2one_avatar_user" domain="[('share', '=', False)]" options="{'no_create': True}"/>
+                        <field name="role_id" placeholder="unassigned" options="{'no_create': True}"/>
                     </group>
-                    <field name="note" class="oe-bordered-editor embedded-editor-height-4" placeholder="Log a note..." widget="html_mail"/>
+                    <field name="note" class="oe-bordered-editor embedded-editor-height-4" placeholder="Log a note...1" widget="html_mail"/>
                     <footer>
                         <field name="id" invisible="1"/>
                         <button id="mail_activity_schedule" string="Schedule" close="1" name="action_close_dialog" type="object" class="btn-primary"
@@ -205,7 +207,7 @@
                             <field name="date_deadline"/>
                         </group>
                     </group>
-                    <field name="note" class="oe-bordered-editor embedded-editor-height-4" placeholder="Log a note..." widget="html_mail"/>
+                    <field name="note" class="oe-bordered-editor embedded-editor-height-4" placeholder="Log a note...2" widget="html_mail"/>
                 </sheet>
             </form>
         </field>
@@ -224,6 +226,12 @@
                 <field name="user_id"/>
                 <field name="activity_type_id"/>
                 <filter name="filter_activities_my" string="My Activities" domain="[('user_id', '=', uid)]"/>
+                <filter name="filter_role_my" string="My Role Unassigned" 
+                        domain="[
+                            ('user_id', '=', False),
+                            ('role_id.user_ids', '=', uid)
+                        ]"/>
+                <filter name="filter_requests_my" string="My Requests" domain="[('create_uid', '=', uid)]"/>
                 <filter name="filter_user_id_no_user" string="Unassigned Activities" domain="[('user_id', '=', False)]"/>
                 <separator/>
                 <separator invisible="1"/>
@@ -271,10 +279,13 @@
                     <button name="action_reschedule_nextweek" type="object" string="Next Week" icon="fa-calendar-o"/>
                 </header>
                 <field name="summary" string="Summary"/>
-                <field name="res_name" string="Linked to"/>
+                <field name="res_name" string="Document"/>
                 <field name="activity_type_id" optional="hide"/>
-                <field name="user_id" widget="many2one_avatar_user" optional="hide" options="{'no_create': True}"/>
+                <field name="user_id" widget="many2one_avatar_user" optional="show" options="{'no_create': True}"/>
+                <field name="role_id" optional="show" options="{'no_create': True}"/>
                 <field name="date_deadline" widget="relative_date"/>
+                <field name="create_uid" widget="many2one_avatar_user" string="Requested By" optional="hide" options="{'no_create': True}"/>
+                <field name="create_date" string="Requested On" optional="hide" />
                 <field name="date_done" string="Done Date" optional="hide"/>
                 <field name="feedback" optional="hide"/>
                 <widget name="mail_activity_list_reschedule_dropdown"/>

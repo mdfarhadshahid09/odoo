@@ -33,6 +33,7 @@ class MailActivityPlan(models.Model):
               ' and not available when managing activities for other models.')
     steps_count = fields.Integer(compute='_compute_steps_count')
     has_user_on_demand = fields.Boolean('Has on demand responsible', compute='_compute_has_user_on_demand')
+    has_role_on_demand = fields.Boolean('Has on demand role', compute='_compute_has_role_on_demand')
 
     @api.depends('res_model')
     def _compute_res_model_id(self):
@@ -58,6 +59,12 @@ class MailActivityPlan(models.Model):
         self.has_user_on_demand = False
         for plan in self.filtered('template_ids'):
             plan.has_user_on_demand = any(template.responsible_type == 'on_demand' for template in plan.template_ids)
+
+    @api.depends('template_ids.responsible_type')
+    def _compute_has_role_on_demand(self):
+        self.has_role_on_demand = False
+        for plan in self.filtered('template_ids'):
+            plan.has_role_on_demand = any(template.responsible_type == 'on_demand' for template in plan.template_ids)
 
     def copy_data(self, default=None):
         default = dict(default or {})
