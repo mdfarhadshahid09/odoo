@@ -14,6 +14,10 @@ import { registry } from "@web/core/registry";
  * The model_id field name must be passed in the options.
  * That field defines how the model_id is stored in
  * the record.
+ *
+ * NOTE: the used record must have a field `mailing_filter_ids`
+ * (e.g. `mailing.mailing` or `marketing.campaign`),
+ * as the newly created domain will be set to that field.
  */
 export class DomainSavableField extends DomainField {
     static template = "mass_mailing.DomainSavableField";
@@ -39,7 +43,7 @@ export class DomainSavableField extends DomainField {
     /**
      * Return the context of the action that will save the domain.
      */
-    getActionContext() {
+    _getActionContext() {
         return {
             ...this.props.context,
             form_view_ref: "mass_mailing.mailing_filter_view_form_simplified_edit",
@@ -48,6 +52,11 @@ export class DomainSavableField extends DomainField {
         };
     }
 
+    /**
+     * Open a simplified form view to save the crafted domain
+     * as a new dynamic list (mailing.filter), and set that list
+     * as a recipient (in mailing_filter_ids) in the given record.
+     */
     async openSaveDynamicListDialog() {
         const record = this.props.record;
         if (!record.resId || record.isDirty) {
@@ -56,7 +65,7 @@ export class DomainSavableField extends DomainField {
         this.dialogService.add(FormViewDialog, {
             title: "Save As a Dynamic List",
             resModel: "mailing.filter",
-            context: this.getActionContext(),
+            context: this._getActionContext(),
             onRecordSaved: (record) => {
                 this.props.record.update({ mailing_filter_ids: [[4, record.resId]] });
             },

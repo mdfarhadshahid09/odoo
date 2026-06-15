@@ -102,7 +102,3 @@ class MailingFilter(models.Model):
         if self.copy():
             return {'type': 'ir.actions.client', 'tag': 'soft_reload'}
         return False
-
-    @api.model
-    def _get_context_mailing_id(self):
-        return self.env.context.get('mailing_id')
