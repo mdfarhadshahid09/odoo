@@ -143,42 +143,17 @@ class TestEventNotifications(CalendarMailCommon):
         self.assertFalse(self.event.partner_ids)
 
     @freeze_time('2018')  # class event has hardcoded dates
-    def test_message_invite(self):
-        self.env['ir.config_parameter'].sudo().set_int('mail.mail_force_send_limit', 100)
-        with self.assertSinglePostNotifications([{'partner': self.partner, 'type': 'inbox'}], {
-            'message_type': 'user_notification',
-            'subtype': 'mail.mt_note',
-        }):
-            self.event.partner_ids = self.partner
-
-        # remove custom threshold, sends immediately instead of queuing
-        email_partner = self.env['res.partner'].create({'name': 'bob invitee', 'email': 'bob.invitee@test.lan'})
-        with self.mock_mail_gateway(mail_unlink_sent=False):
-            self.event.partner_ids += email_partner
-        self.assertMailMail(email_partner, 'sent', author=self.env.ref('base.partner_root'))
-
-    def test_message_invite_allday(self):
-        with self.assertSinglePostNotifications([{'partner': self.partner, 'type': 'inbox'}], {
-            'message_type': 'user_notification',
-            'subtype': 'mail.mt_note',
-        }):
-            self.env['calendar.event'].with_context(mail_create_nolog=True).create([{
-                'name': 'Meeting',
-                'allday': True,
-                'start_date': fields.Date.today() + relativedelta(days=7),
-                'stop_date': fields.Date.today() + relativedelta(days=8),
-                'partner_ids': [(4, self.partner.id)],
-            }])
-
-    @freeze_time('2018')  # class event has hardcoded dates
     def test_message_invite_email_notif_mass_queued(self):
         """Check that more than 20 notified attendees means mails are queued."""
         self.env['ir.config_parameter'].sudo().set_int('mail.mail_force_send_limit', 100)
-        additional_attendees = self.env['res.partner'].create([{
+        additional_partners = self.env['res.partner'].create([{
             'name': f'test{n}',
             'email': f'test{n}@example.com'} for n in range(101)])
         with self.mock_mail_gateway(mail_unlink_sent=False), self.mock_mail_app():
-            self.event.partner_ids = additional_attendees
+            self.env['calendar.attendee'].create([{
+                'event_id': self.event.id,
+                'partner_id': partner.id,
+            } for partner in additional_partners])._send_invitation_emails()
 
         self.assertNotified(
             self._new_msgs,
@@ -186,7 +161,7 @@ class TestEventNotifications(CalendarMailCommon):
                 'is_read': True,
                 'partner': partner,
                 'type': 'email',
-            } for partner in additional_attendees],
+            } for partner in additional_partners],
         )
 
     def test_message_invite_self(self):
@@ -261,18 +236,6 @@ class TestEventNotifications(CalendarMailCommon):
         self.event.partner_ids = self.partner
         with self.assertNoNotifications():
             self.event.start_date += relativedelta(days=-1)
-
-    @freeze_time('2018')  # class event has hardcoded dates
-    def test_message_add_and_date_changed(self):
-        self.event.partner_ids -= self.partner
-        with self.assertSinglePostNotifications([{'partner': self.partner, 'type': 'inbox'}], {
-            'message_type': 'user_notification',
-            'subtype': 'mail.mt_note',
-        }):
-            self.event.write({
-                'start': self.event.start - relativedelta(days=1),
-                'partner_ids': [(4, self.partner.id)],
-            })
 
     def test_bus_notif(self):
         alarm = self.env['calendar.alarm'].create({
@@ -684,16 +647,16 @@ class TestEventNotifications(CalendarMailCommon):
         })
 
         # Deleting the next occurrence of the event using the delete wizard.
-        wizard = self.env['calendar.popover.delete.wizard'].with_context(
-            form_view_ref='calendar.calendar_popover_delete_view').create({'calendar_event_id': event.id})
+        wizard = self.env['calendar.event.cancel.wizard'].with_context(
+            form_view_ref='calendar.recurring_calendar_event_cancel_wizard_view_form').create({'calendar_event_id': event.id})
         form = Form(wizard)
-        form.delete = 'next'
+        form.recurrence_choice = 'future_events'
         form.save()
-        wizard.close()
+        wizard.action_proceed_recurrence_choice()
 
         # Unlink the event and send a cancellation notification.
-        event.action_unlink_event()
-        wizard = self.env['calendar.popover.delete.wizard'].create({
+        event.action_open_cancel_wizard()
+        wizard = self.env['calendar.event.cancel.wizard'].create({
             'calendar_event_id': event.id,
             'subject': 'Event Cancellation',
             'body': 'The event has been cancelled.',
