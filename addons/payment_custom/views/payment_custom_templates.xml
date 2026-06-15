@@ -19,7 +19,7 @@
             <t t-set="qr_code"
                t-value="tx.provider_id.sudo().qr_code and tx.company_id.sudo().partner_id.bank_ids[:1].build_qr_code_base64(tx.amount, tx._get_communication(), None, tx.currency_id, tx.partner_id)"
             />
-            <t t-if="tx.provider_id.sudo().code == 'custom' and qr_code">
+            <t t-if="tx._requires_communication_details() and qr_code">
                 <div class="position-relative order-2 d-flex flex-md-column justify-content-center align-items-center align-items-md-stretch w-100 w-md-auto">
                     <hr class="d-inline d-md-none w-100"/>
                     <div class="vr d-none d-md-block h-100 mx-auto"/>
@@ -37,7 +37,7 @@
         </xpath>
 
         <xpath expr="//t[@t-set='o_payment_status_alert_class']" position="replace">
-            <t t-if="tx.provider_id.sudo().code == 'custom'">
+            <t t-if="tx._requires_communication_details()">
                <t t-set="o_payment_status_alert_class"
                   t-value="'d-flex flex-column flex-md-row align-items-stretch gap-2 gap-md-3 mb32'"
                />
@@ -50,7 +50,7 @@
         </xpath>
 
         <xpath expr="//div[@id='o_payment_status_message']" position="replace">
-            <div t-if="tx.provider_id.sudo().code == 'custom'"
+            <div t-if="tx._requires_communication_details()"
                  id="o_payment_status_message"
                  class="order-3 order-md-1 flex-grow-1"
             >
