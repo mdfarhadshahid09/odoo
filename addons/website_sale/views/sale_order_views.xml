@@ -15,7 +15,7 @@
                 <separator/>
                 <filter string="Order Date" name="order_date" date="date_order"/>
                 <separator/>
-                <filter string="From Website" name="from_website" domain="[('website_id', '!=', False)]"/>
+                <filter string="From Website" name="from_website" domain="[('is_ecommerce_order', '=', True)]"/>
                 <separator/>
                 <filter string="To Fulfill" name="to_fulfill" domain="[('is_unfulfilled', '=', True)]"/>
                 <filter string="To Confirm" name="to_confirm" domain="[('state', '=', 'sent')]"/>
@@ -295,7 +295,7 @@
                 }</attribute>
             </field>
             <field name="team_id" position="after">
-                <field name="website_id" invisible="not website_id" groups="website.group_multi_website"/>
+                <field name="website_id" groups="website.group_multi_website" readonly="is_ecommerce_order"/>
             </field>
         </field>
     </record>

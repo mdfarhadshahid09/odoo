@@ -114,6 +114,7 @@ class WebsiteSaleCommon(DeliveryCommon):
     @classmethod
     def _create_so(cls, **values):
         values.setdefault("website_id", cls.website.id)
+        values.setdefault("is_ecommerce_order", True)
         return super()._create_so(**values)
 
     @classmethod
