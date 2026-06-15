@@ -11,6 +11,15 @@
         </BuilderSelect>
     </BuilderRow>
     <FormActionFieldsOption activeForm="this.state.activeForm"/>
+    <BuilderRow label.translate="Send a Copy" tooltip.translate="Email a copy of the answers to the visitor if an email address is provided.">
+        <BuilderCheckbox id="'send_copy_email'" action="'toggleSendCopy'" preview="false"/>
+    </BuilderRow>
+    <t t-if="this.isActiveItem('send_copy_email') and !this.hasRecaptchaKey and !this.hasTurnstileKey">
+        <div class="alert alert-danger mx-2">
+            <span>If you want to use this option, we strongly recommend enabling CAPTCHA on your form to prevent spam attacks by bots and protect your mail server reputation. </span>
+            <DocumentationLink path="'/applications/websites/website/configuration/spam_protection.html'" icon="'fa-external-link'" label.translate="Learn how to enable CAPTCHA" alertLink="true"/>
+        </div>
+    </t>
     <BuilderRow label.translate="Marked Fields" tooltip.translate="Add an icon to the labels of required or optional fields">
         <BuilderSelect id="'field_mark_select'" action="'updateLabelsMark'">
             <BuilderSelectItem classAction="''">None</BuilderSelectItem>
@@ -111,7 +120,7 @@
 
 <t t-name="website.s_website_form_field_option">
     <BuilderRow label.translate="Type">
-        <BuilderSelect t-if="!this.domState.elClassList.includes('s_website_form_model_required')"
+        <BuilderSelect t-if="!this.domState.elClassList.includes('s_website_form_model_required') and !this.domState.elClassList.includes('s_website_form_copy_email')"
             id="'type_opt'" preview="false"
         >
             <div class="o-hb-select-dropdown-category py-2 ps-2 fst-italic">Custom Field</div>
@@ -140,7 +149,7 @@
         </BuilderSelect>
     </BuilderRow>
     <BuilderRow label.translate="Input Type">
-        <BuilderSelect t-if="!this.domState.elClassList.includes('s_website_form_custom') and ['char', 'email', 'tel', 'url'].includes(this.domState.elDataset.type) and !this.domState.elClassList.includes('s_website_form_model_required')"
+        <BuilderSelect t-if="!this.domState.elClassList.includes('s_website_form_custom') and ['char', 'email', 'tel', 'url'].includes(this.domState.elDataset.type) and !this.domState.elClassList.includes('s_website_form_model_required') and !this.domState.elClassList.includes('s_website_form_copy_email')"
             id="'char_input_type_opt'" preview="false" action="'selectType'"
         >
             <BuilderSelectItem actionValue="'char'">Text</BuilderSelectItem>
