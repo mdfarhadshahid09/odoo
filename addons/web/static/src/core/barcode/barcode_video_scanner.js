@@ -174,7 +174,8 @@ export class BarcodeVideoScanner extends Component {
                 }
             }
             barcodeDetected = true;
-            this.barcodeDetected(code.rawValue);
+            const sanitizedValue = code.rawValue.replaceAll("\x00", "").trim();
+            this.barcodeDetected(sanitizedValue);
             break;
         }
         if (this.stream && (!barcodeDetected || !this.props.delayBetweenScan)) {
