@@ -503,6 +503,9 @@ export class TicketScreen extends Component {
             (this.getSelectedOrder().getScreenData().name === "" || this.state.filter === "SYNCED")
         );
     }
+    get showSubPad() {
+        return this.isOrderSynced;
+    }
     activeOrderFilter(o) {
         const oScreen = o.getScreenData();
         return (!o.finalized || oScreen.name == "TipScreen") && o.uiState.displayed;
