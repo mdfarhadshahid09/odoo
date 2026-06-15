@@ -1,8 +1,9 @@
-import { Component } from "@odoo/owl";
+import { Component, signal } from "@odoo/owl";
 import { standardFieldProps } from "../standard_field_props";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { hasTouch } from "@web/core/browser/feature_detection";
+import { useNavigation } from "@web/core/navigation/navigation";
 
 const DROPDOWN_ITEM_LIMIT = 8;
 export class BaseBadgesField extends Component {
@@ -21,6 +22,21 @@ export class BaseBadgesField extends Component {
         Dropdown,
         DropdownItem,
     };
+
+    setup() {
+        this.navFocused = signal(false);
+        this.navigation = useNavigation("badgesContainer", {
+            hotkeys: {
+                arrowright: (navigator) => navigator.next(),
+                arrowleft: (navigator) => navigator.previous(),
+                space: (navigator) => navigator.activeItem?.select(),
+                backspace: (navigator) => this.clearSelection(navigator),
+                delete: (navigator) => this.clearSelection(navigator),
+                arrowup: null,
+                arrowdown: null,
+            },
+        });
+    }
 
     /**
      * Computes the ordered list of options. If the selected value is
@@ -95,6 +111,25 @@ export class BaseBadgesField extends Component {
 
     getBadgeClassNames(option = false) {
         return this.props.readonly ? "" : { active: this.value === option[0] };
+    }
+
+    updateNavigationFocus() {
+        this.navFocused.set(Boolean(this.navigation?.isFocused));
+    }
+
+    getNavigationTabIndex(navigationId) {
+        const focusBadgeId =
+            this.value !== false || this.navFocused() ? this.value : this.badgesOptions[0]?.[0];
+        return focusBadgeId === navigationId ? 0 : -1;
+    }
+
+    clearSelection(navigator) {
+        if (!this.props.canDeselect || this.props.readonly) {
+            return;
+        }
+        if (navigator.activeItem) {
+            this.onChange(this.value);
+        }
     }
 }
 
