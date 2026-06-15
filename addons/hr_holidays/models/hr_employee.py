@@ -746,6 +746,7 @@ class HrEmployee(models.Model):
     def _store_avatar_card_fields(self, res: Store.FieldList):
         super()._store_avatar_card_fields(res)
         res.attr("leave_date_to")
+        res.attr("avatar_leave_summary", lambda employee: employee.get_avatar_leave_summary())
 
     def _store_im_status_fields(self, res: Store.FieldList):
         super()._store_im_status_fields(res)
@@ -823,3 +824,32 @@ class HrEmployee(models.Model):
         hour_to = max((att['hour_to'] for att in filtered_attendances), default=default_end)
 
         return (hour_from, hour_to)
+
+    def get_avatar_leave_summary(self):
+        self.ensure_one()
+        if not self.env.user.has_groups('hr.group_hr_user'):
+            return []
+
+        valid_work_entry_types = self.env['hr.work.entry.type'].search([
+            '|',
+                ('country_id', 'in', self.company_id.country_id.ids),
+                ('country_id', '=', False),
+        ])
+
+        # _store_avatar_card_fields is called with sudo causing the time off data to be visible for all users
+        # Use sudo=False to avoid showing leave data to unauthorized users
+        consumed_leaves, _ = self.sudo(False)._get_consumed_leaves(valid_work_entry_types)
+        leaves_summary = {}
+        for work_entry_type, allocation in consumed_leaves[self].items():
+            for allocation_data in allocation.values():
+                if allocation_data['max_leaves'] > 0 or allocation_data['leaves_taken'] > 0:
+                    leaves_summary[work_entry_type.id] = {
+                        'display_name': work_entry_type.name,
+                        'leaves_taken': allocation_data['leaves_taken'],
+                        'remaining_leaves': allocation_data['remaining_leaves'],
+                        'requires_allocation': work_entry_type.requires_allocation,
+                        'max_leaves': allocation_data['max_leaves'],
+                        'unit': self.env._('days') if work_entry_type.unit_of_measure == 'day' else self.env._('hours'),
+                    }
+
+        return sorted(leaves_summary.values(), key=lambda x: x['remaining_leaves'])
