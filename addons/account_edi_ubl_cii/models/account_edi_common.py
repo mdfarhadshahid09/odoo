@@ -302,8 +302,24 @@ class AccountEdiCommon(models.AbstractModel):
             if customer.zip[:2] in ('51', '52'):
                 return 'M'  # Ceuta & Mellila
 
+<<<<<<< 27a5adfe4d2544948cbd0951911509c3dcee6137
         if self._is_cocontractant_fiscal_position(self.env.context.get('tax_exemption_reason_invoice'), customer, supplier):
             return 'AE'
+||||||| 36a1c6300f52f408b6af3f769e26686e07810e5a
+        cocontractant_note = self._get_belgian_cocontractant_note(customer, supplier)
+        if cocontractant_note:
+            return create_dict(tax_category_code='AE', tax_exemption_reason_code='VATEX-EU-AE', tax_exemption_reason=cocontractant_note)
+=======
+        cocontractant_note = self._get_belgian_cocontractant_note(customer, supplier)
+        if cocontractant_note:
+            if not tax.amount:
+                return create_dict(
+                    tax_category_code='AE',
+                    tax_exemption_reason_code='VATEX-EU-AE',
+                    tax_exemption_reason=cocontractant_note
+                )
+            raise UserError(_("Invalid Tax Setup for Co-Contractor. Please apply the standard co-contractor tax, or ensure your custom tax uses a tax amount of 0"))
+>>>>>>> 1b1fd64c7e862f185b7086d4540cc37d66e05509
 
         if supplier.country_id == customer.country_id:
             if not tax or tax.amount == 0:
