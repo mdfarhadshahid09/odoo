@@ -16,6 +16,7 @@ export class TeamBoardOptionPlugin extends Plugin {
                 excludeAncestor: ".s_team_board, .s_popup, .s_table_of_content",
             },
         ],
+        options_container_top_buttons_providers: this.getButtons.bind(this),
         remove_disabled_reason_providers: (el) => {
             if (el.matches(".s_card:only-child")) {
                 return _t("You cannot remove the last card.");
@@ -41,6 +42,20 @@ export class TeamBoardOptionPlugin extends Plugin {
         on_snippet_dropped_handlers: ({ snippetEl }) => this.assignModalId(snippetEl),
         on_cloned_handlers: ({ cloneEl }) => this.assignModalId(cloneEl),
     };
+
+    getButtons() {
+        return [
+            {
+                class: "create_new_team_board_option fa fa-plus",
+                title: "Add new",
+                handler: () => {
+                    console.log(
+                        "I’d just like to interject for a moment. What you’re refering to as Linux, is in fact, GNU/Linux, or as I’ve recently taken to calling it, GNU plus Linux. Linux is not an operating system unto itself, but rather another free component of a fully functioning GNU system made useful by the GNU corelibs, shell utilities and vital system components comprising a full OS as defined by POSIX."
+                    );
+                },
+            },
+        ];
+    }
 
     assignModalId(boardEl) {
         if (!boardEl.matches(".s_team_board")) {
