@@ -1,13 +1,33 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+
 from odoo.fields import Command
-from odoo.tests import tagged
+from odoo.tests import Form, tagged
 
 from odoo.addons.sale.tests.common import SaleCommon
 
 
 @tagged("at_install", "-post_install")  # LEGACY at_install
 class TestSaleMargin(SaleCommon):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        tax_group = cls.env["account.tax.group"].create({"name": "Tax Group A"})
+        cls.tax_included, cls.tax_excluded = cls.env["account.tax"].create([
+            {
+                "name": "Tax with price include",
+                "amount": 10,
+                "price_include_override": "tax_included",
+                "tax_group_id": tax_group.id,
+            },
+            {
+                "name": "Tax with price exclude",
+                "amount": 10,
+                "price_include_override": "tax_excluded",
+                "tax_group_id": tax_group.id,
+            },
+        ])
+
     def test_sale_margin(self):
         """Test the sale_margin module in Odoo."""
         self.product.standard_price = 700.0
@@ -148,3 +168,89 @@ class TestSaleMargin(SaleCommon):
         self.assertAlmostEqual(750.0, following_sale.order_line.purchase_price)
         self.assertAlmostEqual(2500.0, following_sale.order_line.margin)
         self.assertAlmostEqual(0.25, following_sale.order_line.margin_percent)
+
+    def test_margin_onchange(self):
+        self.product.write({
+            "standard_price": 50.0,
+            "list_price": 100.0,
+            "taxes_id": [Command.set(self.tax_excluded.ids)],
+        })
+        self._enable_discounts()
+
+        with Form(self.sale_order) as order_form, order_form.order_line.new() as sol:
+            sol.product_id = self.product
+            self.assertEqual(sol.price_unit, 100)
+            self.assertEqual(sol.margin, 50)
+            self.assertEqual(sol.margin_percent, 0.5)
+
+            sol.purchase_price = 45
+            sol.product_uom_qty = 3
+            sol.discount = 10
+            sol.margin = 555
+            self.assertEqual(sol.price_unit, 255.56, msg="Should be rounded")
+            self.assertAlmostEqual(sol.margin, 555, places=1)
+            self.assertAlmostEqual(sol.margin_percent, 0.80435, places=5)
+
+    def test_margin_onchange_tax_incl(self):
+        self.product.write({
+            "standard_price": 50.0,
+            "list_price": 110.0,
+            "taxes_id": [Command.set(self.tax_included.ids)],
+        })
+        self._enable_discounts()
+
+        with Form(self.sale_order) as order_form, order_form.order_line.new() as sol:
+            sol.product_id = self.product
+            self.assertEqual(sol.price_unit, 110)
+            self.assertEqual(sol.margin, 50)
+            self.assertEqual(sol.margin_percent, 0.5)
+
+            sol.purchase_price = 45
+            sol.product_uom_qty = 3
+            sol.discount = 10
+            sol.margin = 555
+            self.assertEqual(sol.price_unit, 281.12, msg="Should be rounded")
+            self.assertAlmostEqual(sol.margin, 555, places=1)
+            self.assertAlmostEqual(sol.margin_percent, 0.80435, places=5)
+
+    def test_margin_percentage_onchange(self):
+        self.product.write({
+            "standard_price": 50.0,
+            "list_price": 100.0,
+            "taxes_id": [Command.set(self.tax_excluded.ids)],
+        })
+        self._enable_discounts()
+
+        with Form(self.sale_order) as order_form, order_form.order_line.new() as sol:
+            sol.product_id = self.product
+            self.assertEqual(sol.price_unit, 100)
+            self.assertEqual(sol.margin, 50)
+
+            sol.purchase_price = 45
+            sol.product_uom_qty = 3
+            sol.discount = 10
+            sol.margin_percent = 0.66
+            self.assertEqual(sol.price_unit, 147.06, msg="Should be rounded")
+            self.assertAlmostEqual(sol.margin_percent, 0.66, places=4)
+            self.assertEqual(sol.margin, 262.06)
+
+    def test_margin_percentage_onchange_tax_incl(self):
+        self.product.write({
+            "standard_price": 50.0,
+            "list_price": 110.0,
+            "taxes_id": [Command.set(self.tax_included.ids)],
+        })
+        self._enable_discounts()
+
+        with Form(self.sale_order) as order_form, order_form.order_line.new() as sol:
+            sol.product_id = self.product
+            self.assertEqual(sol.price_unit, 110)
+            self.assertEqual(sol.margin, 50)
+
+            sol.purchase_price = 45
+            sol.product_uom_qty = 3
+            sol.discount = 10
+            sol.margin_percent = 0.66
+            self.assertEqual(sol.price_unit, 161.77, msg="Should be rounded")
+            self.assertAlmostEqual(sol.margin_percent, 0.66, places=4)
+            self.assertEqual(sol.margin, 262.07)
