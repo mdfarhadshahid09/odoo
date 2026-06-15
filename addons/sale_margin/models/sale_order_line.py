@@ -68,54 +68,23 @@ class SaleOrderLine(models.Model):
             else:
                 line.margin_percent = None
 
-    def onchange(self, values, field_names, fields_spec):
-        """Override to avoid margin onchanges triggered by their own recomputation."""
-        # If either of the margin fields are (re)computed, we don't want their onchanges to have an
-        # effect on the defaults or user inputs.
-        margin_field = self._fields["margin"]
-        first_call = not field_names
-        skip_onchange_margins = first_call or any(
-            margin_field in self.pool.get_dependent_fields(self._fields[modified])
-            for modified in field_names
-        )
-        return super(
-            SaleOrderLine,
-            self.with_context(
-                # Ensure the margin onchanges are mutually exclusive as one will recompute the other
-                skip_onchange_margin=skip_onchange_margins or "margin_percent" in field_names,
-                skip_onchange_margin_percent=skip_onchange_margins or "margin" in field_names,
-            ),
-        ).onchange(values, field_names, fields_spec)
-
     @api.onchange("margin")
     def _onchange_margin(self):
-        if self.env.context.get("skip_onchange_margin"):
-            return
-
         product_qty = self._get_product_qty()
         discount = self._get_discount()
         margin_per_qty = self.margin / product_qty
         computed_price = (margin_per_qty + self.purchase_price) / discount
-
-        # Setting the `price_unit` will trigger a recompute of both margin fields, however, since
-        # the `price_unit` will be rounded, `_compute_margin` might not recompute the same value as
-        # what the user originally entered.
-        with self.env.protecting([self._fields["margin"]], self):  # Protect user input
-            self._set_price_incl_taxes(computed_price)
+        self._set_price_incl_taxes(computed_price)
 
     @api.onchange("margin_percent")
     def _onchange_margin_percent(self):
-        if self.env.context.get("skip_onchange_margin_percent"):
-            return
-        if self.margin_percent == 1:
+        if self.purchase_price != 0 and self.margin_percent == 1:
             raise UserError(
                 self.env._("If the cost is not 0, it is not possible to set the margin to 100%")
             )
-
-        discount = self._get_discount()
-        computed_price = (self.purchase_price) / ((1 - self.margin_percent) * discount)
-
-        with self.env.protecting([self._fields["margin_percent"]], self):  # Protect user input
+        if self.margin_percent != 1:
+            discount = self._get_discount()
+            computed_price = (self.purchase_price) / ((1 - self.margin_percent) * discount)
             self._set_price_incl_taxes(computed_price)
 
     def _get_subtotal(self):
@@ -132,7 +101,7 @@ class SaleOrderLine(models.Model):
 
     def _get_product_qty(self):
         """Return the quantity used for margin calculations.
-        Delivered quantity takes precedence over product uom quantity.
+        When line is added to order from delivery consider `qty_delivered` instead.
 
         :rtype: int
         :returns: Quantity to be considered on the current line.
