@@ -309,6 +309,16 @@ class IrQwebFieldDatetime(models.AbstractModel):
 
         if 'format' in options:
             pattern = options['format']
+            if pattern in locale.datetime_formats:
+                if options.get('time_only'):
+                    pattern = babel.dates.get_time_format(pattern, locale=locale).pattern
+                elif options.get('date_only'):
+                    pattern = babel.dates.get_date_format(pattern, locale=locale).pattern
+                else:
+                    date_pat = babel.dates.get_date_format(pattern, locale=locale).pattern
+                    time_pat = babel.dates.get_time_format(pattern, locale=locale).pattern
+                    datetime_pat = babel.dates.get_datetime_format(pattern, locale=locale)
+                    pattern = datetime_pat.format(time_pat, date_pat)
         else:
             if options.get('time_only'):
                 strftime_pattern = lang.time_format

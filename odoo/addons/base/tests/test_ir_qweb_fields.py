@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+from datetime import datetime
 
 from odoo.tests import tagged, common
 
@@ -189,3 +190,22 @@ class TestQwebFieldText(common.TransactionCase):
         partner = self.env['res.partner'].create({'name': 'Test', 'comment': 'Test comment'})
         attrs = self.env['ir.qweb.field.text'].attributes(partner, 'comment', {'inherit_branding': False, 'translate': False})
         self.assertEqual(attrs['dir'], 'auto')
+
+
+@tagged('at_install', '-post_install')  # LEGACY at_install
+class TestQwebFieldDateTime(common.TransactionCase):
+    def value_to_html(self, value, options=None):
+        options = options or {}
+        return self.env['ir.qweb.field.datetime'].value_to_html(value, options)
+
+    def test_datetime_named_format(self):
+        value = datetime(2026, 6, 9, 14, 30, 45)
+
+        for fmt in ('medium', 'long', 'full'):
+            with_seconds = self.value_to_html(value, {'format': fmt})
+            without_seconds = self.value_to_html(value, {'format': fmt, 'hide_seconds': True})
+            self.assertLess(len(without_seconds), len(with_seconds))
+
+            with_seconds = self.value_to_html(value, {'format': fmt, 'time_only': True})
+            without_seconds = self.value_to_html(value, {'format': fmt, 'time_only': True, 'hide_seconds': True})
+            self.assertLess(len(without_seconds), len(with_seconds))
