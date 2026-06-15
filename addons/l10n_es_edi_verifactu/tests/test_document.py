@@ -1,4 +1,6 @@
+import copy
 import datetime
+import json
 from freezegun import freeze_time
 from unittest import mock
 
@@ -598,3 +600,115 @@ class TestL10nEsEdiVerifactuDocument(TestL10nEsEdiVerifactuCommon):
         document = invoice._l10n_es_edi_verifactu_create_documents()[invoice]
         self.assertFalse(document.chain_index)
         self.assertIn("prefix or suffix", document.errors)
+
+    # -----------------------------------------------------------------------
+    # Self-billing / mixed-obligado batch splitting
+    # -----------------------------------------------------------------------
+
+    def test_split_into_batches_by_obligado(self):
+        """_split_into_batches must open a new group when ObligadoEmision changes.
+
+        Scenario A: INV(chain1) - BILL(chain2) - INV(chain3)
+          → 3 groups, one per obligado boundary
+        Scenario B: INV(chain1) - INV(chain2) - BILL(chain3)
+          → 2 groups (consecutive same-obligado documents are merged)
+        """
+        # --- Scenario A ---
+        # Names must match the accounting date year (2019); invoice_date is irrelevant here.
+        inv_a1 = self._create_dummy_invoice(name='INV/2019/00010')
+        bill_a2 = self._create_dummy_self_billing_invoice()
+        inv_a3 = self._create_dummy_invoice(name='INV/2019/00011')
+
+        with self._mock_last_document(None):
+            doc_a1 = inv_a1._l10n_es_edi_verifactu_create_documents()[inv_a1]
+            doc_a2 = bill_a2._l10n_es_edi_verifactu_create_documents()[bill_a2]
+            doc_a3 = inv_a3._l10n_es_edi_verifactu_create_documents()[inv_a3]
+
+        docs_a = (doc_a1 | doc_a2 | doc_a3).sorted('chain_index')
+        groups_a = docs_a._l10n_es_edi_verifactu_split_into_batches(1000)
+
+        self.assertEqual(len(groups_a), 3, "INV-BILL-INV must produce 3 groups (change at each boundary)")
+        self.assertIn(doc_a1, groups_a[0])
+        self.assertIn(doc_a2, groups_a[1])
+        self.assertIn(doc_a3, groups_a[2])
+
+        # --- Scenario B ---
+        inv_b1 = self._create_dummy_invoice(name='INV/2019/00020')
+        inv_b2 = self._create_dummy_invoice(name='INV/2019/00021')
+        bill_b3 = self._create_dummy_self_billing_invoice()
+
+        with self._mock_last_document(None):
+            doc_b1 = inv_b1._l10n_es_edi_verifactu_create_documents()[inv_b1]
+            doc_b2 = inv_b2._l10n_es_edi_verifactu_create_documents()[inv_b2]
+            doc_b3 = bill_b3._l10n_es_edi_verifactu_create_documents()[bill_b3]
+
+        docs_b = (doc_b1 | doc_b2 | doc_b3).sorted('chain_index')
+        groups_b = docs_b._l10n_es_edi_verifactu_split_into_batches(1000)
+
+        self.assertEqual(len(groups_b), 2, "INV-INV-BILL must produce 2 groups")
+        self.assertIn(doc_b1, groups_b[0])
+        self.assertIn(doc_b2, groups_b[0])
+        self.assertIn(doc_b3, groups_b[1])
+
+    def test_trigger_next_batch_mixed_obligados(self):
+        """Regression: when pending documents have different ObligadoEmision (e.g. one
+        INV and one self-billing BILL), trigger_next_batch must send them in separate SOAP
+        submissions — one per obligado — in strict chain_index order.
+
+        Before the fix, both documents were bundled in a single SOAP call using the
+        ObligadoEmision of self[0], causing the AEAT to reject whichever record had a
+        different IDEmisorFactura.
+        """
+        self.company.sudo().l10n_es_edi_verifactu_next_batch_time = False
+
+        # Create INV (obligado = company) and BILL (obligado = partner_b / vendor)
+        inv = self._create_dummy_invoice(name='INV/2019/00030')
+        bill = self._create_dummy_self_billing_invoice()
+
+        with self._mock_last_document(None):
+            doc_inv = inv._l10n_es_edi_verifactu_create_documents()[inv]
+            doc_bill = bill._l10n_es_edi_verifactu_create_documents()[bill]
+
+        # Verify chain ordering: INV was created first → lower chain_index
+        self.assertLess(doc_inv.chain_index, doc_bill.chain_index)
+
+        # Mock the SOAP register call:
+        #   • capture the Cabecera of each call (to verify correct ObligadoEmision)
+        #   • return a no-wait 'accepted' response adapted to the submitted document
+        soap_calls = []
+        base_response = json.loads(
+            self.file_read('l10n_es_edi_verifactu/tests/responses/batch_single_accepted_registration.json').content
+        )
+        base_response['TiempoEsperaEnvio'] = '0'  # no waiting time so the second group is sent immediately
+
+        def _mock_register(cabecera, registro_factura):
+            resp = copy.deepcopy(base_response)
+            # Adapt the response IDFactura to match the submitted document so that
+            # _send_batch can match the RespuestaLinea to the document record.
+            submitted_id = registro_factura[0]['RegistroAlta']['IDFactura']
+            resp['RespuestaLinea'][0]['IDFactura'].update(submitted_id)
+            soap_calls.append({'cabecera': cabecera, 'registro_factura': registro_factura})
+            return resp
+
+        with self._mock_get_zeep_operation(registration_return_value=_mock_register):
+            self.env['l10n_es_edi_verifactu.document'].trigger_next_batch()
+
+        # Two separate SOAP calls must have been made (one per obligado)
+        self.assertEqual(len(soap_calls), 2, "Expected two separate SOAP submissions (one per ObligadoEmision)")
+
+        company_nif = self.company.partner_id._l10n_es_edi_verifactu_get_values()['NIF']
+        vendor_nif = self.partner_b._l10n_es_edi_verifactu_get_values()['NIF']
+
+        # First submission: INV → company is the obligado
+        first_obligado = soap_calls[0]['cabecera']['ObligadoEmision']['NIF']
+        self.assertEqual(first_obligado, company_nif,
+                         f"First submission must use company NIF ({company_nif!r}) as ObligadoEmision, got {first_obligado!r}")
+
+        # Second submission: BILL (self-billing) → vendor (partner_b) is the obligado
+        second_obligado = soap_calls[1]['cabecera']['ObligadoEmision']['NIF']
+        self.assertEqual(second_obligado, vendor_nif,
+                         f"Second submission must use vendor NIF ({vendor_nif!r}) as ObligadoEmision, got {second_obligado!r}")
+
+        # Both documents must have been accepted
+        self.assertEqual(doc_inv.state, 'accepted')
+        self.assertEqual(doc_bill.state, 'accepted')
