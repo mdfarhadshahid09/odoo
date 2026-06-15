@@ -33,7 +33,7 @@ export const changesToOrder = (order, orderPreparationCategories, cancelled = fa
  */
 export const getOrderChanges = (order, orderPreparationCategories) => {
     const prepaCategoryIds = orderPreparationCategories;
-    const oldChanges = order.last_order_preparation_change.lines;
+    const oldChanges = !order.uiState.isReprinting ? order.last_order_preparation_change.lines : {};
     const changes = {};
     const noteUpdate = {};
     let changesCount = 0;
