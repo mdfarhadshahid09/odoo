@@ -18,6 +18,7 @@ export class DeviceSelect extends Component {
         this.props = props({
             "icon?": types.string(),
             kind: types.selection(["audioinput", "videoinput", "audiooutput"]),
+            "label?": types.string(),
             "menuClass?": types.string(),
             "permissionDialogConfiguration?": types.object(),
         });
