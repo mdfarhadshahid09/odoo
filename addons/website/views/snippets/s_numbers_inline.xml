@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+<template name="Numbers" id="s_numbers_inline">
+    <section class="s_numbers_inline o_cc o_cc1 pt80 pb80">
+        <div class="container">
+            <div class="row s_nb_column_fixed">
+                <div class="col-lg-3">
+                    <p style="text-align: center;">
+                        <strong>Useful options</strong>
+                    </p>
+                    <p style="text-align: center;">
+                        <span class="display-2-fs"><strong>12k</strong></span>
+                    </p>
+                </div>
+                <div class="col-lg-3">
+                    <p style="text-align: center;">
+                        <strong>More leads</strong>
+                    </p>
+                    <p style="text-align: center;">
+                        <span class="display-2-fs"><strong>45%</strong></span>
+                    </p>
+                </div>
+                <div class="col-lg-3">
+                    <p style="text-align: center;">
+                        <strong>Amazing pages</strong>
+                    </p>
+                    <p style="text-align: center;">
+                        <span class="display-2-fs"><strong>8+</strong></span>
+                    </p>
+                </div>
+                <div class="col-lg-3">
+                    <p style="text-align: center;">
+                        <strong>Revenue Growth</strong>
+                    </p>
+                    <p style="text-align: center;">
+                        <span class="display-2-fs"><strong>15%</strong></span>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+</template>
+
+<!-- No associated CSS but there is some in theme overrides -->
+</odoo>
