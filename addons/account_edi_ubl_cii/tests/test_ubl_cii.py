@@ -74,7 +74,7 @@ class TestAccountEdiUblCii(TestUblCiiCommon):
             }, {
                 'product_id': self.displace_prdct.id,
                 'name': 'Displacement',
-                'product_uom_id': self.uom_units.id,
+                'product_uom_id': False,
                 'tax_ids': [self.company_data_2['default_tax_sale'].id]
             }, {
                 'product_id': self.displace_prdct.id,
@@ -307,6 +307,7 @@ class TestAccountEdiUblCii(TestUblCiiCommon):
         self.assertEqual(end_date.text, '20241231')
 
     def test_export_import_billing_dates(self):
+        self.env['ir.config_parameter'].sudo().set_param('account_edi_ubl_cii.use_new_dict_to_xml_helpers', 'False')
         if self.env.ref('base.module_accountant').state != 'installed':
             self.skipTest("payment_custom module is not installed")
 
