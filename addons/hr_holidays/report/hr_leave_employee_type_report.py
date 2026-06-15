@@ -1,221 +1,178 @@
-# -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import api, fields, models, tools, _
+from odoo import api, fields, models, tools
 
 
 class HrLeaveEmployeeTypeReport(models.Model):
     _name = 'hr.leave.employee.type.report'
     _description = 'Time Off Summary / Report'
     _auto = False
-    _order = "date_from DESC, employee_id"
+    _order = "employee_id"
 
     employee_id = fields.Many2one('hr.employee', string="Employee", readonly=True)
     active_employee = fields.Boolean(readonly=True)
     number_of_days = fields.Float('Number of Days', readonly=True, aggregator="sum")
     number_of_hours = fields.Float('Number of Hours', readonly=True, aggregator="sum")
     department_id = fields.Many2one('hr.department', string='Department', readonly=True)
+    manager_id = fields.Many2one(related="employee_id.parent_id", string="Manager", readonly=True)
+    job_id = fields.Many2one(related="employee_id.current_version_id.job_id", string="Job Position", readonly=True)
+    working_schedule = fields.Many2one(
+        related="employee_id.current_version_id.resource_calendar_id",
+        string="Working Schedule", readonly=True)
     work_entry_type_id = fields.Many2one("hr.work.entry.type", string="Time Type", readonly=True)
     holiday_status = fields.Selection([
-        ('taken', 'Taken'), #taken = validated
+        ('allocated', 'Allocated'),
         ('left', 'Left'),
-        ('planned', 'Planned')
     ])
-    state = fields.Selection([
-        ('cancel', 'Cancelled'),
-        ('confirm', 'To Approve'),
-        ('refuse', 'Refused'),
-        ('validate1', 'Second Approval'),
-        ('validate', 'Approved')
-        ], string='Status', readonly=True)
-    date_from = fields.Datetime('Start Date', readonly=True)
-    date_to = fields.Datetime('End Date', readonly=True)
     company_id = fields.Many2one('res.company', string="Company", readonly=True)
 
     def init(self):
         tools.drop_view_if_exists(self.env.cr, 'hr_leave_employee_type_report')
 
         self.env.cr.execute("""
-            CREATE or REPLACE view hr_leave_employee_type_report as (
+            CREATE OR REPLACE VIEW hr_leave_employee_type_report AS (
                 WITH
-                /* Validated leaves */
-                validated_leaves as (
+                /*
+                 * Step 1: Currently-valid allocations only.
+                 *   - Must be approved
+                 *   - Must have started (date_from <= today)
+                 *   - Must not have expired (date_to is NULL or >= today)
+                 *
+                 */
+                allocation_totals AS (
                     SELECT
-						l.employee_id as employee_id,
-						l.number_of_days as number_of_days,
-						l.number_of_hours as number_of_hours,
-						l.work_entry_type_id as work_entry_type_id,
-						l.date_from as date_from,
-						l.date_to as date_to
-                    FROM hr_leave l
-                    WHERE l.state IN ('validate', 'validate1')
-                ),
-
-                /* Base allocations with overlap group detection */
-                base_allocations as (
-                    SELECT
-						allocation.id as allocation_id,
-						allocation.employee_id as employee_id,
-						employee.active as active_employee,
-						allocation.number_of_days as number_of_days,
-						allocation.number_of_hours_display as number_of_hours,
-						v.department_id as department_id,
-						allocation.work_entry_type_id as work_entry_type_id,
-						allocation.state as state,
-						allocation.date_from as date_from,
-						allocation.date_to as date_to,
-						allocation.employee_company_id as company_id,
-						CASE
-							WHEN allocation.date_from > MAX(COALESCE(allocation.date_to, 'infinity'::date)) OVER (
-								PARTITION BY allocation.employee_id, allocation.work_entry_type_id
-								ORDER BY allocation.date_from, allocation.id
-								ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
-							)
-							THEN 1
-							ELSE 0
-						END as is_new_group
+                        allocation.employee_id AS employee_id,
+                        employee.active AS active_employee,
+                        v.department_id AS department_id,
+                        allocation.work_entry_type_id AS work_entry_type_id,
+                        allocation.employee_company_id AS company_id,
+                        SUM(allocation.number_of_days) AS total_allocated_days,
+                        SUM(allocation.number_of_hours_display) AS total_allocated_hours
                     FROM hr_leave_allocation allocation
-                    JOIN hr_employee employee ON (allocation.employee_id = employee.id)
+                    JOIN hr_employee employee ON allocation.employee_id = employee.id
                     LEFT JOIN hr_version v ON v.id = employee.current_version_id
                     WHERE allocation.state = 'validate'
+                      AND allocation.date_from <= CURRENT_DATE
+                      AND (allocation.date_to IS NULL OR allocation.date_to >= CURRENT_DATE)
+                    GROUP BY
+                        allocation.employee_id,
+                        employee.active,
+                        v.department_id,
+                        allocation.work_entry_type_id,
+                        allocation.employee_company_id
                 ),
 
-                /* Assign overlap group ids */
-                grouped_allocations as (
+                /*
+                 * Step 2: Leaves that reduce the balance.
+                 *
+                 * Includes pending + approved leaves, EXCEPT:
+                 *   1) The leave must overlap at least one currently-valid
+                 *      allocation (same employee + type). This prevents leaves
+                 *      consumed by an expired or future allocation from
+                 *      incorrectly reducing today's balance.
+                 *   2) Future leaves covered by an accrual allocation are
+                 *      skipped. (The accrual will generate enough days later.)
+                 */
+                deductible_leaves AS (
                     SELECT
-						ba.*,
-						SUM(ba.is_new_group) OVER (
-							PARTITION BY ba.employee_id, ba.work_entry_type_id
-							ORDER BY ba.date_from, ba.allocation_id
-							ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-						) as overlap_group
-                    FROM base_allocations ba
+                        l.employee_id AS employee_id,
+                        l.work_entry_type_id AS work_entry_type_id,
+                        l.number_of_days AS number_of_days,
+                        l.number_of_hours AS number_of_hours
+                    FROM hr_leave l
+                    WHERE l.state IN ('confirm', 'validate1', 'validate')
+                      /* The leave must overlap at least one currently-valid allocation */
+                      AND EXISTS (
+                          SELECT 1
+                          FROM hr_leave_allocation a
+                          WHERE a.employee_id = l.employee_id
+                            AND a.work_entry_type_id = l.work_entry_type_id
+                            AND a.state = 'validate'
+                            AND a.date_from <= CURRENT_DATE
+                            AND (a.date_to IS NULL OR a.date_to >= CURRENT_DATE)
+                            /* Overlap: allocation period intersects leave period */
+                            AND a.date_from <= l.date_to::date
+                            AND (a.date_to IS NULL OR a.date_to >= l.date_from::date)
+                      )
+                      /* Skip future leaves covered by an accrual allocation */
+                      AND NOT (
+                          l.date_from::date > CURRENT_DATE
+                          AND EXISTS (
+                              SELECT 1
+                              FROM hr_leave_allocation a
+                              WHERE a.employee_id = l.employee_id
+                                AND a.work_entry_type_id = l.work_entry_type_id
+                                AND a.state = 'validate'
+                                AND a.accrual_plan_id IS NOT NULL
+                                AND (a.date_to IS NULL OR a.date_to >= CURRENT_DATE)
+                                AND a.date_from <= l.date_to::date
+                          )
+                      )
                 ),
 
-                /* FIFO-ordered allocations with cumulative sums within each overlap group */
-                ordered_allocations as (
+                /* Aggregate consumed leaves per employee per type */
+                leave_totals AS (
                     SELECT
-						ga.allocation_id as allocation_id,
-						ga.employee_id as employee_id,
-						ga.active_employee as active_employee,
-						ga.number_of_days as number_of_days,
-						ga.number_of_hours as number_of_hours,
-						ga.department_id as department_id,
-						ga.work_entry_type_id as work_entry_type_id,
-						ga.state as state,
-						ga.date_from as date_from,
-						ga.date_to as date_to,
-						ga.company_id as company_id,
-						ROW_NUMBER() OVER (
-							PARTITION BY ga.employee_id, ga.work_entry_type_id, ga.overlap_group
-							ORDER BY ga.date_from, ga.allocation_id
-						) as fifo_rank,
-						SUM(ga.number_of_days) OVER (
-							PARTITION BY ga.employee_id, ga.work_entry_type_id, ga.overlap_group
-							ORDER BY ga.date_from, ga.allocation_id
-							ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-						) as cumulative_allocated_days,
-						SUM(ga.number_of_hours) OVER (
-							PARTITION BY ga.employee_id, ga.work_entry_type_id, ga.overlap_group
-							ORDER BY ga.date_from, ga.allocation_id
-							ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-						) as cumulative_allocated_hours
-                    FROM grouped_allocations ga
-                ),
-
-                /* Leaves applicable to each allocation */
-                taken_per_allocation as (
-                    SELECT
-                        oa.allocation_id,
-                        SUM(vl.number_of_days) as taken_days,
-						SUM(vl.number_of_hours) as taken_hours
-                    FROM ordered_allocations oa
-                    LEFT JOIN validated_leaves vl
-                        ON vl.employee_id = oa.employee_id
-                        AND vl.work_entry_type_id = oa.work_entry_type_id
-                        AND vl.date_from <= COALESCE(oa.date_to, 'infinity')
-                        AND (
-                            oa.date_to IS NULL
-                            OR
-                            vl.date_to >= oa.date_from
-                        )
-                    GROUP BY oa.allocation_id
-                ),
-
-                /* FIFO remaining balance per allocation */
-                fifo_balances as (
-                    SELECT
-                        oa.employee_id as employee_id,
-                        oa.active_employee as active_employee,
-                        GREATEST(oa.number_of_days - GREATEST(
-							COALESCE(tpa.taken_days, 0) - (oa.cumulative_allocated_days - oa.number_of_days), 0),
-						0) as number_of_days,
-						GREATEST(oa.number_of_hours - GREATEST(
-							COALESCE(tpa.taken_hours, 0) - (oa.cumulative_allocated_hours - oa.number_of_hours), 0),
-						0) as number_of_hours,
-                        oa.department_id as department_id,
-                        oa.work_entry_type_id as work_entry_type_id,
-                        oa.state as state,
-                        oa.date_from as date_from,
-                        oa.date_to as date_to,
-                        oa.company_id as company_id
-                    FROM ordered_allocations oa
-                    LEFT JOIN taken_per_allocation tpa
-                        ON tpa.allocation_id = oa.allocation_id
+                        dl.employee_id AS employee_id,
+                        dl.work_entry_type_id AS work_entry_type_id,
+                        SUM(dl.number_of_days) AS total_taken_days,
+                        SUM(dl.number_of_hours) AS total_taken_hours
+                    FROM deductible_leaves dl
+                    GROUP BY dl.employee_id, dl.work_entry_type_id
                 )
 
-                /* Final unified result */
+                /*
+                 * Step 3: Produce two rows per employee per type.
+                 *   - 'allocated' row: total allocation
+                 *   - 'left' row:      allocated minus consumed
+                 *       (floored to 0 only when the leave type does NOT allow negatives)
+                 */
                 SELECT
-                    row_number() OVER (ORDER BY leaves.employee_id, leaves.date_from) as id,
-					leaves.employee_id as employee_id,
-					leaves.active_employee as active_employee,
-					leaves.number_of_days as number_of_days,
-					leaves.number_of_hours as number_of_hours,
-					leaves.department_id as department_id,
-					leaves.work_entry_type_id as work_entry_type_id,
-					leaves.state as state,
-					leaves.date_from as date_from,
-					leaves.date_to as date_to,
-					leaves.holiday_status as holiday_status,
-					leaves.company_id as company_id
+                    row_number() OVER () AS id,
+                    r.employee_id,
+                    r.active_employee,
+                    r.number_of_days,
+                    r.number_of_hours,
+                    r.department_id,
+                    r.work_entry_type_id,
+                    r.holiday_status,
+                    r.company_id
                 FROM (
-                    /* Remaining leave balances */
                     SELECT
-						fb.employee_id as employee_id,
-						fb.active_employee as active_employee,
-						fb.number_of_days as number_of_days,
-						fb.number_of_hours as number_of_hours,
-						fb.department_id as department_id,
-						fb.work_entry_type_id as work_entry_type_id,
-						fb.state as state,
-						fb.date_from::timestamp + interval '12 hours' as date_from,
-						fb.date_to::timestamp + interval '12 hours' as date_to,
-						'left' as holiday_status,
-						fb.company_id as company_id
-                    FROM fifo_balances fb
-                    WHERE fb.number_of_days >= 0
+                        at.employee_id AS employee_id,
+                        at.active_employee AS active_employee,
+                        at.total_allocated_days AS number_of_days,
+                        at.total_allocated_hours AS number_of_hours,
+                        at.department_id AS department_id,
+                        at.work_entry_type_id AS work_entry_type_id,
+                        'allocated' AS holiday_status,
+                        at.company_id AS company_id
+                    FROM allocation_totals at
 
-                    /* Planned and taken leave requests */
-                    UNION ALL SELECT
-						request.employee_id as employee_id,
-						employee.active as active_employee,
-						request.number_of_days as number_of_days,
-						request.number_of_hours as number_of_hours,
-						v.department_id as department_id,
-						request.work_entry_type_id as work_entry_type_id,
-						request.state as state,
-						request.date_from as date_from,
-						request.date_to as date_to,
-						CASE
-							WHEN request.state IN ('validate', 'validate1') THEN 'taken'
-							WHEN request.state = 'confirm' THEN 'planned'
-						END as holiday_status,
-						request.employee_company_id as company_id
-                    FROM hr_leave as request
-                    JOIN hr_employee as employee ON (request.employee_id = employee.id)
-                    LEFT JOIN hr_version v ON v.id = employee.current_version_id
-                    WHERE request.state IN ('confirm', 'validate', 'validate1')
-                ) leaves
+                    UNION ALL
+
+                    SELECT
+                        at.employee_id AS employee_id,
+                        at.active_employee AS active_employee,
+                        CASE WHEN wet.allows_negative
+                            THEN at.total_allocated_days - COALESCE(lt.total_taken_days, 0)
+                            ELSE GREATEST(at.total_allocated_days - COALESCE(lt.total_taken_days, 0), 0)
+                        END AS number_of_days,
+                        CASE WHEN wet.allows_negative
+                            THEN at.total_allocated_hours - COALESCE(lt.total_taken_hours, 0)
+                            ELSE GREATEST(at.total_allocated_hours - COALESCE(lt.total_taken_hours, 0), 0)
+                        END AS number_of_hours,
+                        at.department_id AS department_id,
+                        at.work_entry_type_id AS work_entry_type_id,
+                        'left' AS holiday_status,
+                        at.company_id AS company_id
+                    FROM allocation_totals at
+                    LEFT JOIN leave_totals lt
+                        ON lt.employee_id = at.employee_id
+                        AND lt.work_entry_type_id = at.work_entry_type_id
+                    JOIN hr_work_entry_type wet
+                        ON wet.id = at.work_entry_type_id
+                ) r
             );
         """)
 
@@ -223,17 +180,16 @@ class HrLeaveEmployeeTypeReport(models.Model):
     def action_time_off_analysis(self):
         domain = [('company_id', 'in', self.env.companies.ids)]
         if self.env.context.get('active_ids'):
-            domain = [('employee_id', 'in', self.env.context.get('active_ids', [])),
-                      ('state', '!=', 'cancel')]
+            domain = [('employee_id', 'in', self.env.context.get('active_ids', []))]
 
         return {
-            'name': _('Balance'),
+            'name': self.env._('Balance'),
             'type': 'ir.actions.act_window',
             'res_model': 'hr.leave.employee.type.report',
             'view_mode': 'pivot',
             'search_view_id': [self.env.ref('hr_holidays.view_search_hr_holidays_employee_type_report').id],
             'domain': domain,
-            'help': _("""
+            'help': self.env._("""
                 <p class="o_view_nocontent_empty_folder">
                     No Balance yet!
                 </p>
@@ -242,9 +198,9 @@ class HrLeaveEmployeeTypeReport(models.Model):
                 </p>
             """, self.env.ref("hr_holidays.hr_leave_allocation_action_form").id),
             'context': {
-                'search_default_year': True,
+                'search_default_left_balance': True,
                 'search_default_company': True,
                 'search_default_employee': True,
                 'group_expand': True,
-            }
+            },
         }
