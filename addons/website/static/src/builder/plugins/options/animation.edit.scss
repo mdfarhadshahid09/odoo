@@ -1,0 +1,20 @@
+.o_animate {
+    position: relative;
+
+    .ptpu-icon {
+        position: absolute;
+        top: -8px;
+        right: -10px;
+        width: 16px;
+        height: 16px;
+        z-index: 100;
+        cursor: pointer;
+        pointer-events: auto;
+        fill: $o-we-color-accent;
+        transition: transform 0.2s ease;
+
+        &:hover {
+            transform: scale(1.2);
+        }
+    }
+}

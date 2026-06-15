@@ -83,7 +83,7 @@
         <BuilderContext t-if="this.isActiveItem('animation_on_appearance_opt')">
             <!-- Start After -->
             <BuilderRow label.translate="Start After" level="1">
-                <BuilderNumberInput styleAction="'animation-delay'" action="'forceAnimation'" unit="'s'" />
+                <BuilderNumberInput action="'animationDelay'" unit="'s'" />
             </BuilderRow>
             <!-- Duration -->
             <BuilderRow label.translate="Duration" level="1">
