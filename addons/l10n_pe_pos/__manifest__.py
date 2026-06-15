@@ -11,13 +11,19 @@ Install this if you are using the Point of Sale app in Peru.
     "depends": [
         "l10n_pe",
         "point_of_sale",
+        "pos_loyalty",
     ],
     "data": [
         "data/res_partner_data.xml",
         "views/templates.xml",
     ],
     "assets": {
-        "point_of_sale._assets_pos": ["l10n_pe_pos/static/src/**/*"],
+        "point_of_sale._assets_pos": [
+            "l10n_pe_pos/static/src/**/*",
+        ],
+        "web.assets_unit_tests": [
+            "l10n_pe_pos/static/tests/unit/**/*",
+        ],
     },
     "installable": True,
     "auto_install": True,
