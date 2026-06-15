@@ -210,32 +210,19 @@
             </div>
         </t>
     </template>
-    <record id="website.team_board" model="website.page">
-        <field name="name">Team Board</field>
-        <field name="type">qweb</field>
-        <field name="url">/team-board</field>
-        <field eval="True" name="website_indexed"/>
-        <field name="is_published">True</field>
-        <field eval="time.strftime('%Y-%m-%d %H:%M:%S')" name="published_date"/>
-        <field name="key">website.team_board</field>
-        <field name="arch" type="xml">
-            <t name="Team Board" t-name="website.team_board">
-                <t t-call="website.layout">
-                    <div class="oe_structure oe_empty">
-                        <section class="s_text_block pt40 pb0" data-name="Header" data-snippet="s_text_block">
-                            <div class="container s_allow_columns">
-                                <h1>Team board</h1>
-                                <p>Meet the people writting the next chapter.</p>
-                            </div>
-                        </section>
+    <template id="website.team_board" name="Team Board">
+        <t t-call="website.layout">
+            <div class="oe_structure oe_empty">
+                <section class="s_text_block pt40 pb0" data-name="Header" data-snippet="s_text_block">
+                    <div class="container s_allow_columns">
+                        <h1>Team board</h1>
+                        <p>Meet the people writting the next chapter.</p>
                     </div>
-                    <t t-call="website.s_team_board"/>
-                    <div class="oe_structure oe_empty"></div>
-                </t>
-            </t>
-        </field>
-    </record>
-
+                </section>
+                <t t-call="website.s_team_board"/>
+            </div>
+        </t>
+    </template>
     <record id="website.contactus_thanks" model="website.page">
         <field name="name">Thanks (Contact us)</field>
         <field name="type">qweb</field>
@@ -590,7 +577,7 @@
             <field name="url">/team-board</field>
             <field name="view_id" ref="team_board"/>
             <field name="track">True</field>
-            <field name="website_meta_description">This page introduces the team board of the company.</field>
+            <field name="website_meta_description">This is the team board of the website</field>
         </record>
         <record id="contactus_page" model="website.page">
             <field name="url">/contactus</field>
