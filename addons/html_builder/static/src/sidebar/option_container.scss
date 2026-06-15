@@ -44,6 +44,11 @@
         }
     }
 
+    .no_scrollbar .o_we_table_wrapper {
+        max-height: none;
+        overflow-y: visible;
+    }
+
     .o-hb-image-size-info {
         background-color: $o-we-bg-darker;
     }

@@ -1,23 +1,30 @@
 import { BaseOptionComponent } from "@html_builder/core/base_option_component";
 import { onWillStart } from "@odoo/owl";
-import { useCachedModel } from "@html_builder/core/cached_model_utils";
 import { registry } from "@web/core/registry";
 
-export class PortalCardVisibilityOption extends BaseOptionComponent {
-    static id = "portal_card_visibility_option";
-    static template = "website.PortalCardVisibilityOption";
+export class PortalCardDisplayOption extends BaseOptionComponent {
+    static id = "portal_card_display_option";
+    static template = "website.PortalCardDisplayOption";
 
     setup() {
         super.setup();
-        this.cachedModel = useCachedModel();
         onWillStart(async () => {
-            this.entries = await this.cachedModel.ormSearchRead(
+            const entries = await this.services.orm.searchRead(
                 "portal.entry",
-                ["&", ["is_config_card", "!=", true], ["category", "!=", "alert"]],
-                ["name", "id"]
+                [["category", "!=", "alert"]],
+                ["name", "id", "sequence", "show_in_portal"]
             );
+            const editingElement = this.env.getEditingElement();
+            this.entries = entries.filter((entry) => {
+                const cardEl = editingElement.querySelector(
+                    `.o_portal_index_card[data-id='${entry.id}']`
+                );
+                // Cards hidden by business logic, such as unavailable payment
+                // methods, are omitted from the option.
+                return !entry.show_in_portal || (cardEl && !cardEl.classList.contains("d-none"));
+            });
         });
     }
 }
 
-registry.category("website-options").add(PortalCardVisibilityOption.id, PortalCardVisibilityOption);
+registry.category("website-options").add(PortalCardDisplayOption.id, PortalCardDisplayOption);
