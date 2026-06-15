@@ -4,6 +4,7 @@ from . import website_checkout_alert_mixin  # isort: split
 
 from . import (
     account_move,
+    mail_compose_message,
     crm_team,
     delivery_carrier,
     digest,
