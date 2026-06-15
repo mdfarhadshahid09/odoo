@@ -129,10 +129,8 @@ class PaymentMethod(models.Model):
 
     @api.onchange("active", "support_tokenization")
     def _onchange_warn_before_disabling_tokens(self):
-        """Display a warning about the consequences of archiving the payment method or removing its
-        support for tokenization.
-
-        Let the user know that the related tokens will be archived.
+        """Warn the user that tokens linked to the payment method get archived when its archived or
+        when support for tokenization is removed.
 
         :return: A client action with the warning message, if any.
         :rtype: dict

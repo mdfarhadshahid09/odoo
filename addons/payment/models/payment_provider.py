@@ -546,16 +546,8 @@ class PaymentProvider(models.Model):
         self.ensure_one()
         return set()
 
-    def copy_data(self, default=None):
-        default = dict(default or {})
-        vals_list = super().copy_data(default=default)
-        for provider, vals in zip(self, vals_list):
-            if "name" not in default and "company_id" not in default:
-                vals["name"] = provider.env._("%s (copy)", provider.name)
-        return vals_list
-
     def copy(self, default=None):
-        """Override this method to copy the payment methods linked to this provider."""
+        """Override of `base` to copy the payment methods linked to the providers."""
         new_provider = super().copy(default)
         primary_pms = self.payment_method_ids.filtered("is_primary")
         brand_pms = self.payment_method_ids - primary_pms
@@ -570,6 +562,14 @@ class PaymentProvider(models.Model):
                 **({"primary_payment_method_id": new_primary_id} if new_primary_id else {}),
             })
         return new_provider
+
+    def copy_data(self, default=None):
+        default = dict(default or {})
+        vals_list = super().copy_data(default=default)
+        for provider, vals in zip(self, vals_list):
+            if "name" not in default and "company_id" not in default:
+                vals["name"] = provider.env._("%s (copy)", provider.name)
+        return vals_list
 
     @api.ondelete(at_uninstall=False)
     def _unlink_except_master_data(self):
@@ -1089,10 +1089,11 @@ class PaymentProvider(models.Model):
             ("id", "not in", existing_provider_companies.ids),
             ("parent_id", "=", False),
         ])
+        new_providers = self.env["payment.provider"]
         for company in companies_needing_provider:
             # Create a copy of the provider for each company.
-            main_provider.copy({"company_id": company.id})
-        main_provider._activate_default_pms()
+            new_providers |= main_provider.copy({"company_id": company.id})
+        (main_provider | new_providers)._activate_default_pms()
         self._toggle_post_processing_cron()
 
     @api.model

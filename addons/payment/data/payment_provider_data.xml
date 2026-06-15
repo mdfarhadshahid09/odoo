@@ -37,7 +37,7 @@
 
     <record id="payment_provider_demo" model="payment.provider">
         <field name="name">Demo</field>
-        <field name="sequence">20</field>
+        <field name="sequence">10</field>
         <field name="image_128" type="bytes" file="payment_demo/static/description/icon.png"/>
         <field name="module_id" ref="base.module_payment_demo"/>
     </record>
