@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="point_of_sale.OrderTracker">
+        <Dropdown>
+            <button class="order_tracker btn btn-light btn-lg lh-lg">
+                <span class="new-order-badge badge position-absolute top-0 end-0 m-1 rounded-3 text-bg-danger fw-bolder">
+                    <t t-out="this.pos.total_new_order"/>
+                </span>
+                <i class="oi oi-food-delivery fa-fw"/>
+            </button>
+            <t t-set-slot="content">
+                <div class="order_tracker_dropdown_container"/>
+            </t>
+        </Dropdown>
+    </t>
+</templates>
