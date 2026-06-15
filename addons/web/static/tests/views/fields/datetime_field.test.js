@@ -796,3 +796,17 @@ test("DateField: incoherent state and record value", async () => {
     await animationFrame();
     expect(".o_field_widget[name=datetime] button").toHaveValue("10/10/2019 00:00:00");
 });
+
+test("DateTimeField: auto open", async () => {
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        arch: `
+            <form>
+                <group>
+                    <field name="datetime" options="{'auto_open': '1'}"/>
+                </group>
+            </form>`,
+    });
+    await expect(".o_datetime_picker_header").toHaveCount(1);
+});
