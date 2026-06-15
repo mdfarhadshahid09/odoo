@@ -241,9 +241,9 @@ export class TablePlugin extends Plugin {
         this.onMousemove = this.onMousemove.bind(this);
     }
 
-    processTableResizeTargets(item, neighbor, position) {
+    processTableResizeTargets(item, neighbor, position, defaultMinSize) {
         if (!isTableCell(item)) {
-            return [item, neighbor];
+            return [item, neighbor, defaultMinSize, defaultMinSize];
         }
         const table = closestElement(item, "table");
         const tableGrid = this.buildTableGrid(table);
@@ -252,7 +252,7 @@ export class TablePlugin extends Plugin {
         const columnIndex =
             position === "middle" ? row.findLastIndex((c) => c === item) : row.indexOf(item);
         const adjacentColumnIndex = row.indexOf(neighbor);
-        let colgroup = table.querySelector("colgroup");
+        let colgroup = [...table.children].find((child) => child.tagName === "COLGROUP");
         if (!colgroup) {
             colgroup = this.document.createElement("colgroup");
             for (const cell of tableGrid[0]) {
@@ -263,7 +263,35 @@ export class TablePlugin extends Plugin {
             table.insertBefore(colgroup, table.firstChild);
         }
         const columns = colgroup.children;
-        return [columns[columnIndex], columns[adjacentColumnIndex]];
+        const getNestedTableMinSize = (colIndex) => {
+            const visited = new Set();
+            return tableGrid.reduce((minSize, row) => {
+                const cell = row[colIndex];
+                if (!cell || visited.has(cell) || cell.colSpan > 1) {
+                    return minSize;
+                }
+                visited.add(cell);
+                const nestedTable = cell.querySelector("table");
+                if (!nestedTable?.style.width) {
+                    return minSize;
+                }
+                const cellStyle = getComputedStyle(cell);
+                const nestedTableStyle = getComputedStyle(nestedTable);
+                const width =
+                    nestedTable.getBoundingClientRect().width +
+                    parseFloat(cellStyle.paddingLeft) +
+                    parseFloat(cellStyle.paddingRight) +
+                    parseFloat(nestedTableStyle.marginLeft) +
+                    parseFloat(nestedTableStyle.marginRight);
+                return Math.max(minSize, width);
+            }, defaultMinSize);
+        };
+        return [
+            columns[columnIndex],
+            columns[adjacentColumnIndex],
+            getNestedTableMinSize(columnIndex),
+            adjacentColumnIndex >= 0 ? getNestedTableMinSize(adjacentColumnIndex) : defaultMinSize,
+        ];
     }
 
     handlePasteTableIntoExistingTable(selection, clipboardRoot) {
