@@ -2175,8 +2175,12 @@ class MrpProduction(models.Model):
             bo = production_to_backorders[production]
 
             # Adapt duration
-            for workorder in bo.workorder_ids:
-                workorder.duration_expected = workorder._get_duration_expected()
+            for workorder in (production | bo).workorder_ids:
+                if workorder.state not in ('done', 'cancel'):
+                    workorder.duration_expected = workorder.with_context(
+                        initial_qty=initial_qty,
+                        initial_duration=workorder.duration_expected
+                    )._get_duration_expected()
 
             # Adapt quantities produced
             for workorder in production.workorder_ids.sorted('id'):
