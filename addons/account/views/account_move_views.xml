@@ -374,9 +374,17 @@
                     <filter string="Date" name="date" date="date"/>
                     <filter string="Invoice Date" name="invoice_date" date="invoice_date"/>
                     <separator/>
-                    <filter string="Report Dates" name="date_between" domain="[('date', '&gt;=', context.get('date_from')), ('date', '&lt;=', context.get('date_to'))]" invisible="1"/>
-                    <filter string="Report Dates" name="date_before" domain="[('date', '&lt;=', context.get('date_to'))]" invisible="1"/>
-                    <filter string="Open On" name="open_on_date" invisible="1"/>
+                    <filter string="Unreconciled On" 
+                            name="open_on_date" 
+                            domain="[
+                                ('open_on', '=', datetime.date.today() ), 
+                                ('parent_state', '=', 'posted'), 
+                                ('residual_at_date', '!=', 0), 
+                                ('account_id.reconcile', '=', True), 
+                                '|', 
+                                    '&amp;', ('account_id.account_type', '=', 'liability_payable'), ('account_id.non_trade', '=', False), 
+                                    '&amp;', ('account_id.account_type', '=', 'asset_receivable'), ('account_id.non_trade', '=', False)
+                            ]"/>
                     <separator/>
                     <filter string="Analytic Accounts" name="analytic_accounts" domain="[('analytic_distribution', 'in', context.get('analytic_ids'))]" invisible="1"/>
                     <group>
