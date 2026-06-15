@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models, api
+from odoo import api, fields, models
+from odoo.http import request
 from odoo.addons.mail.tools.discuss import Store
 from odoo.fields import Command
 
@@ -148,6 +149,32 @@ class ResUsers(models.Model):
                     .write({"user_ids": [Command.unlink(operator.id) for operator in lost_operators]})
                 return result
         return super().write(vals)
+
+    def authenticate(self, credential, user_agent_env):
+        auth_info = super().authenticate(credential, user_agent_env)
+        if request and auth_info.get("uid"):
+            token = request.cookies.get(self.env["mail.guest"]._cookie_name, "")
+            guest = self.env["mail.guest"]._get_guest_from_token(token)
+            env = self.env(user=auth_info['uid'])
+            if guest and not env.user._is_public():
+                env.user.with_context(guest=guest)._join_livechat_sessions_from_guest()
+        return auth_info
+
+    def _join_livechat_sessions_from_guest(self):
+        self.ensure_one()
+        guest = self.env["mail.guest"]._get_guest_from_context()
+        # sudo: discuss.channel - guest can access their livechat sessions
+        channels_to_join = self.env["discuss.channel"].sudo().search([
+            ("channel_type", "=", "livechat"),
+            ("livechat_end_dt", "=", False),
+            ("channel_member_ids.guest_id", "=", guest.id),
+            ("channel_partner_ids", "!=", self.partner_id.id)
+        ])
+        if not channels_to_join:
+            return self.env["discuss.channel.member"]
+        # sudo: discuss.channel.member - logged in user can replace their guest member with their user member
+        channels_to_join.channel_member_ids.filtered(lambda m: m.guest_id == guest).sudo().unlink()
+        return channels_to_join._add_members(users=self.env.user)
 
     def _store_init_global_fields(self, res: Store.FieldList):
         super()._store_init_global_fields(res)
