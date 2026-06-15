@@ -148,6 +148,16 @@ class AccountMove(models.Model):
                 move.l10n_in_edi_error = False
         return super().button_draft()
 
+    def button_cancel(self):
+        if moves := self.filtered(lambda m: m.country_code == 'IN'):
+            moves.activity_feedback(
+                ['l10n_in_edi.mail_activity_type_einvoice_to_be_sent'],
+                feedback=self.env._("Invoice cancelled."),
+                only_automated=False,
+            )
+
+        return super().button_cancel()
+
     # Business Methods
     def _post(self, soft=True):
         # EXTENDS 'account'
@@ -341,6 +351,11 @@ class AccountMove(models.Model):
         })
         self.l10n_in_edi_attachment_id = attachment.id
         self.l10n_in_edi_status = 'sent'
+        self.activity_feedback(
+            ['l10n_in_edi.mail_activity_type_einvoice_to_be_sent'],
+            feedback=self.env._("E-Invoice sent."),
+            only_automated=False,
+        )
         message = []
         for partner in partners:
             if partner_validation := self._l10n_in_edi_optional_field_validation(partner):
@@ -840,3 +855,25 @@ class AccountMove(models.Model):
             else:
                 return authenticate_response
         return response
+
+    @api.model
+    def _cron_remind_send_einvoice(self):
+        act_type_xmlid = 'l10n_in_edi.mail_activity_type_einvoice_to_be_sent'
+        act_type = self.env.ref(act_type_xmlid, raise_if_not_found=False)
+        if not act_type:
+            return
+
+        domain = [
+            ('company_id.l10n_in_edi_feature', '=', True),
+            ('l10n_in_edi_status', '=', 'to_send'),
+            ('activity_ids', 'not any', [('activity_type_id', '=', act_type.id)]),
+            ('l10n_in_edi_error', 'not like', "[2150]"),  # Avoid considering already sent invoices (error - 2150)
+        ]
+        invoices = self.search_fetch(domain, ['invoice_user_id', 'invoice_date'])
+
+        for (date, user), invoices_by_date in invoices.grouped(lambda i: (i.invoice_date, i.invoice_user_id)).items():
+            invoices_by_date.activity_schedule(
+                act_type_xmlid=act_type_xmlid,
+                user_id=user.id,
+                date_deadline=fields.Date.add(date, days=30),
+            )
