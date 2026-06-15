@@ -717,9 +717,36 @@ export class PosOrder extends PosOrderAccounting {
         return this.isPaid() && this._isValidEmptyOrder() && !this.isCustomerRequired;
     }
 
-    // NOTE: Overrided in pos_loyalty to put loyalty rewards at this end of array.
+    getLineCategoryInfo(line) {
+        const categs = line.product_id?.pos_categ_ids;
+        if (!categs?.length) {
+            return { sequence: Infinity, id: Infinity };
+        }
+        let minSeq = Infinity;
+        let minId = Infinity;
+        for (const categ of categs) {
+            const seq = categ.sequence ?? 0;
+            if (seq < minSeq || (seq === minSeq && categ.id < minId)) {
+                minSeq = seq;
+                minId = categ.id;
+            }
+        }
+        return { sequence: minSeq, id: minId };
+    }
+
+    // NOTE: Overrided in pos_loyalty to put loyalty rewards at the end of array.
     getOrderlines() {
-        return this.lines;
+        if (!this.config?.iface_group_by_categ) {
+            return this.lines;
+        }
+        return [...this.lines].sort((a, b) => {
+            const infoA = this.getLineCategoryInfo(a);
+            const infoB = this.getLineCategoryInfo(b);
+            if (infoA.sequence !== infoB.sequence) {
+                return infoA.sequence - infoB.sequence;
+            }
+            return infoA.id - infoB.id;
+        });
     }
 
     serializeForORM(opts = {}) {
