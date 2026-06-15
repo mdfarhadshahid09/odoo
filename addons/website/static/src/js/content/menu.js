@@ -659,11 +659,10 @@ publicWidget.registry.hoverableDropdown = animations.Animation.extend({
         this.$dropdownMenus.attr('data-bs-popper', 'none');
         if (uiUtils.getSize() >= SIZES.LG) {
             this.$dropdownMenus.css('margin-top', '0');
-            this.$dropdownMenus.css('top', 'unset');
         } else {
             this.$dropdownMenus.css('margin-top', '');
-            this.$dropdownMenus.css('top', '');
         }
+        this.$dropdownMenus.css('top', '');
     },
     /**
      * Hides all opened dropdowns.
@@ -715,6 +714,12 @@ publicWidget.registry.hoverableDropdown = animations.Animation.extend({
                 return;
             }
         }
+
+        // Prevent dropdown from closing if the cursor re-enters before timeout.
+        if (ev.currentTarget._leaveTimeout) {
+            clearTimeout(ev.currentTarget._leaveTimeout);
+        }
+
         // Get the previously focused element of the page.
         const focusedEl = this.el.ownerDocument.querySelector(":focus")
             || window.frameElement && window.frameElement.ownerDocument.querySelector(":focus");
@@ -743,7 +748,20 @@ publicWidget.registry.hoverableDropdown = animations.Animation.extend({
             // Cancel handling from view mode.
             return;
         }
-        this._updateDropdownVisibility(ev, false);
+
+        // If moving directly to another dropdown, close immediately.
+        const relatedTarget = ev.relatedTarget;
+        if (relatedTarget && relatedTarget.closest('.dropdown')) {
+            this._updateDropdownVisibility(ev, false);
+            return;
+        }
+
+        // Add a small delay before closing the dropdown, so the cursor has time
+        // to travel from the toggle to the menu without accidentally triggering
+        // a close.
+        ev.currentTarget._leaveTimeout = setTimeout(() => {
+            this._updateDropdownVisibility(ev, false);
+        }, 300);
     },
     /**
      * Called when the page is clicked anywhere.
