@@ -11,6 +11,8 @@ class KanbanExamplesNotebookTemplate extends Component {
     props = props({
         columns: t.any().optional([]),
         foldedColumns: t.any().optional([]),
+        description: t.any().optional(),
+        bullets: t.any().optional(),
     });
     setup() {
         this.columns = [];
