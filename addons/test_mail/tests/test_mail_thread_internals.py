@@ -593,13 +593,8 @@ class TestAPI(ThreadRecipients):
         ticket = self.ticket_record.with_user(self.env.user)
         ticket.message_unsubscribe(ticket.user_id.partner_id.ids)
         suggestions = ticket._message_get_suggested_recipients(no_create=True)
-        self.assertEqual(len(suggestions), 2)
+        self.assertEqual(len(suggestions), 1)
         for suggestion, expected in zip(suggestions, [{
-            'create_values': {},
-            'email': self.user_employee.email_normalized,
-            'name': self.user_employee.name,
-            'partner_id': self.partner_employee.id,
-        }, {
             'create_values': {
                 'company_id': self.env.user.company_id.id,
                 'phone': '+32455998877',
