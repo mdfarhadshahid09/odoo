@@ -55,6 +55,9 @@ class ResCompany(models.Model):
         help="This account will be used on Downpayment invoices.",
         tracking=True,
     )
+    show_sol_numbers = fields.Boolean(
+        string="Line Numbers", help="Display line numbers on Sales Orders."
+    )
 
     @api.constrains("prepayment_percent")
     def _check_prepayment_percent(self):
