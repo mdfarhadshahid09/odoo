@@ -15,11 +15,11 @@ It is primarily used for EDIs that might need a special city code.
         """,
     'data': [
         'security/ir.model.access.csv',
-        'views/base_address_extended.xml',
         'views/res_city_view.xml',
         'views/res_country_view.xml',
+        'views/res_partner_views.xml',
     ],
-    'depends': ['base', 'contacts'],
+    'depends': ['web'],
     'author': 'Odoo S.A.',
     'license': 'LGPL-3',
 }
