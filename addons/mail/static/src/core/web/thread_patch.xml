@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
+    <t t-inherit="mail.Thread.startMessage" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o-mail-Thread-avatar')]" position="attributes">
+            <attribute name="t-att-class">{ 'o-mail-Thread-avatarChatWindow': this.env.inChatWindow, 'cursor-pointer': this.startMessageAvatarPartner }</attribute>
+            <attribute name="t-on-click">this.onClickStartMessageAvatar</attribute>
+        </xpath>
+    </t>
     <t t-inherit="mail.Thread" t-inherit-mode="extension">
         <xpath expr="//*[@name='empty-message']" position="replace">
             <t t-if="this.props.thread.isEmpty and this.props.thread.model === 'mail.box'">
