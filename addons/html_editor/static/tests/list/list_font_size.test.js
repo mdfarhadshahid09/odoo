@@ -2,6 +2,7 @@ import { testEditor } from "../_helpers/editor";
 import { test, before } from "@odoo/hoot";
 import {
     setFontSize,
+    setFontSizeClassName,
     splitBlock,
     toggleOrderedList,
     toggleUnorderedList,
@@ -58,8 +59,7 @@ test("should apply font-size to completely selected list item (2)", async () => 
 test("should apply font-size to completely selected multiple list items", async () => {
     await testEditor({
         contentBefore: "<ul><li>[abc</li><li>def]</li></ul>",
-        stepFunction: (editor) =>
-            execCommand(editor, "formatFontSizeClassName", { className: "h2-fs" }),
+        stepFunction: setFontSizeClassName("h2-fs"),
         contentAfter: '<ul><li class="h2-fs">[abc</li><li class="h2-fs">def]</li></ul>',
     });
 });
@@ -131,8 +131,7 @@ test("should apply font-size on fully selected list items with empty text nodes 
 test("should replace list item inline font-size with font-size class", async () => {
     await testEditor({
         contentBefore: '<ul><li style="font-size: 18px;">[abc]</li></ul>',
-        stepFunction: (editor) =>
-            execCommand(editor, "formatFontSizeClassName", { className: "h2-fs" }),
+        stepFunction: setFontSizeClassName("h2-fs"),
         contentAfter: '<ul><li class="h2-fs">[abc]</li></ul>',
     });
 });
@@ -149,9 +148,8 @@ test("should apply font-size to completely selected and partially selected list 
 test("should apply font-size to completely selected list items and paragraph tag", async () => {
     await testEditor({
         contentBefore: "<ul><li>[abc</li><li>def</li></ul><p>ghi]</p>",
-        stepFunction: (editor) =>
-            execCommand(editor, "formatFontSizeClassName", { className: "h2-fs" }),
-        contentAfter: `<ul><li class="h2-fs">[abc</li><li class="h2-fs">def</li></ul><p><span class="h2-fs">ghi]</span></p>`,
+        stepFunction: setFontSizeClassName("h2-fs"),
+        contentAfter: `<ul><li class="h2-fs">[abc</li><li class="h2-fs">def</li></ul><p class="h2-fs">ghi]</p>`,
     });
 });
 
@@ -203,7 +201,7 @@ test("should carry font-size of list item to paragraph", async () => {
     await testEditor({
         contentBefore: '<ol><li style="font-size: 18px;">[]abc</li><li>def</li></ol>',
         stepFunction: toggleOrderedList,
-        contentAfter: '<p><span style="font-size: 18px;">[]abc</span></p><ol><li>def</li></ol>',
+        contentAfter: '<p style="font-size: 18px;">[]abc</p><ol><li>def</li></ol>',
     });
 });
 
@@ -212,7 +210,7 @@ test("should carry font-size of list item to paragraph (2)", async () => {
         contentBefore:
             '<ul><li class="h2-fs">abc</li><li class="h2-fs">[]def</li><li>ghi</li></ul>',
         stepFunction: toggleUnorderedList,
-        contentAfter: `<ul><li class="h2-fs">abc</li></ul><p><span class="h2-fs">[]def</span></p><ul><li>ghi</li></ul>`,
+        contentAfter: `<ul><li class="h2-fs">abc</li></ul><p class="h2-fs">[]def</p><ul><li>ghi</li></ul>`,
     });
 });
 
@@ -231,7 +229,7 @@ test("should carry font-size of list item to paragraph (4)", async () => {
             '<ol><li style="font-size: 18px;">abc<span style="font-size: 32px;">def</span>ghi[]</li></ol>',
         stepFunction: toggleOrderedList,
         contentAfter:
-            '<p><span style="font-size: 18px;">abc<span style="font-size: 32px;">def</span>ghi[]</span></p>',
+            '<p style="font-size: 18px;">abc<span style="font-size: 32px;">def</span>ghi[]</p>',
     });
 });
 
@@ -290,11 +288,10 @@ test("should change font-size of subpart of a list item (2)", async () => {
 });
 
 test("should pad list based on font-size", async () => {
-    const className = "h2-fs";
     await testEditor({
         contentBefore: "<ol><li>[a]</li></ol>",
-        stepFunction: (editor) => execCommand(editor, "formatFontSizeClassName", { className }),
-        contentAfter: `<ol><li class="${className}">[a]</li></ol>`,
+        stepFunction: setFontSizeClassName("h2-fs"),
+        contentAfter: `<ol><li class="h2-fs">[a]</li></ol>`,
     });
 });
 
@@ -359,7 +356,7 @@ test("should remove font-size and its classes from partially selected list item 
         styleContent: "ol { font: 14px Roboto }",
         contentBefore: `<ol><li>a</li><li style="font-size: 56px;">b[c]d</li><li>e</li></ol>`,
         stepFunction: (editor) => execCommand(editor, "removeFormat"),
-        contentAfter: `<ol style="padding-inline-start: 60px;"><li>a</li><li style="font-size: 56px;">b<span class="o_default_font_size">[c]</span>d</li><li>e</li></ol>`,
+        contentAfter: `<ol><li>a</li><li style="font-size: 56px;">b<span class="o_default_font_size">[c]</span>d</li><li>e</li></ol>`,
     });
 });
 

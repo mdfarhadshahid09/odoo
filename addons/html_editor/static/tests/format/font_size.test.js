@@ -1,14 +1,18 @@
 import { test, expect } from "@odoo/hoot";
 import { setupEditor, testEditor } from "../_helpers/editor";
 import { unformat } from "../_helpers/format";
-import { setFontSize, setFontSizeClassName, tripleClick } from "../_helpers/user_actions";
+import {
+    insertText,
+    setFontSize,
+    setFontSizeClassName,
+    tripleClick,
+} from "../_helpers/user_actions";
 import { Plugin } from "@html_editor/plugin";
 import { MAIN_PLUGINS } from "@html_editor/plugin_sets";
-import { animationFrame } from "@odoo/hoot-mock";
-import { execCommand } from "../_helpers/userCommands";
 import { press } from "@odoo/hoot-dom";
 import { getContent } from "../_helpers/selection";
 import { QWebPlugin } from "@html_editor/others/qweb_plugin";
+import { execCommand } from "../_helpers/userCommands";
 
 test("should change the font size of a few characters", async () => {
     await testEditor({
@@ -35,16 +39,8 @@ test("should change the font size of a whole heading after a triple click", asyn
             await tripleClick(editor.editable.querySelector("h1"));
             setFontSize("36px")(editor);
         },
-        contentAfter: '<h1><span style="font-size: 36px;">[ab]</span></h1><p>cd</p>',
+        contentAfter: '<h1 style="font-size: 36px;">[ab]</h1><p>cd</p>',
     });
-});
-
-test("should get ready to type with a different font size", async () => {
-    const { editor } = await setupEditor('<p class="p">ab[]cd</p>');
-    execCommand(editor, "formatFontSize", { size: "36px" });
-    await animationFrame();
-    expect(".p span").toHaveStyle({ "font-size": "36px" });
-    expect(".p span").toHaveAttribute("data-oe-zws-empty-inline", "");
 });
 
 test("should change the font-size for a character in an inline that has a font-size", async () => {
@@ -130,7 +126,7 @@ test("should add font size in selected table cells", async () => {
             '<table><tbody><tr><td class="o_selected_td"><p>[<br></p></td><td class="o_selected_td"><p>]<br></p></td></tr><tr><td><p><br></p></td><td><p><br></p></td></tr></tbody></table>',
         stepFunction: setFontSize("48px"),
         contentAfter:
-            '<table><tbody><tr><td><p><span style="font-size: 48px;">[<br></span></p></td><td><p><span style="font-size: 48px;">]<br></span></p></td></tr><tr><td><p><br></p></td><td><p><br></p></td></tr></tbody></table>',
+            '<table><tbody><tr><td><p style="font-size: 48px;">[<br></p></td><td><p style="font-size: 48px;">]<br></p></td></tr><tr><td><p><br></p></td><td><p><br></p></td></tr></tbody></table>',
     });
 });
 
@@ -140,7 +136,7 @@ test("should add font size in all table cells", async () => {
             '<table><tbody><tr><td class="o_selected_td"><p>[<br></p></td><td class="o_selected_td"><p><br></p></td></tr><tr><td class="o_selected_td"><p><br></p></td><td class="o_selected_td"><p><br>]</p></td></tr></tbody></table>',
         stepFunction: setFontSize("36px"),
         contentAfter:
-            '<table><tbody><tr><td><p><span style="font-size: 36px;">[<br></span></p></td><td><p><span style="font-size: 36px;"><br></span></p></td></tr><tr><td><p><span style="font-size: 36px;"><br></span></p></td><td><p><span style="font-size: 36px;">]<br></span></p></td></tr></tbody></table>',
+            '<table><tbody><tr><td><p style="font-size: 36px;">[<br></p></td><td><p style="font-size: 36px;"><br></p></td></tr><tr><td><p style="font-size: 36px;"><br></p></td><td><p style="font-size: 36px;">]<br></p></td></tr></tbody></table>',
     });
 });
 
@@ -150,7 +146,7 @@ test("should add font size in selected table cells with h1 as first child", asyn
             '<table><tbody><tr><td class="o_selected_td"><h1>[<br></h1></td><td class="o_selected_td"><h1><br>]</h1></td></tr><tr><td><h1><br></h1></td><td><h1><br></h1></td></tr></tbody></table>',
         stepFunction: setFontSize("18px"),
         contentAfter:
-            '<table><tbody><tr><td><h1><span style="font-size: 18px;">[<br></span></h1></td><td><h1><span style="font-size: 18px;">]<br></span></h1></td></tr><tr><td><h1><br></h1></td><td><h1><br></h1></td></tr></tbody></table>',
+            '<table><tbody><tr><td><h1 style="font-size: 18px;">[<br></h1></td><td><h1 style="font-size: 18px;">]<br></h1></td></tr><tr><td><h1><br></h1></td><td><h1><br></h1></td></tr></tbody></table>',
     });
 });
 
@@ -208,33 +204,30 @@ test("should apply font size on topmost `u` or `s` tags if multiple applied", as
 test("should add style to br except line-break br", async () => {
     const { editor, el } = await setupEditor("<p>[]abc<br><br></p>");
     await press(["ctrl", "a"]);
-    execCommand(editor, "formatFontSize", { size: "36px" });
-    expect(getContent(el)).toBe(`<p><span style="font-size: 36px;">[abc</span><br>]<br></p>`);
+    setFontSize("36px")(editor);
+    expect(getContent(el)).toBe(`<p style="font-size: 36px;">[abc<br>]<br></p>`);
 });
 
 test("should update the font size currectly if already has one", async () => {
     await testEditor({
         contentBefore: '<h2 style="font-size: 14px;">[abcdefg]</h2>',
         stepFunction: setFontSize("18px"),
-        contentAfter:
-            '<h2 style="font-size: 14px;"><span style="font-size: 18px;">[abcdefg]</span></h2>',
+        contentAfter: '<h2 style="font-size: 18px;">[abcdefg]</h2>',
     });
 });
 
 test("should add style to br except line-break br (2)", async () => {
     const { editor, el } = await setupEditor("<p>[]abc<br><br><br></p>");
     await press(["ctrl", "a"]);
-    execCommand(editor, "formatFontSize", { size: "36px" });
-    expect(getContent(el)).toBe(
-        `<p><span style="font-size: 36px;">[abc</span><br><span style="font-size: 36px;"><br></span>]<br></p>`
-    );
+    setFontSize("36px")(editor);
+    expect(getContent(el)).toBe(`<p style="font-size: 36px;">[abc<br><br>]<br></p>`);
 });
 
-test("should update the font class if the parent already has one", async () => {
+test("should update the font class if the block already has one", async () => {
     await testEditor({
         contentBefore: '<h2 class="h4-fs">[abcdefg]</h2>',
         stepFunction: setFontSizeClassName("h3-fs"),
-        contentAfter: '<h2 class="h4-fs"><span class="h3-fs">[abcdefg]</span></h2>',
+        contentAfter: '<h2 class="h3-fs">[abcdefg]</h2>',
     });
 });
 
@@ -252,4 +245,22 @@ test("should apply font size on non breaking space", async () => {
         stepFunction: setFontSize("36px"),
         contentAfter: `<div><p>a<span style="font-size: 36px;">[&nbsp;]</span>b</p></div>`,
     });
+});
+
+test("change font size on a collapsed cursor inside an existing size", async () => {
+    const { editor, el } = await setupEditor(`<p><span style="font-size: 14px;">ab[]cd</span></p>`);
+    execCommand(editor, "formatFontSize", { size: "36px" });
+    await insertText(editor, "x");
+    expect(getContent(el)).toBe(
+        `<p><span style="font-size: 14px;">ab</span><span style="font-size: 36px;">x[]</span><span style="font-size: 14px;">cd</span></p>`
+    );
+});
+
+test("changing font size twice on a collapsed cursor before typing keeps the last size", async () => {
+    const { editor, el } = await setupEditor(`<p>ab[]cd</p>`);
+    // Pick 36px, then change to 24px without typing in between.
+    execCommand(editor, "formatFontSize", { size: "36px" });
+    execCommand(editor, "formatFontSize", { size: "24px" });
+    await insertText(editor, "x");
+    expect(getContent(el)).toBe(`<p>ab<span style="font-size: 24px;">x[]</span>cd</p>`);
 });

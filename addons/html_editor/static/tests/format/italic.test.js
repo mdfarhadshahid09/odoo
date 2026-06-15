@@ -35,7 +35,7 @@ test("should make two paragraphs italic", async () => {
     await testEditor({
         contentBefore: "<p>[abc</p><p>def]</p>",
         stepFunction: italic,
-        contentAfter: `<p><em>[abc</em></p><p><em>def]</em></p>`,
+        contentAfter: `<p style="font-style: italic;">[abc</p><p style="font-style: italic;">def]</p>`,
     });
 });
 
@@ -64,7 +64,7 @@ test("should make a whole heading italic after a triple click", async () => {
             await tripleClick(editor.editable.querySelector("h1"));
             italic(editor);
         },
-        contentAfter: `<h1><em>[ab]</em></h1><p>cd</p>`,
+        contentAfter: `<h1 style="font-style: italic;">[ab]</h1><p>cd</p>`,
     });
 });
 
@@ -84,7 +84,7 @@ test("should make a selection starting with italic text fully italic", async () 
     await testEditor({
         contentBefore: `<p><em>[ab</em></p><p>c]d</p>`,
         stepFunction: italic,
-        contentAfter: `<p><em>[ab</em></p><p><em>c]</em>d</p>`,
+        contentAfter: `<p style="font-style: italic;">[ab</p><p><em>c]</em>d</p>`,
     });
 });
 
@@ -92,7 +92,7 @@ test("should make a selection with italic text in the middle fully italic", asyn
     await testEditor({
         contentBefore: `<p>[a<em>b</em></p><p><em>c</em>d]e</p>`,
         stepFunction: italic,
-        contentAfter: `<p><em>[ab</em></p><p><em>cd]</em>e</p>`,
+        contentAfter: `<p style="font-style: italic;">[ab</p><p><em>cd]</em>e</p>`,
     });
 });
 
@@ -100,7 +100,7 @@ test("should make a selection ending with italic text fully italic", async () =>
     await testEditor({
         contentBefore: `<p>[ab</p><p><em>c]d</em></p>`,
         stepFunction: italic,
-        contentAfter: `<p><em>[ab</em></p><p><em>c]d</em></p>`,
+        contentAfter: `<p style="font-style: italic;">[ab</p><p><em>c]d</em></p>`,
     });
 });
 
@@ -112,8 +112,8 @@ test("should make two paragraphs (separated with whitespace) italic", async () =
         `,
         stepFunction: italic,
         contentAfter: `
-            <p><em>[abc</em></p>
-            <p><em>def]</em></p>
+            <p style="font-style: italic;">[abc</p>
+            <p style="font-style: italic;">def]</p>
         `,
     });
 });
@@ -141,8 +141,8 @@ test("should make two paragraphs (separated with whitespace) italic, then not it
         stepFunction: async (editor, { assertContentEquals }) => {
             italic(editor);
             assertContentEquals(`
-            <p><em>[abc</em></p>
-            <p><em>def]</em></p>
+            <p style="font-style: italic;">[abc</p>
+            <p style="font-style: italic;">def]</p>
         `);
             italic(editor);
         },
@@ -153,42 +153,26 @@ test("should make two paragraphs (separated with whitespace) italic, then not it
     });
 });
 
-test("should get ready to type in italic", async () => {
-    await testEditor({
-        contentBefore: `<p>ab[]cd</p>`,
-        stepFunction: italic,
-        contentAfterEdit: `<p>ab<em data-oe-zws-empty-inline="">\u200B[]</em>cd</p>`,
-        contentAfter: `<p>ab[]cd</p>`,
-    });
-});
-
-test("should get ready to type in not italic", async () => {
-    await testEditor({
-        contentBefore: `<p><em>ab[]cd</em></p>`,
-        stepFunction: italic,
-        contentAfterEdit: `<p><em>ab</em><span data-oe-zws-empty-inline="">\u200B[]</span><em>cd</em></p>`,
-        contentAfter: `<p><em>ab[]cd</em></p>`,
-    });
-});
-
 test("should not format non-editable text (italic)", async () => {
     await testEditor({
         contentBefore: '<p>[a</p><p contenteditable="false">b</p><p>c]</p>',
         stepFunction: italic,
-        contentAfter: `<p><em>[a</em></p><p contenteditable="false">b</p><p><em>c]</em></p>`,
+        contentAfter: `<p style="font-style: italic;">[a</p><p contenteditable="false">b</p><p style="font-style: italic;">c]</p>`,
     });
 });
 
-test("should remove empty italic tag when changing selection", async () => {
+test("should change italic active state when changing selection", async () => {
     const { editor, el } = await setupEditor("<p>ab[]cd</p>");
 
     italic(editor);
     await tick();
-    expect(getContent(el)).toBe(`<p>ab<em data-oe-zws-empty-inline="">\u200B[]</em>cd</p>`);
+    expect(getContent(el)).toBe(`<p>ab[]cd</p>`);
 
     await simulateArrowKeyPress(editor, "ArrowLeft");
     await tick(); // await selectionchange
     expect(getContent(el)).toBe(`<p>a[]bcd</p>`);
+    await insertText(editor, "x");
+    expect(getContent(el)).toBe(`<p>ax[]bcd</p>`);
 });
 
 test("should make a few characters italic inside table (italic)", async () => {
@@ -219,17 +203,17 @@ test("should make a few characters italic inside table (italic)", async () => {
             <table class="table table-bordered o_table o_selected_table">
                 <tbody>
                     <tr>
-                        <td class="o_selected_td"><p><em>[abc</em></p></td>
+                        <td class="o_selected_td"><p style="font-style: italic;">[abc</p></td>
                         <td><p><br></p></td>
                         <td><p><br></p></td>
                     </tr>
                     <tr>
-                        <td class="o_selected_td"><p><em>def</em></p></td>
+                        <td class="o_selected_td"><p style="font-style: italic;">def</p></td>
                         <td><p><br></p></td>
                         <td><p><br></p></td>
                     </tr>
                     <tr>
-                        <td class="o_selected_td"><p><em>]<br></em></p></td>
+                        <td class="o_selected_td"><p style="font-style: italic;">]<br></p></td>
                         <td><p><br></p></td>
                         <td><p><br></p></td>
                     </tr>
@@ -248,7 +232,7 @@ test("should not add history commit for italic on collapsed selection", async ()
     // commit. The empty inline tag is temporary: auto-cleaned if unused. We want
     // to avoid having a phantom commit in the history.
     await press(["ctrl", "i"]);
-    expect(getContent(el)).toBe(`<p>abcd<em data-oe-zws-empty-inline="">\u200B[]</em></p>`);
+    expect(getContent(el)).toBe(`<p>abcd[]</p>`);
 
     await insertText(editor, "A");
     expect(getContent(el)).toBe(`<p>abcd<em>A[]</em></p>`);

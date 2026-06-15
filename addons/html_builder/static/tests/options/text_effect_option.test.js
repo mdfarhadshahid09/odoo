@@ -112,15 +112,15 @@ describe("nesting", () => {
         await press("0");
         await advanceTime(200);
         await animationFrame();
-        await waitFor(":iframe span[style] span[data-text-effect]");
-        const fontSizeEl = queryOne(`:iframe span[style*="font-size"]`);
+        await waitFor(":iframe p[style] span[data-text-effect]");
+        const fontSizeEl = queryOne(`:iframe p[style*="font-size"]`);
         const fontSizeProperty = fontSizeEl.style.fontSize; // Current representation of 50px
 
         // Remove text effect
         await contains(".o-select-text-effect").click();
         await contains(".fa-trash").click();
         expect(getContent(contentEl)).toBe(
-            `<p><span class="o_rfs" style="font-size: ${fontSizeProperty};">[Text]</span></p>`
+            `<p class="o_rfs" style="font-size: ${fontSizeProperty};">[Text]</p>`
         );
     });
     test("apply text effect on font size, then remove text effect should keep font size", async () => {
@@ -142,20 +142,20 @@ describe("nesting", () => {
         await press("0");
         await advanceTime(200);
         await animationFrame();
-        await waitFor(":iframe span[style]");
-        const fontSizeEl = queryOne(":iframe span[style]");
+        await waitFor(":iframe p[style]");
+        const fontSizeEl = queryOne(":iframe p[style]");
         const fontSizeProperty = fontSizeEl.style.fontSize; // Current representation of 50px
 
         // Apply text effect
         await contains(".o-select-text-effect").click();
         await contains(`[data-action-id="setTextEffect"][data-action-value*="sharp"]`).click();
         expect(`:iframe [data-text-effect*="sharp"]`).toHaveStyle("text-shadow");
-        await waitFor(":iframe span[style] span[data-text-effect]");
+        await waitFor(":iframe p[style] span[data-text-effect]");
 
         // Remove text effect
         await contains(".fa-trash").click();
         expect(getContent(contentEl)).toBe(
-            `<p><span class="o_rfs" style="font-size: ${fontSizeProperty};">[Text</span>]</p>`
+            `<p class="o_rfs" style="font-size: ${fontSizeProperty};">[Text]</p>`
         );
     });
 
@@ -180,11 +180,11 @@ describe("nesting", () => {
 
         // Apply bold
         await contains(".fa-bold").click();
-        await waitFor(":iframe strong");
+        await waitFor(":iframe p[style*='font-weight']");
 
         // Remove bold
         await contains(".fa-bold").click();
-        await waitForNone(":iframe strong");
+        await waitForNone(":iframe p[style*='font-weight']");
         expect(`:iframe [data-text-effect*="sharp"]`).toHaveStyle("text-shadow");
     });
 
@@ -202,18 +202,18 @@ describe("nesting", () => {
 
         // Apply bold
         await contains(".fa-bold").click();
-        await waitFor(":iframe strong");
+        await waitFor(":iframe p[style*='font-weight']");
 
         // Apply text effect
         await contains(".oi-ellipsis-v").click();
         await contains(".o-select-text-effect").click();
         await contains(`[data-action-id="setTextEffect"][data-action-value*="sharp"]`).click();
         expect(`:iframe [data-text-effect*="sharp"]`).toHaveStyle("text-shadow");
-        await waitFor(":iframe strong span[data-text-effect]");
+        await waitFor(":iframe p[style*='font-weight'] span[data-text-effect]");
 
         // Remove bold
         await contains(".fa-bold").click();
-        await waitForNone(":iframe strong");
+        await waitForNone(":iframe p[style*='font-weight']");
         expect(`:iframe [data-text-effect*="sharp"]`).toHaveStyle("text-shadow");
     });
 });

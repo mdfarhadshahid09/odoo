@@ -1,20 +1,12 @@
 import { proxy } from "@odoo/owl";
 import { Plugin } from "@html_editor/plugin";
-import { unwrapContents } from "@html_editor/utils/dom";
-import { childNodeIndex, DIRECTIONS, nodeSize } from "@html_editor/utils/position";
 import { withSequence } from "@html_editor/utils/resource";
 import { _t } from "@web/core/l10n/translation";
 import { TextEffectSelector } from "./text_effect_selector";
 import { BuilderAction } from "@html_builder/core/builder_action";
-import {
-    ancestors,
-    closestElement,
-    findFurthest,
-    selectElements,
-} from "@html_editor/utils/dom_traversal";
+import { closestElement, selectElements } from "@html_editor/utils/dom_traversal";
 import { isHtmlContentSupported } from "@html_editor/core/selection_plugin";
 import { TextEffectUtil } from "./text_effect_util";
-import { getDeepestEditablePosition } from "@html_editor/utils/dom_info";
 
 export class TextEffectPlugin extends Plugin {
     static id = "textEffect";
@@ -45,6 +37,21 @@ export class TextEffectPlugin extends Plugin {
                     isHtmlContentSupported(selection) && !selection.isCollapsed,
             }),
         ],
+        format_specs: [
+            {
+                id: "textEffect",
+                isFormatted: (node) => !!closestElement(node, "[data-text-effect]"),
+                hasStyle: (node) => !!node.dataset?.textEffect,
+                addStyle: (node, props) => {
+                    node.dataset.textEffect = props?.textEffect ?? JSON.stringify({});
+                    TextEffectUtil.applyConfiguredEffects(node);
+                },
+                removeStyle: (node) => {
+                    delete node.dataset.textEffect;
+                    TextEffectUtil.applyConfiguredEffects(node);
+                },
+            },
+        ],
         has_format_predicates: (node) => {
             const effectEl = closestElement(node, "[data-text-effect]");
             if (effectEl && !!JSON.parse(effectEl.dataset.textEffect).preset) {
@@ -58,15 +65,8 @@ export class TextEffectPlugin extends Plugin {
         },
         clean_for_save_processors: this.removeEmptyTextEffects.bind(this),
         on_all_formats_removed_handlers: () => {
-            for (const node of this.dependencies.selection.getTargetedNodes()) {
-                const formattedElement = closestElement(node, "[data-text-effect]");
-                if (formattedElement) {
-                    delete formattedElement.dataset.textEffect;
-                    TextEffectUtil.applyConfiguredEffects(formattedElement);
-                    this.toolbarIconState.isActive = this.isTextEffectActive();
-                    this.toolbarIconState.isDisabled = this.isTextEffectDisabled();
-                }
-            }
+            this.toolbarIconState.isActive = this.isTextEffectActive();
+            this.toolbarIconState.isDisabled = this.isTextEffectDisabled();
         },
     };
     setup() {
@@ -96,150 +96,62 @@ export class TextEffectPlugin extends Plugin {
         }
     }
     /**
-     * @return {HTMLElement?} The `commonAncestorContainer` after the split
-     * (null if splits are prevented by an unsplittable node)
-     */
-    splitForTextEffect({ anchorNode, focusNode, commonAncestorContainer }) {
-        let commonAncestor = commonAncestorContainer;
-        for (let [node, forward] of [
-            [anchorNode, true],
-            [focusNode, false],
-        ]) {
-            let needToMeetCommonAncestor =
-                node !== commonAncestor && node.parentNode !== commonAncestor;
-            let needToMeetTextEffectAncestor = !!closestElement(node, "[data-text-effect]");
-            let updatedCommonAncestor = needToMeetCommonAncestor ? undefined : commonAncestor;
-
-            // Go up to the common ancestor of the selection, or to the
-            // containing text with effect (whichever is the furthest)
-            while (needToMeetCommonAncestor || needToMeetTextEffectAncestor) {
-                if (needToMeetTextEffectAncestor && node.parentNode.matches("[data-text-effect]")) {
-                    needToMeetTextEffectAncestor = false;
-                }
-                const updatingCommonAncestor = commonAncestor === node.parentNode;
-                const splitIndex = childNodeIndex(node);
-                if (forward ? splitIndex > 0 : splitIndex < node.parentNode.childNodes.length - 1) {
-                    // Split the node if needed, abort if unsplittable (unless it is a text with effect)
-                    if (
-                        this.dependencies.split.isUnsplittable(node.parentNode) &&
-                        !node.parentNode.matches("[data-text-effect]")
-                    ) {
-                        return;
-                    }
-                    node = this.dependencies.split.splitElement(
-                        node.parentNode,
-                        splitIndex + (forward ? 0 : 1)
-                    )[forward ? 1 : 0];
-                } else {
-                    node = node.parentNode;
-                }
-                if (updatingCommonAncestor) {
-                    updatedCommonAncestor = node.parentNode;
-                }
-                if (needToMeetCommonAncestor && node.parentNode === commonAncestor) {
-                    needToMeetCommonAncestor = false;
-                }
-            }
-            commonAncestor = updatedCommonAncestor || commonAncestor;
-        }
-        return commonAncestor;
-    }
-    /**
-     * Create a span with the default text effect, on the selection
+     * Create a span with the default text effect, on the selection.
+     *
+     * The wrapper is created through the format pipeline
+     * (`format.requestFormat`), using the "textEffect" format_spec: it splits
+     * the inline ancestors as needed, wraps the selected text in a span and
+     * strips any overlapping text effect (the spec's removeStyle is invoked on
+     * the parts split off).
      *
      * @returns {{element: HTMLElement, didRemoveOtherTextEffect: boolean}|{}}
      */
     createDefaultTextEffect() {
-        /*
-        We need to create 1 element with the content of the selection to set the
-        text effect. This element must be the only text effect element for
-        the selected text
+        let selection = this.dependencies.selection.getEditableSelection();
+        // Inherit the configuration of a neighbouring text effect if there is
+        // one, otherwise start from the defaults.
+        const recycleFromElement =
+            closestElement(
+                selection.startContainer.previousSibling || selection.startContainer,
+                "[data-text-effect]"
+            ) ||
+            closestElement(
+                selection.endContainer.nextSibling || selection.endContainer,
+                "[data-text-effect]"
+            );
+        const textEffect = recycleFromElement?.dataset.textEffect ?? JSON.stringify({});
 
-        To be able to create 1 new element containing the selection, we need to
-        split the elements that are descendants of the common ancestor and that
-        contains one end of the selection.
+        const previousWrappers = new Set(this.editable.querySelectorAll("[data-text-effect]"));
+        this.dependencies.format.requestFormat("textEffect", {
+            applyStyle: true,
+            formatProps: { textEffect },
+            shouldAddStep: false,
+        });
 
-        To remove any other overlapping effect on text, we need to:
-        - remove the effect on the part of a splitted element that falls
-          inside the selection
-        - split ancestor text with effect that fully contains the selection, to
-          remove the effect on the part containing the selection
-        - remove text effect inside of the created element
-
-        If these splits would split an unsplittable node, we abort
-        */
-        this.dependencies.split.splitSelection();
-        const selection = this.dependencies.selection.getSelectionData().deepEditableSelection;
-        this.dependencies.selection.setSelection(selection);
-        const commonAncestor = this.splitForTextEffect(selection);
-        if (!commonAncestor) {
+        selection = this.dependencies.selection.getEditableSelection();
+        const element =
+            closestElement(selection.commonAncestorContainer, "[data-text-effect]") ||
+            selectElements(
+                closestElement(selection.commonAncestorContainer),
+                "[data-text-effect]"
+            )[0];
+        if (!element) {
             return {};
         }
-        const { startContainer, endContainer, direction } = selection;
-
-        const range = new Range();
-        range.setStartBefore(
-            findFurthest(startContainer, commonAncestor, () => true) || startContainer
+        // Applying the effect may have split off (and thus removed) an
+        // overlapping text effect: such nodes are now disconnected.
+        const didRemoveOtherTextEffect = [...previousWrappers].some(
+            (wrapper) => !wrapper.isConnected || !wrapper.dataset.textEffect
         );
-        range.setEndAfter(findFurthest(endContainer, commonAncestor, () => true) || endContainer);
-        const span = this.document.createElement("span");
-        range.surroundContents(span);
-        // Remove text effect inside the span and containing the span (the ancestors have been split so it only contains the span)
-        let didRemoveOtherTextEffect = false;
-        for (const node of [
-            ...span.querySelectorAll("[data-text-effect]"),
-            ...ancestors(span, this.editable).filter((n) => n.matches("[data-text-effect]")),
-        ]) {
-            unwrapContents(node);
-            didRemoveOtherTextEffect = true;
-        }
-        const recycleFromElement =
-            closestElement(span.previousSibling || span, "[data-text-effect]") ||
-            closestElement(span.nextSibling || span, "[data-text-effect]");
-        if (recycleFromElement) {
-            // Start from neighbour's effects.
-            span.dataset.textEffect = recycleFromElement.dataset.textEffect;
-        } else {
-            // Start from defaults.
-            span.dataset.textEffect = JSON.stringify({});
-        }
-        TextEffectUtil.applyConfiguredEffects(span);
-        // Select the deepest editable positions instead of the text-effect wrapper itself.
-        // The wrapper can contain block elements (<p>, headings, etc.), and later formatting
-        // operations (like font size) may introduce nested inline spans inside those blocks.
-        // Keeping the selection on the wrapper boundaries causes selection restoration issues
-        // when the text-effect wrapper is removed/unwrapped.
-        const [selectionStart, selectionEnd] = [
-            getDeepestEditablePosition(span, 0),
-            getDeepestEditablePosition(span, nodeSize(span)),
-        ];
-        this.dependencies.selection.setSelection(
-            direction === DIRECTIONS.RIGHT
-                ? {
-                      anchorNode: selectionStart[0],
-                      anchorOffset: selectionStart[1],
-                      focusNode: selectionEnd[0],
-                      focusOffset: selectionEnd[1],
-                  }
-                : {
-                      anchorNode: selectionEnd[0],
-                      anchorOffset: selectionEnd[1],
-                      focusNode: selectionStart[0],
-                      focusOffset: selectionStart[1],
-                  }
-        );
-        return { element: span, didRemoveOtherTextEffect };
+        return { element, didRemoveOtherTextEffect };
     }
     /**
      *
      * @returns {{element: HTMLElement, onReset: Function}|{}}
      */
     getTextEffectOrCreateDefault() {
-        const resetTextEffect = (el) => {
-            const cursors = this.dependencies.selection.preserveSelection();
-            unwrapContents(el);
-            cursors.restore();
-            this.dependencies.history.commit();
+        const resetTextEffect = () => {
+            this.dependencies.format.requestFormat("textEffect", { applyStyle: false });
         };
 
         const existingTextEffectEl = this.getTextEffect();
