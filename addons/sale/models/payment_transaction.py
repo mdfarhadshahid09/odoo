@@ -34,9 +34,15 @@ class PaymentTransaction(models.Model):
             # self.provider_id.so_reference_type is empty
             order_reference = False
 
+<<<<<<< 9a88bc9da18aa776e0dae72982cad4c3dc9217c0
         invoice_journal = self.env["account.journal"].search(
             [("type", "=", "sale"), ("company_id", "=", self.env.company.id)], limit=1
         )
+||||||| 5fdd8d836d34b9002ff2b88d978d65dad9e03ad4
+        invoice_journal = self.env['account.journal'].search([('type', '=', 'sale'), ('company_id', '=', self.env.company.id)], limit=1)
+=======
+        invoice_journal = self.env['account.journal'].search([('type', '=', 'sale'), ('company_id', '=', self.company_id.id)], limit=1)
+>>>>>>> 22e8fa810e91fae014deaff0abfe8625e7fd885e
         if invoice_journal:
             order_reference = invoice_journal._process_reference_for_sale_order(order_reference)
 
