@@ -64,7 +64,7 @@ class ZatcaMixin(models.AbstractModel):
         :return:
         """
         self.ensure_one()
-        return not self.commercial_partner_id.is_company
+        return self.l10n_sa_invoice_type == 'simplified'
 
     def _compute_qr_code_str(self):
         for record in self:

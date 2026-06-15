@@ -4,3 +4,4 @@ l10n_sa_edi_document_readonly,l10n_sa_edi.document,model_l10n_sa_edi_document,ba
 l10n_sa_edi_document_group_invoice,l10n_sa_edi.document,model_l10n_sa_edi_document,account.group_account_invoice,1,1,1,1
 l10n_sa_edi_log_readonly,l10n_sa_edi.log,model_l10n_sa_edi_log,base.group_user,1,0,0,0
 l10n_sa_edi_log_group_invoice,l10n_sa_edi.log,model_l10n_sa_edi_log,account.group_account_invoice,1,1,1,1
+l10n_sa_edi_transaction_type,l10n_sa_edi.transaction.type,model_l10n_sa_edi_transaction_type,base.group_user,1,0,0,0
