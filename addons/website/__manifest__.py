@@ -228,6 +228,7 @@
         'views/snippets/s_animated_cover.xml',
         'views/snippets/s_projects_list.xml',
         'views/snippets/s_age_verification_popup.xml',
+        'views/snippets/s_team_board.xml',
         'views/new_page_template_templates.xml',
         'views/website_views.xml',
         'views/website_pages_views.xml',
@@ -300,6 +301,8 @@
             'website/static/src/js/highlight_utils.js',
             'website/static/src/client_actions/website_preview/website_builder_action.editor.scss',
             'website/static/src/components/user_switch.*',
+            'website/static/src/components/team_board_contact_dialog/**/*',
+            'website/static/src/components/team_board_contact_dialog_copy_email/**/*',
         ],
         'web.assets_frontend_minimal': [
             'website/static/src/utils/misc.js',
@@ -409,6 +412,8 @@
             'website/static/src/snippets/s_table_of_content/000.scss',
             'google_recaptcha/static/src/js/recaptcha.js',
             'website/static/src/js/content/generate_video_iframe.js',
+            'website/static/src/components/team_board_contact_dialog/**/*',
+            'website/static/src/components/team_board_contact_dialog_copy_email/**/*',
         ],
         'web._assets_frontend_helpers': [
             ('prepend', 'website/static/src/scss/bootstrap_overridden.scss'),
