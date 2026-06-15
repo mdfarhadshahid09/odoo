@@ -1,4 +1,4 @@
-import { setSelection } from "@html_editor/../tests/_helpers/selection";
+import { getContent, setSelection } from "@html_editor/../tests/_helpers/selection";
 import { insertText } from "@html_editor/../tests/_helpers/user_actions";
 import { FileSelector } from "@html_editor/main/media/media_dialog/file_selector";
 import { uploadService } from "@html_editor/main/media/media_dialog/upload_progress_toast/upload_service";
@@ -195,6 +195,30 @@ test("mention a channel", async () => {
     await press("a");
     await animationFrame();
     expect.verifySteps(["get_mention_suggestions: a"]);
+});
+
+test("mention anchor should be surrounded by feff text nodes", async () => {
+    await mountViewInDialog({
+        type: "form",
+        resModel: "mail.compose.message",
+        arch: `
+        <form>
+            <field name="body" type="html" widget="html_composer_message"/>
+        </form>`,
+    });
+
+    const editable = queryOne(`[name='body'] .odoo-editor-editable`);
+    setSelection({ anchorNode: editable.firstChild, anchorOffset: 0 });
+    await insertText(htmlEditor, "@");
+    await animationFrame();
+    await press("a");
+    await waitFor(".overlay .o-mail-NavigableList .o-mail-NavigableList-item");
+    await press("enter");
+    await animationFrame();
+
+    expect(getContent(editable)).toBe(
+        '<div class="o-paragraph">\uFEFF<a target="_blank" data-oe-protected="true" contenteditable="false" href="https://www.hoot.test/odoo/res.partner/17" class="o_mail_redirect" data-oe-id="17" data-oe-model="res.partner">@Mitchell Admin</a>\uFEFF[]</div>'
+    );
 });
 
 describe("Remove attachments", () => {
