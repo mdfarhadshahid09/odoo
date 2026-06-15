@@ -721,7 +721,13 @@ class PurchaseOrderLine(models.Model):
         if not 'accrual_entry_date' in self.env.context:
             return False
         accrual_date = fields.Date.from_string(self.env.context['accrual_entry_date'])
+<<<<<<< 1f10ff21e6878a27df5b68bda85d6253925e6cf3
         return accrual_date < fields.Date.context_today(self)
+||||||| e5325581299975cb4122821a43d270a1020b382a
+        return accrual_date < fields.Date.today()
+=======
+        return accrual_date and accrual_date < fields.Date.today()
+>>>>>>> 3100f72e23b822fa2705dad376acfb340b4486b1
 
     def _update_date_planned(self, updated_date):
         self.date_planned = updated_date
