@@ -60,7 +60,6 @@ li {
 .o_customer_display_orderline {
     scroll-snap-align: center;
     animation: item_in 1s ease;
-    padding: 0 !important;
 
     &:not(:last-child) {
         border-bottom: $border-width solid $border-color;
