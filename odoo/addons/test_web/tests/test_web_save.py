@@ -41,8 +41,8 @@ class TestWebSave(TransactionCase):
             {'name': 'test', 'image_wo_attachment': SVG_B64},
             {'image_wo_attachment': {}, 'image_wo_attachment_related': {}},
         )
-        self.assertEqual(result['image_wo_attachment'], '322.00 bytes')
-        self.assertEqual(result['image_wo_attachment_related'], '322.00 bytes')
+        self.assertEqual(result['image_wo_attachment'], {'file_name': '', 'size': 322})
+        self.assertEqual(result['image_wo_attachment_related'], {'file_name': '', 'size': 322})
 
         # check cache values
         record = self.env['test_orm.binary_svg'].browse(result['id'])
@@ -60,8 +60,9 @@ class TestWebSave(TransactionCase):
             {'image_wo_attachment': JPG_B64},
             {'image_wo_attachment': {}, 'image_wo_attachment_related': {}},
         )
-        self.assertEqual(result['image_wo_attachment'], '29.47 Kb')
-        self.assertEqual(result['image_wo_attachment_related'], '29.47 Kb')
+        expected = {'file_name': '', 'size': record.image_wo_attachment.size}
+        self.assertEqual(result['image_wo_attachment'], expected)
+        self.assertEqual(result['image_wo_attachment_related'], expected)
 
         # check cache values
         self.assertEqual(record.image_wo_attachment.content, JPG_RAW)
