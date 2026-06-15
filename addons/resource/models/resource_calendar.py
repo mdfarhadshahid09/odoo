@@ -85,36 +85,53 @@ class ResourceCalendar(models.Model):
             Or attendance without date, to unlink when the calendar will be/is variable"""
         return self.attendance_ids.filtered(lambda a: a.date if (next_calendar_type or a.calendar_id.calendar_type) == "fixed" else not a.date)
 
-    def _get_fully_excluded_attendances(self):
-        """Return recurrent variable-calendar attendances where every occurrence is excluded.
-
-        This can occur when exclude_occurence() advances self.date onto a date that is
-        already present in recurrency_excluded_occurences as a string, due to a type
-        mismatch between date objects and the ISO strings stored in the JSON field.
-        """
-        candidates = self.attendance_ids.filtered(
-            lambda a: a.recurrency and a.date
-                and fields.Date.to_string(a.date) in (a.recurrency_excluded_occurences or [])
-        )
-
-        def _all_occurrences_excluded(att):
-            if att.recurrency_end_type == 'forever':
+    def _convert_single_occurrence_recurrencies(self):
+        """Convert recurrent attendances with only one visible occurrence into ad-hoc attendances."""
+        def _has_single_remaining_occurrence(att):
+            if not att.recurrency or not att.date or att.recurrency_end_type == 'forever':
                 return False
             excluded = set(att.recurrency_excluded_occurences or [])
-            delta_days = timedelta(**{att.recurrency_type: att.recurrency_interval})
-            current = att.date
+            delta = timedelta(**{att.recurrency_type: att.recurrency_interval})
+            current = att.date + delta
             while current <= att.recurrency_until:
                 if fields.Date.to_string(current) not in excluded:
                     return False
-                current += delta_days
+                current += delta
             return True
 
-        return candidates.filtered(_all_occurrences_excluded)
+        single_occurrence = self.attendance_ids.filtered(_has_single_remaining_occurrence)
+        single_occurrence.write({'recurrency': False, 'recurrency_excluded_occurences': False})
+
+    def _clean_excluded_occurrences(self):
+        """Remove stale or duplicate entries from recurrency_excluded_occurences.
+
+        Removes dates before the attendance start, dates past recurrency_until,
+        dates that don't fall on a valid recurrency occurrence, and duplicates —
+        in a single pass per attendance.
+        """
+        for att in self.attendance_ids.filtered(lambda a: a.recurrency and a.recurrency_excluded_occurences and a.date):
+            date_str = fields.Date.to_string(att.date)
+            until_str = fields.Date.to_string(att.recurrency_until) if att.recurrency_end_type != 'forever' else None
+            seen = set()
+            cleaned = []
+            for d in att.recurrency_excluded_occurences:
+                if d < date_str or (until_str and d > until_str) or d in seen:
+                    continue
+                diff_days = (fields.Date.from_string(d) - att.date).days
+                if att.recurrency_type == 'days' and diff_days % att.recurrency_interval:
+                    continue
+                if att.recurrency_type == 'weeks' and (diff_days % 7 or (diff_days // 7) % att.recurrency_interval):
+                    continue
+                seen.add(d)
+                cleaned.append(d)
+            if cleaned != att.recurrency_excluded_occurences:
+                att.recurrency_excluded_occurences = cleaned
 
     def _calendar_clean_up(self):
         """Clean up attendance records that should not be kept."""
         self._get_attendances_to_unlink().unlink()
-        self._get_fully_excluded_attendances().unlink()
+        self._clean_excluded_occurrences()
+        self._convert_single_occurrence_recurrencies()
 
     # --------------------------------------------------
     # Compute Methods

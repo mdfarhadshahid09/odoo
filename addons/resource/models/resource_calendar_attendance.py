@@ -422,7 +422,10 @@ class ResourceCalendarAttendance(models.Model):
         self.ensure_one()
         if (parsed_date := parse_iso_date(date)) == self.date:
             new_date = parsed_date
-            while new_date <= self.recurrency_until and new_date in [self.date] + (self.recurrency_excluded_occurences or []):
+            excluded = set(self.recurrency_excluded_occurences or [])
+            while new_date <= self.recurrency_until and (
+                new_date == self.date or fields.Date.to_string(new_date) in excluded
+            ):
                 new_date += timedelta(**{self.recurrency_type: self.recurrency_interval})
             if new_date <= self.recurrency_until:
                 if self.recurrency_end_type == 'times':
