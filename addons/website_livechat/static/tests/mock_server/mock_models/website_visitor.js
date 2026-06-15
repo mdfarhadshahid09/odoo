@@ -83,7 +83,10 @@ export class WebsiteVisitor extends websiteModels.WebsiteVisitor {
             data.last_track_ids = mailDataHelpers.Store.many(
                 WebsiteTrack.browse(track_records.map((t) => t.id)),
                 makeKwArgs({
-                    fields: [mailDataHelpers.Store.one("page_id", ["name"]), "visit_datetime"],
+                    fields: [
+                        mailDataHelpers.Store.one("page_id", ["name", "url"]),
+                        "visit_datetime",
+                    ],
                     sort: (a, b) => {
                         if (a.visit_datetime === b.visit_datetime) {
                             return a.id - b.id;
