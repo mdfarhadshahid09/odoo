@@ -1753,6 +1753,12 @@ class ResUsersApikeysDescription(models.TransientModel):
         )) + [custom_duration]
 
     name = fields.Char("Description", required=True)
+    scope = fields.Selection(
+        [('rpc', 'RPC')],
+        string='Scope',
+        required=True,
+        default='rpc',
+    )
     duration = fields.Selection(
         selection='_selection_duration', string='Duration', required=True,
         default=lambda self: self._selection_duration()[0][0]
@@ -1794,7 +1800,7 @@ class ResUsersApikeysDescription(models.TransientModel):
         self.check_access_make_key()
 
         description = self.sudo()
-        k = self.env['res.users.apikeys']._generate(None, description.name, self.expiration_date)
+        k = self.env['res.users.apikeys']._generate(description.scope, description.name, self.expiration_date)
         description.unlink()
 
         return {
