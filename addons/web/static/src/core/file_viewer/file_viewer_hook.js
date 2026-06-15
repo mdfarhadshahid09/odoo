@@ -12,8 +12,10 @@ const fileViewerService = {
             /**
              * @param {import("@web/core/file_viewer/file_viewer").FileViewer.props.files[]} file
              * @param {import("@web/core/file_viewer/file_viewer").FileViewer.props.files} files
+             * @param {Object} [options]
+             * @param {Function} [options.onUnlink]
              */
-            function open(file, files = [file]) {
+            function open(file, files = [file], { onUnlink } = {}) {
                 closeFn?.();
                 if (!file.isViewable) {
                     return;
@@ -26,6 +28,7 @@ const fileViewerService = {
                         {
                             files: viewableFiles,
                             startIndex: index,
+                            onUnlink,
                             close: () => closeFn?.(),
                         },
                         { rootId: owner?.root?.el?.getRootNode()?.host?.id }
