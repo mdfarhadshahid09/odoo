@@ -1,16 +1,13 @@
-import { props, t } from "@odoo/owl";
-import { BadgeTag, badgeTagProps } from "./badge_tag";
+import { t } from "@odoo/owl";
+import { BadgeTag } from "./badge_tag";
 
 export class BadgeTagDot extends BadgeTag {
     static hexRegex = /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
     static template = "web.BadgeTagDot";
-    props = props({
-        ...badgeTagProps,
-        color: t.string().optional(""),
-    });
+    static colorType = t.string().optional("");
 
     get dotColor() {
-        const dotColor = this.props.color;
+        const dotColor = this.color.color;
         return BadgeTagDot.hexRegex.test(dotColor) ? dotColor : null;
     }
 

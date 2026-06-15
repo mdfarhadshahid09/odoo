@@ -4,7 +4,6 @@ import { _t } from "@web/core/l10n/translation";
 import { useForwardRefToParent } from "@web/core/utils/hooks";
 
 export const badgeTagProps = {
-    color: t.number().optional(0),
     cssClass: t.or([t.string(), t.object()]).optional(),
     onClick: t.function().optional(),
     onDelete: t.function().optional(),
@@ -17,10 +16,12 @@ export const badgeTagProps = {
 
 export class BadgeTag extends Component {
     static template = "web.BadgeTag";
+    static colorType = t.number().optional(0);
     props = props(badgeTagProps);
+    color = props({ color: this.constructor.colorType });
 
     get tagColorClass() {
-        return `o_tag_color_${this.props.color}`;
+        return `o_tag_color_${this.color.color}`;
     }
 
     get cssClass() {
