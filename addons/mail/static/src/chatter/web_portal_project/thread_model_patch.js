@@ -11,9 +11,10 @@ patch(Thread.prototype, {
         if (requestList.includes("messages")) {
             this.fetchNewMessages({ routeParams: messageFetchRouteParams });
         }
+        const filteredRequestList = requestList.filter((r) => r !== "messages");
         await this.store.fetchStoreData("mail.thread", {
             access_params: this.rpcParams,
-            request_list: requestList,
+            request_list: filteredRequestList,
             thread_id: this.id,
             thread_model: this.model,
         });
