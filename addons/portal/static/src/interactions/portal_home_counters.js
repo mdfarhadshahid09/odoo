@@ -41,6 +41,7 @@ export class PortalHomeCounters extends Interaction {
                     documentsCountersData[counterName] !== 0 ||
                     countersAlwaysDisplayed.includes(counterName)
                 ) {
+                    documentsCounterEl.classList.remove("d-none");
                     documentsCounterEl.closest(".o_portal_index_card").classList.remove("d-none");
                 }
             });
