@@ -171,9 +171,9 @@ class PosOrder(models.Model):
 
         for base_line in base_lines:
             sign = base_line['is_refund'] and -1 or 1
-            base_line['gross_price_unit'] = sign * base_line['gross_price_unit']
-            base_line['discount_amount'] = sign * base_line['discount_amount']
-            base_line['price_total'] = sign * base_line['price_total']
+            base_line['gross_price_unit'] = sign * abs(base_line['gross_price_unit'])
+            base_line['discount_amount'] = sign * abs(base_line['discount_amount'])
+            base_line['price_total'] = sign * abs(base_line['price_total'])
 
         return {
             'is_sale': True,
