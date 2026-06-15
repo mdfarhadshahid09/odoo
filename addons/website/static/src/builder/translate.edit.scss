@@ -8,7 +8,15 @@ html[lang] > body.editor_enable [data-oe-translation-state] {
 
     &, .oe_translated, &[data-oe-field="mega_menu_content"] *, .o_translation_state_inner_span {
         background-color: var(--text-translate-highlight-color) !important;
+
+        &:where(img, .media_iframe_video) {
+            outline: 8px solid var(--text-translate-highlight-color) !important;
+        }
     }
+}
+
+.media_iframe_video.o_savable_attribute .css_editable_mode_display {
+    display: block !important;
 }
 
 .s_website_form, .s_searchbar_input, .js_subscribe, .s_group, .s_donation_form, .s_age_verification_popup {
