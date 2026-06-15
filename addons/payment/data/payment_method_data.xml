@@ -4058,6 +4058,16 @@
         <field name="image" type="bytes" file="payment/static/img/amex.png"/>
     </record>
 
+    <record id="payment_method_apple_pay" model="payment.method">
+        <field name="name">Apple Pay</field>
+        <field name="code">apple_pay</field>
+        <field name="primary_payment_method_id" eval="ref('payment.payment_method_card')"/>
+        <field name="sequence">1000</field>
+        <field name="active">False</field>
+        <field name="image" type="bytes" file="payment/static/img/apple_pay.png"/>
+    </record>
+
+
     <record id="payment_method_argencard" model="payment.method">
         <field name="name">Argencard</field>
         <field name="code">argencard</field>
@@ -4263,6 +4273,15 @@
         <field name="sequence">1000</field>
         <field name="active">False</field>
         <field name="image" type="bytes" file="payment/static/img/family_mart.png"/>
+    </record>
+
+    <record id="payment_method_google_pay" model="payment.method">
+        <field name="name">Google Pay</field>
+        <field name="code">google_pay</field>
+        <field name="primary_payment_method_id" eval="ref('payment.payment_method_card')"/>
+        <field name="sequence">1000</field>
+        <field name="active">False</field>
+        <field name="image" type="bytes" file="payment/static/img/google_pay.png"/>
     </record>
 
     <record id="payment_method_hipercard" model="payment.method">
