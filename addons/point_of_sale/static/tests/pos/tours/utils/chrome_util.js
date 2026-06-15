@@ -31,13 +31,13 @@ export function waitForMenuButtons() {
 export function waitForMenuOptionsToOpen() {
     return {
         content: `Wait for the menu options to be available`,
-        trigger: `span.dropdown-item`,
+        trigger: `.o_pos_burger_menu_buttons > button.btn`,
     };
 }
 export function clickMenuDropdownOption(name, { expectUnloadPage = false } = {}) {
     return {
         content: `click on something in the burger menu`,
-        trigger: `span.dropdown-item:contains(${name})`,
+        trigger: `.o_pos_burger_menu_buttons > button.btn:contains(${name})`,
         run: "click",
         expectUnloadPage,
     };
@@ -47,7 +47,7 @@ export function existMenuOption(name) {
         clickMenuButton(),
         {
             content: `check that ${name} exists in the burger menu`,
-            trigger: `span.dropdown-item:contains(${name})`,
+            trigger: `.o_pos_burger_menu_buttons > button.btn:contains(${name})`,
         },
         clickMenuButton(),
     ];
@@ -57,7 +57,7 @@ export function notExistMenuOption(name) {
         clickMenuButton(),
         {
             content: `check that ${name} doesn't exist in the burger menu`,
-            trigger: negate(`span.dropdown-item:contains(${name})`),
+            trigger: negate(`.o_pos_burger_menu_buttons > button.btn:contains(${name})`),
         },
     ];
 }
@@ -309,7 +309,7 @@ export function clickOnScanButton() {
 export function ClickOnCustomerDisplayButton() {
     return {
         content: "Click on the customer display button inside the burger menu",
-        trigger: "span i.fa-desktop",
+        trigger: "button i.fa-desktop",
         run: "click",
     };
 }
@@ -407,4 +407,11 @@ export function flushPendingOrdersSync() {
             },
         },
     ];
+}
+
+export function closeRegisterPopupIsShown() {
+    return {
+        content: "Check that the close register popup is shown",
+        trigger: ".modal .close-pos-popup",
+    };
 }
