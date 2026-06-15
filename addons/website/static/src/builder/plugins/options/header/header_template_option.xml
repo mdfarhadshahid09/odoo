@@ -66,7 +66,9 @@
                     nullValue: 'NULL',
                 }"/>
         </BuilderRow>
-
+        <BuilderContext applyTo="'nav:not(.o_header_mobile)'">
+            <HeaderBgBlurOption level="2"/>
+        </BuilderContext>
         <t t-set="noPreviewOptionsContentWidth" t-value="[
             'header_search_opt',
             'header_sales_one_opt',
@@ -178,4 +180,22 @@
             <Image attrs="{ style: 'width: calc(100% - 0.5rem);' }" src="this.props.imgSrc"/>
         </BuilderSelectItem>
     </t>
+
+    <t t-name="website.HeaderBgBlurOption">
+        <BuilderRow label.translate="Blur" level="this.props.level" t-if="this.blurState.show">
+            <BuilderRange action="'reloadComposite'" actionParam="[
+                {
+                    action: 'customizeWebsiteVariable',
+                    actionParam: 'header-bg-blur'
+                },
+                {
+                    action: 'websiteConfig',
+                    actionParam: { views: ['website.header_bg_blur'] },
+                },
+            ]" min="0" max="10" step="0.5" />
+            <BuilderButton action="'websiteConfig'" inverseAction="true" actionParam="{ views: ['website.header_bg_blur_no_enhance'] }"
+                title.translate="Enhance contrast and brightness" className="'ms-1 px-2 fa fa-adjust ' + (this.blurState.hasBlur ? '' : 'disabled')" />
+        </BuilderRow>
+    </t>
+
 </templates>

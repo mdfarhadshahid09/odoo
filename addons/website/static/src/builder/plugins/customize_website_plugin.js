@@ -1069,14 +1069,26 @@ export class CustomizeWebsiteColorAction extends BuilderAction {
                     reloadBundles: false,
                 }
             );
+            const gradientColorValue = isColorCombination ? nullValue : gradientValue || nullValue;
             await this.dependencies.customizeWebsite.customizeWebsiteVariables({
-                [gradientColor]: isColorCombination ? nullValue : gradientValue || nullValue,
+                [gradientColor]: gradientColorValue,
             }); // reloads bundles
+            await this.triggerAsync("on_website_colors_updated_handlers", {
+                updatedColors: {
+                    [color]: colorValue,
+                    [gradientColor]: gradientColorValue,
+                },
+            });
         } else {
             await this.dependencies.customizeWebsite.customizeWebsiteColors(
                 { [color]: value },
                 { colorType, combinationColor, resetCcOnEmpty: true, nullValue }
             );
+            await this.triggerAsync("on_website_colors_updated_handlers", {
+                updatedColors: {
+                    [color]: value,
+                },
+            });
         }
         setBuilderCSSVariables(getHtmlStyle(this.document));
     }
