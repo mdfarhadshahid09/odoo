@@ -17,7 +17,7 @@ function traverseMenuTree(tree, cb, parents = []) {
  * @param {Object} menuTree tree of menus as exported by the menus service
  * @returns {Object} with keys "apps" and "menuItems" (HomeMenu props)
  */
-export function computeAppsAndMenuItems(menuTree) {
+export function computeAppsAndMenuItems(menuTree, env) {
     const apps = [];
     const menuItems = [];
     traverseMenuTree(menuTree, (menuItem, parents) => {
@@ -25,6 +25,10 @@ export function computeAppsAndMenuItems(menuTree) {
             return;
         }
         const isApp = menuItem.id === menuItem.appID;
+        let href = `/odoo/${menuItem.actionPath || "action-" + menuItem.actionID}`;
+        if (env.debug) {
+            href += "?debug=" + env.debug;
+        }
         const item = {
             parents: parents
                 .slice(1)
@@ -34,7 +38,7 @@ export function computeAppsAndMenuItems(menuTree) {
             id: menuItem.id,
             xmlid: menuItem.xmlid,
             actionID: menuItem.actionID,
-            href: `/odoo/${menuItem.actionPath || "action-" + menuItem.actionID}`,
+            href,
             appID: menuItem.appID,
         };
         if (isApp) {
