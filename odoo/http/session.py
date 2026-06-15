@@ -186,7 +186,10 @@ class Session(MutableMapping):
 def get_default_session() -> dict:
     """ The dictionary to initialise a new session with. """
     return {
-        'context': {},  # 'lang': request.default_lang()  # must be set at runtime
+        'context': {
+            # 'lang': request.default_lang()  # must be set at runtime
+            # 'host_id': _get_host_id  # must be set at runtime
+        },
         'create_time': time.time(),
         'db': None,
         'debug': '',

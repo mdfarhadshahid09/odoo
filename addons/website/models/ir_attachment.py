@@ -14,10 +14,9 @@ class IrAttachment(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        website = self.env['website'].get_current_website(fallback=False)
         for vals in vals_list:
-            if website and 'website_id' not in vals:
-                vals['website_id'] = website.id
+            if self.env.website and 'website_id' not in vals:
+                vals['website_id'] = self.env.website.id
         return super().create(vals_list)
 
     @api.model
@@ -25,7 +24,6 @@ class IrAttachment(models.Model):
         return super().get_serving_groups() + ['website.group_website_designer']
 
     def _get_serve_attachment(self, url, extra_domain=None, order=None):
-        website = self.env['website'].get_current_website(fallback=False)
-        extra_domain = (extra_domain or []) + website.website_domain()
+        extra_domain = (extra_domain or []) + self.env.website.website_domain()
         order = ('website_id, %s' % order) if order else 'website_id'
         return super()._get_serve_attachment(url, extra_domain, order)
