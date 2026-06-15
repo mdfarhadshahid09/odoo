@@ -11,7 +11,7 @@ class AccountTax(models.Model):
     # ------------------
 
     is_withholding_tax_on_payment = fields.Boolean(
-        string="Withhold On Payment",
+        string="Withhold",
         help="If enabled, this tax will not affect your accounts until the registration of payments.",
     )
     withholding_sequence_id = fields.Many2one(
@@ -32,6 +32,9 @@ class AccountTax(models.Model):
         if self.is_withholding_tax_on_payment:
             self.tax_exigibility = 'on_invoice'
             self.price_include_override = 'tax_excluded'
+            self.amount = -abs(self.amount)
+        else:
+            self.amount = abs(self.amount)
 
     @api.onchange('amount')
     def _onchange_amount(self):

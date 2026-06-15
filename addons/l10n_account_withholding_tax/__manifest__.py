@@ -6,9 +6,10 @@
     'depends': ['account'],
     'data': [
         'security/ir.model.access.csv',
-
+        'views/account_move_views.xml',
         'views/account_payment_views.xml',
         'views/account_tax_views.xml',
+        'views/report_invoice.xml',
         'views/report_payment_receipt_templates.xml',
         'views/res_config_settings.xml',
 
@@ -17,6 +18,7 @@
     'assets': {
         'web.assets_backend': [
             'l10n_account_withholding_tax/static/src/helpers/*.js',
+            'l10n_account_withholding_tax/static/src/components/**/*'
         ],
         'web.assets_frontend': [
             'l10n_account_withholding_tax/static/src/helpers/*.js',

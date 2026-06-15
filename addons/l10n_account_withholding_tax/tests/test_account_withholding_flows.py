@@ -55,7 +55,7 @@ class TestL10nAccountWithholdingTaxesFlows(TestTaxCommon, AnalyticCommon):
             .with_context(active_model='account.move', active_ids=invoice.ids)\
             .create({})
         with Form(payment_register) as payment_register_form:
-            payment_register_form.should_withhold_tax = True
+            payment_register_form.withhold = 'withhold_pay'
             with payment_register_form.withholding_line_ids.new() as line:
                 line.tax_id = withholding_tax
                 line.base_amount = 1000.0
@@ -101,7 +101,7 @@ class TestL10nAccountWithholdingTaxesFlows(TestTaxCommon, AnalyticCommon):
             .with_context(active_model='account.move', active_ids=invoice.ids)\
             .create({})
         with Form(payment_register) as payment_register_form:
-            payment_register_form.should_withhold_tax = True
+            payment_register_form.withhold = 'withhold_pay'
             with payment_register_form.withholding_line_ids.new() as line:
                 line.tax_id = withholding_tax
                 line.base_amount = 1000.0
@@ -398,7 +398,7 @@ class TestL10nAccountWithholdingTaxesFlows(TestTaxCommon, AnalyticCommon):
             .with_context(active_model='account.move', active_ids=invoice.ids)\
             .create({})
         with Form(payment_register) as payment_register_form:
-            payment_register_form.should_withhold_tax = True
+            payment_register_form.withhold = 'withhold_pay'
             with payment_register_form.withholding_line_ids.new() as line:
                 line.tax_id = withholding_tax
                 line.base_amount = 1000.0
@@ -483,7 +483,7 @@ class TestL10nAccountWithholdingTaxesFlows(TestTaxCommon, AnalyticCommon):
             .with_context(active_model='account.move', active_ids=invoice.ids)\
             .create({})
         with Form(payment_register) as payment_register_form:
-            payment_register_form.should_withhold_tax = True
+            payment_register_form.withhold = 'withhold_pay'
             with payment_register_form.withholding_line_ids.new() as line:
                 line.tax_id = withholding_tax
                 line.base_amount = 1000.0
@@ -806,7 +806,7 @@ class TestL10nAccountWithholdingTaxesFlows(TestTaxCommon, AnalyticCommon):
             .with_context(active_model='account.move', active_ids=invoice.ids)\
             .create({})
         with Form(payment_register) as payment_register_form:
-            payment_register_form.should_withhold_tax = True
+            payment_register_form.withhold = 'withhold_pay'
             with payment_register_form.withholding_line_ids.new() as line:
                 line.tax_id = withholding_tax
                 line.base_amount = 1000.0
@@ -1179,3 +1179,78 @@ class TestL10nAccountWithholdingTaxesFlows(TestTaxCommon, AnalyticCommon):
             .create({})
 
         self.assertRecordValues(payment_register, [{'amount': 1020.0, 'withholding_net_amount': 970.0}])
+
+    def test_bill_withholding_deduction_then_payment(self):
+        """
+        Verify that a bill with withholding taxes can be settled in two steps:
+
+        1. Create a withholding-only payment to deduct the withholding amount.
+        2. Create a regular payment for the remaining net amount.
+
+        The withholding amounts and residual amounts should be updated
+        accordingly after each operation.
+        """
+        wth_tax = self.percent_tax(-10, type_tax_use="purchase", is_withholding_tax_on_payment=True, withholding_sequence_id=self.withholding_sequence.id)
+        bill = self.env['account.move'].create({
+            'move_type': 'in_invoice',
+            'partner_id': self.partner_a.id,
+            'invoice_date': '2026-06-01',
+            'invoice_line_ids': [Command.create({
+                'name': 'Product Line',
+                'price_unit': 1000.0,
+                'tax_ids': [Command.set(wth_tax.ids)],
+            })],
+        })
+        bill.action_post()
+        self.assertRecordValues(bill, [{
+            'withholding_total_amount': 100.00,
+            'withholding_deducted_amount': 0.00,
+            'withholding_residual_amount': 100.00,
+            'withholding_net_residual_amount': 900.00,
+        }])
+
+        # only withhold deduction
+        wizard = self.env['account.payment.register']\
+            .with_context(active_model='account.move', active_ids=bill.ids)\
+            .create({'withhold': 'withhold'})
+        self.assertEqual(wizard.amount, 100.00)
+        self.assertRecordValues(wizard.withholding_line_ids, [{
+            'original_base_amount': 1000.00,
+            'base_amount': 1000.00,
+            'amount': 100.00,
+        }])
+
+        payment = wizard._create_payments()
+        self.assertEqual(payment.amount, 100.00)
+        self.assertRecordValues(payment.move_id.line_ids, [
+            {'balance': 100.00,   'tax_ids': []},
+            {'balance': -100.00,      'tax_ids': []},
+            {'balance': -1000.00,     'tax_ids': []},
+            {'balance': 1000.00,    'tax_ids': wth_tax.ids},
+        ])
+        (bill + payment.move_id).line_ids.filtered_domain([
+                    ('account_id', '=', self.company_data['default_account_payable'].id)
+                ]).reconcile()
+        self.assertRecordValues(bill, [{
+            'withholding_total_amount': 100.00,
+            'withholding_deducted_amount': 100.00,
+            'withholding_residual_amount': 0.00,
+            'withholding_net_residual_amount': 900.00,
+        }])
+
+        # only payment
+        wizard = self.env['account.payment.register']\
+            .with_context(active_model='account.move', active_ids=bill.ids)\
+            .create({})
+        self.assertRecordValues(wizard, [{
+                'withhold': 'payment',
+                'amount': 900.0,
+        }])
+        payment = wizard._create_payments()
+        self.assertEqual(payment.amount, 900.00)
+        self.assertRecordValues(bill, [{
+            'withholding_total_amount': 100.00,
+            'withholding_deducted_amount': 100.00,
+            'withholding_residual_amount': 0.00,
+            'withholding_net_residual_amount': 0.00,
+        }])

@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<odoo>
+    <record id="account_move_view_form_inherit_l10n_account_withholding_tax" model="ir.ui.view">
+        <field name="name">account.move.view.form.inherit.l10n_account_withholding_tax</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='amount_residual']/.." position="replace">
+                <div class="d-grid column-gap-md-0 column-gap-3" style="grid-template-columns: max-content max-content; justify-content:end;" colspan="2">
+                    <label for="amount_residual" class="text-end"/>
+                    <field name="amount_residual" class="oe_subtotal_footer_separator"/>
+                    <label for="withholding_residual_amount_currency" string="Withhold Due" class="text-end" invisible="not withholding_total_amount_currency and not withholding_deducted_amount_currency"/>
+                    <field name="withholding_residual_amount_currency" class="fw-bold" invisible="not withholding_total_amount_currency and not withholding_deducted_amount_currency"/>
+                    <label for="withholding_net_residual_amount" string="Net Due" class="text-end" invisible="not withholding_total_amount_currency and not withholding_deducted_amount_currency"/>
+                    <field name="withholding_net_residual_amount" class="fw-bold" invisible="not withholding_total_amount_currency and not withholding_deducted_amount_currency"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="account_move_view_tree_inherit_l10n_account_withholding_tax" model="ir.ui.view">
+        <field name="name">account.move.view.tree.inherit.l10n_account_withholding_tax</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_invoice_tree"/>
+        <field name="arch" type="xml">
+            <field name="amount_residual_signed" position="attributes">
+                <attribute name="string">Due</attribute>
+            </field>
+        </field>
+    </record>
+</odoo>

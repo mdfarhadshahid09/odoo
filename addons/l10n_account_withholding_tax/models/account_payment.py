@@ -10,13 +10,14 @@ class AccountPayment(models.Model):
     # ------------------
 
     display_withholding = fields.Boolean(compute='_compute_display_withholding')
-    should_withhold_tax = fields.Boolean(
-        string='Withhold Tax Amounts',
-        help="Withhold tax amounts from the payment amount.",
-        compute='_compute_should_withhold_tax',
-        readonly=False,
-        store=True,
+    withhold = fields.Selection(
+        selection=[
+            ('withhold_pay', 'Withhold and Pay'),
+            ('withhold', 'Withhold'),
+            ('payment', 'Payment Only'),
+        ],
         copy=False,
+        default='payment',
     )
     withholding_line_ids = fields.One2many(
         string='Withholding Lines',
@@ -27,6 +28,15 @@ class AccountPayment(models.Model):
     # We may need to manually set an account, for this we want it to not be readonly by default.
     outstanding_account_id = fields.Many2one(readonly=False)
     withholding_hide_tax_base_account = fields.Boolean(compute='_compute_withholding_hide_tax_base_account')
+    withholding_amount = fields.Monetary(
+        string="Withholding Amount",
+        compute="_compute_withholding_amount",
+        store=True,
+    )
+    withholding_net_amount = fields.Monetary(
+        string="Net Amount",
+        compute="_compute_withholding_net_amount",
+    )
 
     # --------------------------------
     # Compute, inverse, search methods
@@ -51,12 +61,6 @@ class AccountPayment(models.Model):
 
                 payment.display_withholding = bool(payment_withholding_taxes)
 
-    @api.depends('withholding_line_ids')
-    def _compute_should_withhold_tax(self):
-        """ Ensures that we display the line table if any withholding line has been added to the payment. """
-        for payment in self:
-            payment.should_withhold_tax = bool(payment.withholding_line_ids)
-
     @api.depends('company_id')
     def _compute_withholding_hide_tax_base_account(self):
         """
@@ -66,10 +70,30 @@ class AccountPayment(models.Model):
         for payment in self:
             payment.withholding_hide_tax_base_account = bool(payment.company_id.withholding_tax_base_account_id)
 
-    @api.depends('should_withhold_tax')
+    @api.depends('withhold')
     def _compute_outstanding_account_id(self):
-        """ Update the computation to reset the account when should_withhold_tax is unchecked. """
+        """ Update the computation to reset the account when withhold is changed. """
         super()._compute_outstanding_account_id()
+
+    @api.depends('withholding_line_ids.amount')
+    def _compute_withholding_amount(self):
+        for payment in self:
+            withholding_amount = 0.0
+            if payment.withholding_line_ids:
+                withholding_amount = sum(payment.withholding_line_ids.mapped('amount'))
+            payment.withholding_amount = withholding_amount
+
+    @api.depends('withholding_amount', 'amount')
+    def _compute_withholding_net_amount(self):
+        """
+        The net amount is the one that will actually be paid by the payer.
+        It is simply the payment amount - the sum of withholding taxes.
+        """
+        for payment in self:
+            if payment.withhold != 'withhold':
+                payment.withholding_net_amount = payment.amount - payment.withholding_amount
+            else:
+                payment.withholding_net_amount = 0.0
 
     # ----------------------------
     # Onchange, Constraint methods
@@ -97,11 +121,28 @@ class AccountPayment(models.Model):
     @api.model
     def _get_trigger_fields_to_synchronize(self):
         # EXTEND account
-        return super()._get_trigger_fields_to_synchronize() + ('withholding_line_ids', 'should_withhold_tax')
+        return super()._get_trigger_fields_to_synchronize() + ('withholding_line_ids', 'withhold')
 
     def _prepare_move_withholding_lines(self, default_values):
         # EXTENDS account
         withholding_lines = super()._prepare_move_withholding_lines(default_values)
-        if self.should_withhold_tax and self.withholding_line_ids:
+        if self.withhold != 'payment' and self.withholding_line_ids:
             withholding_lines += self.withholding_line_ids._prepare_withholding_amls_create_values()
         return withholding_lines
+
+    def _is_only_withhold_payment(self):
+        return self.withhold == 'withhold'
+
+    def _prepare_move_liquidity_lines(self, default_values):
+        liquidity_lines = super()._prepare_move_liquidity_lines(default_values)
+        if self.withhold == 'withhold' and self.withholding_line_ids:
+            return []
+        return liquidity_lines
+
+    @api.constrains('payment_method_line_id')
+    def _check_payment_method_line_id(self):
+        for pay in self:
+            if pay.withhold == 'withhold':
+                return
+            else:
+                super()._check_payment_method_line_id()

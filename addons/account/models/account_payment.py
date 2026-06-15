@@ -301,6 +301,13 @@ class AccountPayment(models.Model):
             ('label', label),
         ]
 
+    def _is_only_withhold_payment(self):
+        """
+        Indicates whether the payment contains only withholding amounts.
+        Such payments generate journal entries without liquidity lines and therefore do not require an outstanding account.
+        """
+        return False
+
     def _prepare_move_withholding_lines(self, default_values):
         self.ensure_one()
         return []
@@ -341,7 +348,7 @@ class AccountPayment(models.Model):
         '''
         self.ensure_one()
 
-        if not self.outstanding_account_id:
+        if not self.outstanding_account_id and not self._is_only_withhold_payment():
             raise UserError(_(
                 "You can't create a new payment without an outstanding payments/receipts account set either on the company or the %(payment_method)s payment method in the %(journal)s journal.",
                 payment_method=self.payment_method_line_id.name, journal=self.journal_id.display_name))
@@ -1103,7 +1110,7 @@ class AccountPayment(models.Model):
         )
 
     def _generate_journal_entry(self, write_off_line_vals=None, force_balance=None, line_ids=None):
-        need_move = self.filtered(lambda p: not p.move_id and p.outstanding_account_id)
+        need_move = self.filtered(lambda p: not p.move_id and p.outstanding_account_id or p._is_only_withhold_payment())
         assert len(self) == 1 or (not write_off_line_vals and not force_balance and not line_ids)
 
         move_vals = [
