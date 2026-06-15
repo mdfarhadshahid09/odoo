@@ -719,6 +719,11 @@ class WebsiteSale(payment_portal.PaymentPortal):
         if not self.env.website.has_ecommerce_access():
             return request.redirect(f"/web/login?redirect={request.httprequest.path}")
 
+        if website_id := kwargs.pop("website", kwargs.pop("website_id", None)):
+            if website := request.env["website"].browse(int(website_id)).exists():
+                request.update_context(website_id=website.id)
+                request.website = website.with_context(request.env.context)
+
         if pricelist is not None:
             try:
                 pricelist_id = int(pricelist)
