@@ -204,3 +204,9 @@ body.editor_has_snippets .o_field_mass_mailing_html div.d-flex:has(iframe) {
         position: static !important;
     }
 }
+
+.o_edit_dynamic_list_btn {
+    text-decoration: none;
+    padding-left: 2rem !important; 
+    padding-right: 2rem !important;
+}

@@ -7,10 +7,9 @@
            <search string="Mailing Filters">
                 <field name="name"/>
                 <field name="mailing_model_id"/>
-                <filter string="My Filters"
-                        name="filter_saved_by_me"
-                        domain="[('create_uid', '=', uid)]"
-                        help="Filters saved by me"/>
+                <filter string="My Lists" name="created_by_me"
+                            domain="[('create_uid', '=', uid)]"
+                            help="Lists that are created by me"/>
                 <group>
                     <filter name="groupby_recepient_model"
                             context="{'group_by' : 'mailing_model_id'}"
@@ -24,12 +23,80 @@
         <field name="name">mailing.filter.view.list</field>
         <field name="model">mailing.filter</field>
         <field name="arch" type="xml">
-            <list string="Mailing filters" sample="1">
+            <list string="Mailing filters" sample="1" js_class="dynamic_list_list_view">
                 <field name="name"/>
-                <field name="create_uid" string="Saved by" widget="many2one_avatar_user"/>
                 <field name="mailing_model_id" string="Recipients"/>
+                <field name="create_uid" string="Saved by" widget="many2one_avatar_user"/>
                 <field name="mailing_domain" string="Domain" optional="hide"/>
             </list>
+        </field>
+    </record>
+
+    <record id="mailing_filter_view_kanban" model="ir.ui.view">
+        <field name="name">mailing.filter.view.kanban</field>
+        <field name="model">mailing.filter</field>
+        <field name="arch" type="xml">
+            <kanban class="o_kanban_mobile o_kanban_mailing_list" js_class="dynamic_list_kanban_view"
+                    action="action_view_recipients" type="object" highlight_color="color">
+                <field name="active"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex gap-1 flex-row justify-content-between align-items-center flex-wrap pt-2 pb-2">
+                            <div class="my-auto" style="flex: 1 1 0">
+                                <div class="d-flex flex-column justify-content-start">
+                                    <span class="d-inline-block w-100 text-truncate fs-2 fw-normal lh-sm" t-att-title="record.name.value">
+                                        <field name="name"/>
+                                    </span>
+                                    <span class="text-muted">Created <field name="create_date"/></span>
+                                </div>
+                            </div>
+                            <div class="my-auto" style="flex: 1 1 0">
+                                <div class="d-flex flex-column justify-content-start">
+                                    <span class="fs-6">Recipients</span>
+                                    <div>
+                                        <i class="fa fa-circle-o me-1" title="Recipient Model" aria-hidden="true"/>
+                                        <span class="fs-5"><field name="mailing_model_id"/></span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="my-auto" style="flex: 1 1 0">
+                                <div class="d-flex flex-column justify-content-start">
+                                    <span class="fs-6">Created by</span>
+                                    <div class="d-flex align-items-center">
+                                        <field name="create_uid" widget="many2one_avatar_user" options="{'display_avatar_name': True}"/>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="my-auto" style="flex: 1 1 0">
+                                <a class="me-sm-0 me-3 fs-4 fw-light lh-1 text-truncate" tabindex="-1"
+                                    name="action_view_mailings" type="object">
+                                    <field name="mailing_count" class="fw-normal"/>
+                                    <br/>
+                                    <i class="fa fa-paper-plane-o me-1" aria-hidden="true"/><span class="text-muted">Mailings</span>
+                                </a>
+                            </div>  
+                            <div class="my-auto ms-auto me-4" style="flex: 0 0 auto">
+                                <a class="btn btn-primary o_edit_dynamic_list_btn fs-5" role="button" type="open" href="#">Edit</a>
+                            </div>  
+                        </div>
+                    </t>
+                    <t t-name="menu" t-if="!selection_mode">
+                        <div class="d-flex flex-column">
+                            <a role="menuitem" class="dropdown-item oe_kanban_action" name="action_duplicate" type="object">Duplicate</a>
+                            <hr class="my-1"/>
+                            <a role="menuitem" class="dropdown-item oe_kanban_action" name="action_send_mailing" type="object">New Mailing</a>
+                            <hr class="my-1"/>
+                            <a role="menuitem" class="dropdown-item oe_kanban_action" name="action_archive" href="#" type="object" t-if="record.active.raw_value">Archive</a>
+                            <a role="menuitem" class="dropdown-item oe_kanban_action" name="action_unarchive" type="object" t-if="!record.active.raw_value">Unarchive</a>
+                            <a role="menuitem" class="dropdown-item oe_kanban_action" name="unlink" type="object" href="#">Delete</a>
+                            <hr class="my-1 mb-2"/>
+                            <div t-if="widget.editable" role="menuitem" aria-haspopup="true">
+                                <field name="color" widget="kanban_color_picker"/>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
         </field>
     </record>
 
@@ -40,11 +107,16 @@
             <form string="Mailing filters">
                 <sheet>
                     <group>
+                        <div class="oe_title">
+                            <label for="name" string="List Name"/>
+                            <h1><field class="text-break" options="{'line_breaks': False}" widget="text" name="name" placeholder='e.g. "B2B Canadian Customers"'/></h1>
+                        </div>
+                    </group>
+                    <group>
                         <group>
-                            <field name="name" placeholder='e.g. "B2B Canadian Customers"'/>
                             <field name="mailing_model_id" placeholder="Select a Target Model..." options="{'no_create': True, 'no_open': True}"/>
                         </group>
-                        <group>
+                        <group id="create_uid_group">
                             <field name="create_uid" widget="many2one_avatar_user"/>
                         </group>
                     </group>
@@ -53,26 +125,62 @@
                         <field name="mailing_domain" string="Domain" widget="domain"
                                options="{'model': 'mailing_model_name'}"
                                invisible="not mailing_model_id"/>
+                        <field name="color" widget="color_picker"/>
                     </group>
                 </sheet>
             </form>
         </field>
     </record>
 
-    <record id="mailing_filter_action" model="ir.actions.act_window">
-        <field name="name">Favorite Filters</field>
-        <field name="res_model">mailing.filter</field>
-        <field name="view_mode">list,form</field>
-        <field name="context">{'search_default_filter_saved_by_me': 1}
+    <record id="mailing_filter_view_form_simplified" model="ir.ui.view">
+        <field name="name">mailing.filter.view.form.inherit.simplified</field>
+        <field name="model">mailing.filter</field>
+        <field name="mode">primary</field>
+        <field name="priority" eval="20"/>
+        <field name="inherit_id" ref="mailing_filter_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group/group[@id='create_uid_group']" position="replace"/>
+            <xpath expr="//group/field[@name='color']" position="replace"/>
+            <xpath expr="//sheet" position="after">
+                <footer>
+                    <button id="save_btn" string="Save" type="object" special="save" class="btn-primary" data-hotkey="q"/>
+                    <button id="cancel_btn" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </xpath>
         </field>
+    </record>
+
+    <record id="mailing_filter_view_form_simplified_edit" model="ir.ui.view">
+        <field name="name">mailing.filter.view.form.inherit.simplified.edit</field>
+        <field name="model">mailing.filter</field>
+        <field name="mode">primary</field>
+        <field name="priority" eval="25"/>
+        <field name="inherit_id" ref="mailing_filter_view_form_simplified"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group/group/field[@name='mailing_model_id']" position="replace"/>
+            <xpath expr="//footer/button[@id='save_btn']" position="replace">
+                <button string="Save &amp; Apply" type="object" special="save" class="btn-primary" data-hotkey="q"/>
+            </xpath>
+            <xpath expr="//footer/button[@id='cancel_btn']" position="replace"/>
+        </field>
+    </record>
+
+    <record id="mailing_filter_action" model="ir.actions.act_window">
+        <field name="name">Dynamic Lists</field>
+        <field name="res_model">mailing.filter</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="context">{
+            'search_default_created_by_me': 1
+        }</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                No saved filter yet!
-            </p><p>
-                While designing the mailing, you can define the rules to filter recipients.
-                To save the same criteria for future use, you can add it to the favorite list
-                by clicking on <i class="fa fa-floppy-o text-warning"></i> icon next to "Recipients".
+                Create a Dynamic List
             </p>
+            <p>
+                Dynamic lists are smart lists that update themselves.
+                Define your rules to automatically target recipients who match specific conditions.
+            </p>
+            <p><i>e.g. "Recent shoppers" or "B2B leads in Canada"</i></p>
         </field>
     </record>
 </odoo>

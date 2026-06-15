@@ -59,3 +59,21 @@ class TestLinkTracker(common.TestMassMailCommon):
         self.assertTrue(trace.trace_status, 'open')
         self.assertTrue(trace.links_click_datetime)
         self.assertEqual(trace.links_click_ids, click)
+
+    def test_action_view_mailing_statistics(self):
+        # Prepare
+        ## (domain, group_by_field, graph_mode, expected_results)
+        test_args = [
+            (['res_id', 'in', [1]], None, None, {'domain': ['res_id', 'in', [1]], 'view_mode': 'list', 'group_by': False}),
+            (['res_id', 'in', [1]], 'email', None, {'domain': ['res_id', 'in', [1]], 'view_mode': 'list', 'group_by': 'email'}),
+            (['res_id', 'in', [1]], None, 'pie', {'domain': ['res_id', 'in', [1]], 'view_mode': 'list,graph', 'group_by': False}),
+            (['res_id', 'in', [1]], 'email', 'pie', {'domain': ['res_id', 'in', [1]], 'view_mode': 'list,graph', 'group_by': 'email'})
+        ]
+
+        # Execute & assert
+        for arg in test_args:
+            action = self.env['link.tracker.click']._action_view_mailing_statistics(arg[0], arg[1], arg[2])
+            self.assertEqual(arg[3]['domain'], action['domain'])
+            self.assertEqual(arg[3]['view_mode'], action['view_mode'])
+            if arg[1]:
+                self.assertTrue(arg[3]['group_by'], action.get(f'default_group_by{arg[2]}'))
