@@ -145,3 +145,8 @@ export default {
     getAttributeValueParams: getAttributeValueParams,
     clearAttributeValueParams: clearAttributeValueParams,
 };
+
+// Utilities for managing the number of elements per row in dynamic product
+// snippets.
+export const DEFAULT_NUMBER_OF_ELEMENTS_FOR_TITLE_LEFT = 2;
+export const DEFAULT_NUMBER_OF_ELEMENTS = 4;

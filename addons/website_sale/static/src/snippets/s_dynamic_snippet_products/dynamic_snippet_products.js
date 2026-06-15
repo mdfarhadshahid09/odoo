@@ -1,5 +1,10 @@
 import { DynamicSnippetCarousel } from "@website/snippets/s_dynamic_snippet_carousel/dynamic_snippet_carousel";
 import { registry } from "@web/core/registry";
+import { utils } from "@web/core/ui/ui_service";
+import {
+    DEFAULT_NUMBER_OF_ELEMENTS,
+    DEFAULT_NUMBER_OF_ELEMENTS_FOR_TITLE_LEFT,
+} from "@website_sale/js/website_sale_utils";
 
 export class DynamicSnippetProducts extends DynamicSnippetCarousel {
     static selector = ".s_dynamic_snippet_products";
@@ -52,6 +57,24 @@ export class DynamicSnippetProducts extends DynamicSnippetCarousel {
                     ['variant_ribbon_id', '=', false],
                     ['product_tmpl_id.website_ribbon_id', 'in', ribbonIds],
         ];
+    }
+
+    /**
+     * @override
+     */
+    getQWebRenderOptions() {
+        const renderOptions = super.getQWebRenderOptions(...arguments);
+        if (!utils.isSmall() && !this.el.querySelector(".container-fluid")) {
+            const numberOfElements = this.el.querySelector(".s_dynamic_snippet_title_aside")
+                ? DEFAULT_NUMBER_OF_ELEMENTS_FOR_TITLE_LEFT
+                : DEFAULT_NUMBER_OF_ELEMENTS;
+            renderOptions.chunkSize = Math.min(
+                parseInt(this.el.dataset.numberOfRecords),
+                numberOfElements
+            );
+            this.el.dataset.numberOfElements = numberOfElements;
+        }
+        return renderOptions;
     }
 
     getTagSearchDomain() {

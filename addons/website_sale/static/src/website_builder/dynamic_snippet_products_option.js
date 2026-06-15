@@ -1,8 +1,15 @@
+import { patch } from "@web/core/utils/patch";
 import { BaseOptionComponent } from "@html_builder/core/base_option_component";
 import { useDomState } from "@html_builder/core/utils";
 import { useDynamicSnippetOption } from "@website/builder/plugins/options/dynamic_snippet_hook";
 import { onWillStart, proxy } from "@odoo/owl";
 import { registry } from "@web/core/registry";
+import { SetContainerWidthAction } from "@website/builder/plugins/content_width_option_plugin";
+import { SetSectionTitlePositionAction } from "@website/builder/plugins/options/dynamic_snippet_option_plugin";
+import {
+    DEFAULT_NUMBER_OF_ELEMENTS,
+    DEFAULT_NUMBER_OF_ELEMENTS_FOR_TITLE_LEFT,
+} from "@website_sale/js/website_sale_utils";
 
 export class DynamicSnippetProductsOption extends BaseOptionComponent {
     static id = "dynamic_snippet_products_option";
@@ -33,6 +40,35 @@ export class DynamicSnippetProductsOption extends BaseOptionComponent {
         });
     }
 }
+
+patch(SetContainerWidthAction.prototype, {
+    apply({ editingElement: el, params: { mainParam: className } }) {
+        super.apply(...arguments);
+        const productSnippetEl = el.closest(".s_dynamic_snippet_products");
+        if (!productSnippetEl || !el.querySelector(".s_dynamic_snippet_title_aside")) {
+            return;
+        }
+        productSnippetEl.dataset.numberOfElements =
+            className !== "container-fluid"
+                ? DEFAULT_NUMBER_OF_ELEMENTS_FOR_TITLE_LEFT
+                : DEFAULT_NUMBER_OF_ELEMENTS;
+    },
+});
+
+patch(SetSectionTitlePositionAction.prototype, {
+    apply({ editingElement: el, params: { mainParam: classNames } }) {
+        super.apply(...arguments);
+        const productSnippetEl = el.closest(".s_dynamic_snippet_products");
+        if (!productSnippetEl || el.closest(".container-fluid")) {
+            return;
+        }
+        productSnippetEl.dataset.numberOfElements = classNames.includes(
+            "s_dynamic_snippet_title_aside"
+        )
+            ? DEFAULT_NUMBER_OF_ELEMENTS_FOR_TITLE_LEFT
+            : DEFAULT_NUMBER_OF_ELEMENTS;
+    },
+});
 
 registry.category("website-options").add(DynamicSnippetProductsOption.id, DynamicSnippetProductsOption);
 
