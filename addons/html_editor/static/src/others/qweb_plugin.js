@@ -76,6 +76,13 @@ export class QWebPlugin extends Plugin {
         color_target_providers: (node) => closestElement(node, PROTECTED_QWEB_SELECTOR),
 
         system_attributes: QWEB_DATA_ATTRIBUTES,
+
+        /** Predicates */
+        is_node_formattable_predicates: (node) => {
+            if (node.matches?.(PROTECTED_QWEB_SELECTOR)) {
+                return true;
+            }
+        },
     };
 
     setup() {

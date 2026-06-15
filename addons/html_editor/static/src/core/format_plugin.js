@@ -278,8 +278,8 @@ export class FormatPlugin extends Plugin {
     hasSelectionFormat(format, targetedNodes = this.dependencies.selection.getTargetedNodes()) {
         const targetedTextNodes = targetedNodes.filter(
             (node) =>
-                node.matches?.(PROTECTED_QWEB_SELECTOR) ||
-                (isTextNode(node) && (isVisibleTextNode(node) || isZWS(node)))
+                (isTextNode(node) && (isVisibleTextNode(node) || isZWS(node))) ||
+                (this.checkPredicates("is_node_formattable_predicates", node) ?? false)
         );
         const isFormatted = formatsSpecs[format].isFormatted;
         return targetedTextNodes.some((n) => isFormatted(n, { editable: this.editable }));
