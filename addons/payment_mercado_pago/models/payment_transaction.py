@@ -41,9 +41,7 @@ class PaymentTransaction(models.Model):
             self._set_error(str(error))
             return {}
 
-        api_url = response_content[
-            'init_point' if self.provider_id.state == 'enabled' else 'sandbox_init_point'
-        ]
+        api_url = response_content['init_point']
 
         # Extract the payment link URL and params and embed them in the redirect form.
         parsed_url = url_parse(api_url)

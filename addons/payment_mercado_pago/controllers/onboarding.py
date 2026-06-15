@@ -78,7 +78,6 @@ class MercadoPagoOnboardingController(Controller):
             'mercado_pago_access_token_expiry': expires_in,
             'mercado_pago_public_key': response_content['public_key'],
             # Enable the provider.
-            'state': 'enabled',
             'is_published': True,
             'allow_tokenization': True,
         })

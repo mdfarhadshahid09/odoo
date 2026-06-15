@@ -100,19 +100,6 @@ class PaymentProvider(models.Model):
                     _("Only the currency %s is available for this account.", account_currency)
                 )
 
-    @api.constrains('state', 'mercado_pago_access_token')
-    def _check_mercado_pago_credentials_are_set_before_enabling(self):
-        """Check that the Mercado Pago credentials are valid when the provider is enabled.
-
-        :raise ValidationError: If the Mercado Pago credentials are not set.
-        """
-        for provider in self.filtered(lambda p: p.code == 'mercado_pago' and p.state != 'disabled'):
-            if not provider.mercado_pago_access_token:
-                raise ValidationError(_(
-                    "Mercado Pago credentials are missing. Click the \"Connect\" button to set up"
-                    " your account."
-                ))
-
     @api.constrains('allow_tokenization', 'mercado_pago_public_key')
     def _check_mercado_pago_credentials_are_set_before_allowing_tokenization(self):
         """Check that the OAuth credentials are valid when the tokenization is enabled.
@@ -128,6 +115,20 @@ class PaymentProvider(models.Model):
             raise ValidationError(_("Connect your account before enabling tokenization."))
 
     # === CRUD METHODS === #
+
+    def write(self, vals):
+        """Override of `payment` to reset Mercado Pago credentials when the state changes."""
+        if 'state' in vals:
+            to_reset = self.filtered(
+                lambda p: p.code == 'mercado_pago'
+                and p.state != vals['state']
+                and p.mercado_pago_access_token
+            )
+            if to_reset:
+                reset_vals = {**vals, **to_reset[:1]._get_reset_values()}
+                super(PaymentProvider, to_reset).write(reset_vals)
+                return super(PaymentProvider, self - to_reset).write(vals)
+        return super().write(vals)
 
     def _get_default_payment_method_codes(self):
         """ Override of `payment` to return the default payment method codes. """
@@ -166,6 +167,8 @@ class PaymentProvider(models.Model):
         if not self.mercado_pago_account_country_id:
             raise ValidationError(_("Set the account country before connecting the account."))
 
+        if self.state == 'disabled':
+            raise ValidationError(_("Set the connection mode to \"Test\" or \"Enabled\" before connecting the account."))
         # Encode the return URL parameters here rather than passing them in the 'state' parameter
         # from IAP, because Mercado Pago doesn't JSON dumps in that parameter.
         return_url_params = {
@@ -245,7 +248,8 @@ class PaymentProvider(models.Model):
             return super()._build_request_url(endpoint, is_proxy_request=is_proxy_request, **kwargs)
 
         if is_proxy_request:
-            return urljoin(f'{const.PROXY_URL}/1', endpoint)
+            base_url = const.SANDBOX_PROXY_URL if self.state == 'test' else const.PROXY_URL
+            return urljoin(f'{base_url}/1', endpoint)
 
         return urljoin('https://api.mercadopago.com', endpoint)
 
