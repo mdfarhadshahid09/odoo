@@ -1,45 +1,48 @@
 import { registry } from "@web/core/registry";
-import { proxy } from "@odoo/owl";
+import { computed, plugin, Plugin, signal, useListener } from "@odoo/owl";
+import { services } from "@web/core/services";
 
 const STORAGE_KEY = "web.emoji.frequent";
 
-export const frequentEmojiService = {
-    start() {
-        const state = proxy({
-            /** @type {Record<string, number>} */
-            all: JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"),
-            /**
-             * @param {string} codepoints
-             */
-            incrementEmojiUsage(codepoints) {
-                state.all[codepoints] ||= 0;
-                state.all[codepoints]++;
+export class FrequentEmojiPlugin extends Plugin {
+    all = signal.Object(JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"));
+    mostFrequent = computed(() => {
+        return Object.entries(this.all())
+            .sort(([, usage_1], [, usage_2]) => usage_2 - usage_1)
+            .map(([codepoints]) => codepoints);
+    });
 
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(state.all));
-            },
-            /**
-             * @param {number} [limit]
-             */
-            getMostFrequent(limit) {
-                let entries = Object.entries(state.all).sort(
-                    ([, usage_1], [, usage_2]) => usage_2 - usage_1
-                );
-                if (limit) {
-                    entries = entries.slice(0, limit);
-                }
-                return entries.map(([codepoints]) => codepoints);
-            },
-        });
-
-        window.addEventListener("storage", (ev) => {
+    setup() {
+        useListener(window, "storage", (ev) => {
             if (ev.key === STORAGE_KEY) {
-                state.all = ev.newValue ? JSON.parse(ev.newValue) : {};
+                this.all.set(ev.newValue ? JSON.parse(ev.newValue) : {});
             } else if (ev.key === null) {
-                state.all = {};
+                this.all.set({});
             }
         });
-        return state;
-    },
-};
+    }
 
-registry.category("services").add("frequent_emoji", frequentEmojiService);
+    /**
+     * @param {string} codepoints
+     */
+    incrementEmojiUsage(codepoints) {
+        this.all()[codepoints] ||= 0;
+        this.all()[codepoints]++;
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.all()));
+    }
+}
+
+services.add(FrequentEmojiPlugin);
+
+/**
+ * -----------------------------------------------------------------------------
+ * @todo owl3 migration
+ * temporary - to remove when all use of the frequent_emoji service are removed
+ * -----------------------------------------------------------------------------
+ */
+registry.category("services").add("frequent_emoji", {
+    start() {
+        return plugin(FrequentEmojiPlugin);
+    }
+});
