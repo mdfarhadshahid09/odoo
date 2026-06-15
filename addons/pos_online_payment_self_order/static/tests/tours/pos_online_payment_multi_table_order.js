@@ -42,8 +42,8 @@ registry.category("web_tour.tours").add("test_online_payment_pos_self_order_prep
         [
             Chrome.startPoS(),
             Chrome.clickOrders(),
-            TicketScreen.checkStatus("Self-order", "Ongoing"),
-            TicketScreen.selectOrder("Self-order"),
+            TicketScreen.checkStatus("T 1 - S1", "Ongoing"),
+            TicketScreen.selectOrder("T 1 - S1"),
             ProductScreen.clickReview(),
             ProductScreen.orderlineIsToOrder("Fanta"),
         ].flat(),

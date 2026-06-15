@@ -11,8 +11,8 @@ registry.category("web_tour.tours").add("test_pos_self_order_preparation_changes
         [
             Chrome.startPoS(),
             Chrome.clickOrders(),
-            TicketScreen.checkStatus("Self-order", "Ongoing"),
-            TicketScreen.selectOrder("Self-order"),
+            TicketScreen.checkStatus("T 1 - S1", "Ongoing"),
+            TicketScreen.selectOrder("T 1 - S1"),
             TicketScreen.loadSelectedOrder(),
             ProductScreen.isShown(),
             ProductScreen.orderlinesHaveNoChange(),
