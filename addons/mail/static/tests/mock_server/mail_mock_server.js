@@ -803,12 +803,26 @@ async function search(request) {
     /** @type {import("mock_models").ResPartner} */
     const ResPartner = this.env["res.partner"];
 
+    /** @type {import("mock_models").DiscussChannelMember} */
+    const DiscussChannelMember = this.env["discuss.channel.member"];
+
     const store = new mailDataHelpers.Store();
     const base_domain = [
         ["name", "ilike", term],
         ["channel_type", "!=", "chat"],
     ];
-    const priority_conditions = [[["is_member", "=", true], ...base_domain], base_domain];
+    const currentPartnerId = this.env.user?.partner_id;
+    const favoriteChannelIds = currentPartnerId
+        ? DiscussChannelMember._filter([
+              ["partner_id", "=", currentPartnerId],
+              ["is_favorite", "=", true],
+          ]).map((m) => m.channel_id)
+        : [];
+    const priority_conditions = [
+        [["id", "in", favoriteChannelIds], ...base_domain],
+        [["is_member", "=", true], ...base_domain],
+        base_domain,
+    ];
     const channelIds = new Set();
     let remaining_limit;
     for (const domain of priority_conditions) {
@@ -826,6 +840,14 @@ async function search(request) {
         }
     }
     store.add(DiscussChannel.browse(channelIds));
+    const channelMemberIds = DiscussChannelMember.search([
+        ["channel_id", "in", [...channelIds]],
+        ["is_self", "=", true],
+    ]);
+    store.add(
+        DiscussChannelMember.browse(channelMemberIds),
+        makeKwArgs({ fields: ["is_favorite"] })
+    );
     ResPartner._search_for_channel_invite(store, term, undefined, limit);
     return store.get_result();
 }
@@ -893,6 +915,18 @@ function _resolve_messages(store, fetch_params, { extraKwargs = {}, filter = () 
     return res.messages;
 }
 function _process_request_for_all(store, name, params, context = {}) {
+    function add_has_hidden_channels_to_store() {
+        store.add({
+            has_hidden_channels:
+                DiscussChannelMember.search_count(
+                    [
+                        ["is_self", "=", true],
+                        ["is_pinned", "=", false],
+                    ],
+                    makeKwArgs({ limit: 1 })
+                ) > 0,
+        });
+    }
     /** @type {import("mock_models").DiscussChannel} */
     const DiscussChannel = this.env["discuss.channel"];
     /** @type {import("mock_models").DiscussChannelMember} */
@@ -942,6 +976,9 @@ function _process_request_for_all(store, name, params, context = {}) {
             store
         );
     }
+    if (name === "has_hidden_channels") {
+        add_has_hidden_channels_to_store();
+    }
     if (name === "channels_as_member") {
         const channels = DiscussChannel._get_channels_as_member();
         store.add(
@@ -974,16 +1011,7 @@ function _process_request_for_all(store, name, params, context = {}) {
             ),
             ["is_favorite"]
         );
-        store.add({
-            has_unpinned_channels:
-                DiscussChannelMember.search_count(
-                    [
-                        ["is_self", "=", true],
-                        ["is_pinned", "=", false],
-                    ],
-                    makeKwArgs({ limit: 1 })
-                ) > 0,
-        });
+        add_has_hidden_channels_to_store();
     }
     if (name === "mail.thread") {
         store.add(
@@ -1088,7 +1116,7 @@ function _process_request_for_all(store, name, params, context = {}) {
         ]);
         DiscussChannelMember._channel_pin(memberIds, params.pinned);
         store.add({
-            has_unpinned_channels:
+            has_hidden_channels:
                 DiscussChannelMember.search_count(
                     [
                         ["is_self", "=", true],

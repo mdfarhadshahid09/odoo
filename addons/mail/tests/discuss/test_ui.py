@@ -33,6 +33,7 @@ class TestUi(HttpCaseWithUserDemo):
                 self.env["discuss.channel"]
                 .with_user(bob)
                 ._create_group(
+                    name="Meeting, Jan 1",
                     partners_to=john.partner_id.ids,
                     default_display_mode="video_full_screen",
                 )
