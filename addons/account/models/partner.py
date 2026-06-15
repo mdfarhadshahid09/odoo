@@ -947,6 +947,10 @@ class ResPartner(models.Model):
         self.ensure_one()
         return (self.additional_identifiers or {}).get(identifier_type)
 
+    @api.model
+    def get_additional_identifier_metadata(self, identifier_type):
+        return get_identifier_metadata(identifier_type)
+
     def _set_additional_identifier(self, identifier_type, value):
         """ Write helper for adding identifier in the JSON.
         It validates, normalizes, deduce siblings and inserts the value.

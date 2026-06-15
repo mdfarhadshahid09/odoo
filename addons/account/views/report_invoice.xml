@@ -74,11 +74,18 @@
                     <t name="address_not_same_as_shipping">
                         <address class="mb-0" t-field="o.partner_id" t-options='{"widget": "contact", "fields": ["address", "name"], "no_marker": True}'/>
                         <div t-if="o.partner_id.vat" id="partner_vat_address_not_same_as_shipping">
-                            <t t-if="o.company_id.account_fiscal_country_id.vat_label" t-out="o.company_id.account_fiscal_country_id.vat_label" id="inv_tax_id_label"/>
-                            <t t-else="">Tax ID</t>: <span t-field="o.partner_id.vat"/>
-                        </div>
-                        <div t-if="o.partner_id.country_code == 'MA' and o.partner_id.company_registry">
-                            ICE: <a t-field="o.partner_id.company_registry"/>
+                            <t t-if="o.partner_id.vat != '/'">
+                                <t t-if="o.company_id.account_fiscal_country_id.vat_label" t-out="o.company_id.account_fiscal_country_id.vat_label" id="inv_tax_id_label"/>
+                                <t t-else="">Tax ID</t>: <span t-field="o.partner_id.vat"/>
+                            </t>
+                            <t t-elif="o.partner_id.additional_identifiers" id="partner_additional_identifiers_block">
+                                <t t-set="ident_metas" t-value="o.partner_id.get_available_additional_identifiers_metadata(o.partner_id.country_code, seq_max=999).items()"/>
+                                <t t-foreach="ident_metas" t-as="ident_meta">
+                                    <div t-if="o.partner_id._get_additional_identifier(ident_meta[0]) and ident_meta[1].get('category') == 'EN'">
+                                        <t t-out="ident_meta[1].get('label') or ident_meta[0]" id="inv_tax_multi_id_label"/>: <span t-out="o.partner_id._get_additional_identifier(ident_meta[0])"/>
+                                    </div>
+                                </t>
+                            </t>
                         </div>
                     </t>
                 </t>
@@ -86,11 +93,18 @@
                     <t name="address_same_as_shipping">
                         <address class="mb-0" t-field="o.partner_id" t-options='{"widget": "contact", "fields": ["address", "name"], "no_marker": True}'/>
                         <div t-if="o.partner_id.vat" id="partner_vat_address_same_as_shipping">
-                            <t t-if="o.company_id.account_fiscal_country_id.vat_label" t-out="o.company_id.account_fiscal_country_id.vat_label" id="inv_tax_id_label"/>
-                            <t t-else="">Tax ID</t>: <span t-field="o.partner_id.vat"/>
-                        </div>
-                        <div t-if="o.partner_id.country_code == 'MA' and o.partner_id.company_registry">
-                            ICE: <a t-field="o.partner_id.company_registry"/>
+                            <t t-if="o.partner_id.vat != '/'">
+                                <t t-if="o.company_id.account_fiscal_country_id.vat_label" t-out="o.company_id.account_fiscal_country_id.vat_label" id="inv_tax_id_label"/>
+                                <t t-else="">Tax ID</t>: <span t-field="o.partner_id.vat"/>
+                            </t>
+                            <t t-elif="o.partner_id.additional_identifiers" id="partner_additional_identifiers_block">
+                                <t t-set="ident_metas" t-value="o.partner_id.get_available_additional_identifiers_metadata(o.partner_id.country_code, seq_max=999).items()"/>
+                                <t t-foreach="ident_metas" t-as="ident_meta">
+                                    <div t-if="o.partner_id._get_additional_identifier(ident_meta[0]) and ident_meta[1].get('category') == 'EN'">
+                                        <t t-out="ident_meta[1].get('label') or ident_meta[0]" id="inv_tax_multi_id_label"/>: <span t-out="o.partner_id._get_additional_identifier(ident_meta[0])"/>
+                                    </div>
+                                </t>
+                            </t>
                         </div>
                     </t>
                 </t>
@@ -98,11 +112,18 @@
                     <t name="no_shipping">
                         <address class="mb-0" t-field="o.partner_id" t-options='{"widget": "contact", "fields": ["address", "name"], "no_marker": True}'/>
                         <div t-if="o.partner_id.vat" id="partner_vat_no_shipping">
-                            <t t-if="o.company_id.account_fiscal_country_id.vat_label" t-out="o.company_id.account_fiscal_country_id.vat_label" id="inv_tax_id_label"/>
-                            <t t-else="">Tax ID</t>: <span t-field="o.partner_id.vat"/>
-                        </div>
-                        <div t-if="o.partner_id.country_code == 'MA' and o.partner_id.company_registry">
-                            ICE: <a t-field="o.partner_id.company_registry"/>
+                            <t t-if="o.partner_id.vat != '/'">
+                                <t t-if="o.company_id.account_fiscal_country_id.vat_label" t-out="o.company_id.account_fiscal_country_id.vat_label" id="inv_tax_id_label"/>
+                                <t t-else="">Tax ID</t>: <span t-field="o.partner_id.vat"/>
+                            </t>
+                            <t t-elif="o.partner_id.additional_identifiers" id="partner_additional_identifiers_block">
+                                <t t-set="ident_metas" t-value="o.partner_id.get_available_additional_identifiers_metadata(o.partner_id.country_code, seq_max=999).items()"/>
+                                <t t-foreach="ident_metas" t-as="ident_meta">
+                                    <div t-if="o.partner_id._get_additional_identifier(ident_meta[0]) and ident_meta[1].get('category') == 'EN'">
+                                        <t t-out="ident_meta[1].get('label') or ident_meta[0]" id="inv_tax_multi_id_label"/>: <span t-out="o.partner_id._get_additional_identifier(ident_meta[0])"/>
+                                    </div>
+                                </t>
+                            </t>
                         </div>
                     </t>
                 </t>
