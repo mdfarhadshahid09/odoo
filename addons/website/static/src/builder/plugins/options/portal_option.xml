@@ -11,7 +11,7 @@
                     combinationColor: 'portal-card',
                 }"/>
         </BuilderRow>
-        <BorderConfigurator label.translate="Border" withBSClass="false" action="'setStylePortalCard'"/>
+        <WebsiteBorderConfigurator label.translate="Border" withBSClass="false" action="'setStylePortalCard'"/>
     </t>
     <t t-name="website.PortalCardVisibilityOption">
             <BuilderRow t-if="this.entries.length" label.translate="Cards Design">
