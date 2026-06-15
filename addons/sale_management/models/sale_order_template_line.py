@@ -71,6 +71,13 @@ class SaleOrderTemplateLine(models.Model):
     is_optional = fields.Boolean(string="Optional Line", copy=True, default=False)
     collapse_composition = fields.Boolean()
     collapse_prices = fields.Boolean()
+    section_qty = fields.Float(
+        string="Section Quantity",
+    )
+    section_uom_id = fields.Many2one(
+        comodel_name="uom.uom",
+        string="Section Unit of Measure",
+    )
 
     # === COMPUTE METHODS ===#
 
@@ -151,6 +158,8 @@ class SaleOrderTemplateLine(models.Model):
             "product_uom_qty": self.product_uom_qty,
             "product_uom_id": self.product_uom_id.id,
             "sequence": self.sequence,
+            "section_qty": self.section_qty,
+            "section_uom_id": self.section_uom_id.id,
         }
         if self.name:
             vals["name"] = self.name

@@ -131,4 +131,6 @@ class SaleOrderLine(models.Model):
             "product_id": self.product_id.id,
             "collapse_composition": self.collapse_composition,
             "collapse_prices": self.collapse_prices,
+            "section_qty": self.section_qty,
+            "section_uom_id": self.section_uom_id.id,
         }
