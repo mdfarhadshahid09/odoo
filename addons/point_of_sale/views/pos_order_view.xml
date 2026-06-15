@@ -95,7 +95,7 @@
                                 <field name="margin_percent" invisible="not is_total_cost_computed" optional="hide" widget="percentage"/>
                                 <field name="discount" width="50px" string="Disc.%"/>
                                 <field name="tax_ids_after_fiscal_position" widget="many2many_tax_tags" string="Taxes"/>
-                                <field name="tax_ids" widget="many2many_tax_tags" column_invisible="True"/>
+                                <field name="tax_ids" widget="many2many_tax_tags" column_invisible="True" force_save="1"/>
                                 <field name="price_subtotal" widget="monetary" force_save="1"/>
                                 <field name="price_subtotal_incl" widget="monetary" force_save="1"/>
                                 <field name="currency_id" column_invisible="True"/>
@@ -110,7 +110,15 @@
                                     <field name="price_subtotal" invisible="1" widget="monetary" force_save="1"/>
                                     <field name="price_subtotal_incl" invisible="1" widget="monetary" force_save="1"/>
                                     <field name="tax_ids_after_fiscal_position" widget="many2many_tax_tags" string="Taxes"/>
+<<<<<<< 6ddf85c37ce608dc0c39901f41ffc9d23a290231
                                     <field name="tax_ids" widget="many2many_tax_tags" invisible="1"/>
+||||||| aef190dbff365f4fe5d92a2c41c35f92b66ce5fd
+                                    <field name="tax_ids" widget="many2many_tax_tags" invisible="1"/>
+                                    <field name="pack_lot_ids" widget="many2many_tags" groups="stock.group_production_lot"/>
+=======
+                                    <field name="tax_ids" widget="many2many_tax_tags" invisible="1" force_save="1"/>
+                                    <field name="pack_lot_ids" widget="many2many_tags" groups="stock.group_production_lot"/>
+>>>>>>> d0c5c9b5a6d121eba9ffa5bec6eed63444555a60
                                     <field name="notice"/>
                                     <field name="currency_id" invisible="1"/>
                                     <field name="full_product_name" readonly="1" />
