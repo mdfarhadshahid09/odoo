@@ -79,13 +79,8 @@
                                             </td>
                                             <td class="align-middle text-end">
                                                 <t t-set="status" t-value="this.getStatus(order)" />
-                                                <div t-attf-class="badge rounded fs-6 text-bg-{{
-                                                    status === 'Ongoing' || status === 'Payment'
-                                                    ? 'info'
-                                                    : status === 'Receipt' || status === 'Paid'
-                                                    ? 'success'
-                                                    : 'secondary'
-                                                }}">
+                                                <t t-set="decoration" t-value="this.getStatusDecoration(status)" />
+                                                <div t-attf-class="badge rounded fs-6 text-bg-{{decoration}}">
                                                     <t t-out="status"></t>
                                                 </div>
                                             </td>
@@ -122,13 +117,8 @@
                                     <div class="p-2 d-flex flex-column flex-grow-1 justify-content-center align-items-end">
                                         <div class="fw-bolder"><t t-out="this.getTotal(order)"></t></div>
                                                 <t t-set="status" t-value="this.getStatus(order)" />
-                                                <div t-attf-class="badge rounded fs-6 text-bg-{{
-                                                    status === 'Ongoing' || status === 'Payment'
-                                                    ? 'info'
-                                                    : status === 'Receipt' || status === 'Paid'
-                                                    ? 'success'
-                                                    : 'secondary'
-                                                }}">
+                                                <t t-set="decoration" t-value="this.getStatusDecoration(status)" />
+                                                <div t-attf-class="badge rounded fs-6 text-bg-{{decoration}}">
                                                     <t t-out="status"></t>
                                                 </div>
                                     </div>
@@ -158,11 +148,13 @@
                         <t t-set="_selectedSyncedOrder" t-value="this.getSelectedOrder()" />
                         <button class="btn-switchpane load-order-button primary btn btn-primary btn-lg lh-lg w-50 py-3"
                             t-att-disabled="!_selectedSyncedOrder"
-                            t-if="!this.isOrderSynced"
+                            t-if="this.isLoadable(_selectedSyncedOrder)"
                             t-on-click="() => this.setOrder(_selectedSyncedOrder)">
                             <span class="d-block">Load Order</span>
                         </button>
-                        <button class="btn-switchpane btn btn-lg lh-lg py-3 btn-secondary review-button" t-att-class="this.isOrderSynced ? 'w-100 btn-primary' : 'w-50 btn-secondary'" t-on-click="this.switchPane">
+                        <button class="btn-switchpane btn btn-lg lh-lg py-3 btn-secondary review-button"
+                            t-att-class="this.isLoadable(_selectedSyncedOrder) ? 'w-50 btn-secondary' : 'w-100 btn-primary'"
+                            t-on-click="this.switchPane">
                             <span class="d-block">Review</span>
                         </button>
                     </div>
@@ -172,7 +164,7 @@
                     <t t-set="_selectedSyncedOrder" t-value="this.getSelectedOrder()" />
                     <t t-set="_selectedOrderlineId" t-value="this.getSelectedOrderlineId()" />
                     <t t-if="_selectedSyncedOrder?.getOrderlines()?.length and !this.pos.scanning" >
-                        <div t-if="this.isOrderSynced" t-att-class="{ 'highlight text-danger': !this.getHasItemsToRefund() }" class="py-2 px-3 rounded-3 bg-view text-center">
+                        <div t-if="this.isRefundable(_selectedSyncedOrder)" t-att-class="{ 'highlight text-danger': !this.getHasItemsToRefund() }" class="py-2 px-3 rounded-3 bg-view text-center">
                             Select the product(s) to refund and set the quantity
                         </div>
                         <OrderDisplay order="_selectedSyncedOrder" t-if="_selectedSyncedOrder" t-slot-scope="scope">
@@ -188,7 +180,7 @@
                             </Orderline>
                         </OrderDisplay>
                         <div class="pads">
-                            <t t-if="this.isOrderSynced">
+                            <t t-if="this.isRefundable(_selectedSyncedOrder)">
                                 <div class="control-buttons d-flex gap-2 pb-2">
                                     <button class="edit-order-payment control-button btn btn-secondary btn-lg lh-lg flex-grow-1 flex-shrink-1" t-on-click="() => this.pos.showOrderDetails(_selectedSyncedOrder)">
                                         <i class="fa fa-pencil-square-o me-1" /> Details
@@ -212,16 +204,18 @@
                             </t>
                             <div t-else="" class="pads d-flex gap-2 m-2 mt-0" >
                                 <BackButton t-if="this.ui.isSmall" onClick="() => this.pos.onClickBackButton()"/>
-                                <button class="button btn btn-secondary btn-lg d-flex flex-row align-items-center justify-content-center"
-                                    t-on-click="() => this.onClickReprintAll(_selectedSyncedOrder)"
-                                    t-if="this.pos.ticketPrinter.hasPreparationPrinters and _selectedSyncedOrder.lastPrints.length">
-                                    <i class="fa fa-cutlery" aria-hidden="true"/>
-                                </button>
-                                <button class="button validation load-order-button w-100 btn btn-lg btn-primary py-3"
-                                    t-att-disabled="!_selectedSyncedOrder"
-                                    t-on-click="() => this.setOrder(_selectedSyncedOrder)">
-                                    <span class="d-block">Load Order</span>
-                                </button>
+                                <t t-if="this.isLoadable(_selectedSyncedOrder)">
+                                    <button class="button btn btn-secondary btn-lg d-flex flex-row align-items-center justify-content-center"
+                                        t-on-click="() => this.onClickReprintAll(_selectedSyncedOrder)"
+                                        t-if="this.pos.ticketPrinter.hasPreparationPrinters and _selectedSyncedOrder.lastPrints.length">
+                                        <i class="fa fa-cutlery" aria-hidden="true"/>
+                                    </button>
+                                    <button class="button validation load-order-button w-100 btn btn-lg btn-primary py-3"
+                                        t-att-disabled="!_selectedSyncedOrder"
+                                        t-on-click="() => this.setOrder(_selectedSyncedOrder)">
+                                        <span class="d-block">Load Order</span>
+                                    </button>
+                                </t>
                             </div>
                         </div>
                     </t>

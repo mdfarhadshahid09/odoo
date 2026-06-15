@@ -74,7 +74,11 @@ export class ProductScreen extends Component {
 
         onWillRender(() => {
             // If its a shared order it can be paid from another POS
-            if (this.currentOrder?.state !== "draft" && !this.isValidatingOrder) {
+            if (
+                !this.pos.config.module_pos_restaurant &&
+                this.currentOrder?.state !== "draft" &&
+                !this.isValidatingOrder
+            ) {
                 this.pos.addNewOrder();
             }
         });

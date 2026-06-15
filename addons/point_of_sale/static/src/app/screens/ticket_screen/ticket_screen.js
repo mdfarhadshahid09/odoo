@@ -244,7 +244,7 @@ export class TicketScreen extends Component {
         }
     }
     onDblClickOrder(order) {
-        if (!order.finalized) {
+        if (this.isLoadable(order)) {
             this.setOrder(order);
         }
     }
@@ -283,7 +283,7 @@ export class TicketScreen extends Component {
     }
     onClickOrderline(orderline) {
         const order = this.getSelectedOrder();
-        if (order?.finalized) {
+        if (this.isRefundable(order)) {
             if (this.state.selectedOrderlineIds[order.id] == orderline.id) {
                 const toRefundDetail = this.getToRefundDetail(orderline);
                 if (Object.values(toRefundDetail).some((detail) => detail.destination_order_uuid)) {
@@ -497,24 +497,40 @@ export class TicketScreen extends Component {
             return this.state.selectedOrderlineIds[this.getSelectedOrder().id];
         }
     }
-    get isOrderSynced() {
+    isRefundable(order) {
         return (
-            this.getSelectedOrder()?.finalized &&
-            (this.getSelectedOrder().getScreenData().name === "" || this.state.filter === "SYNCED")
+            order &&
+            order.finalized &&
+            order.state !== "cancel" &&
+            (order.getScreenData().name === "" || this.state.filter === "SYNCED")
         );
+    }
+    isLoadable(order) {
+        return order && (!order.finalized || order.getScreenData().name === "TipScreen");
+    }
+    syncedOrderFilter(o) {
+        return o.finalized && o.state !== "cancel";
+    }
+    cancelledOrderFilter(o) {
+        return o.state === "cancel";
     }
     activeOrderFilter(o) {
         const oScreen = o.getScreenData();
-        return (!o.finalized || oScreen.name == "TipScreen") && o.uiState.displayed;
+        return !o.finalized || oScreen.name == "TipScreen";
     }
     getFilteredOrderList() {
         const orderModel = this.pos.models["pos.order"];
         let orders =
             this.state.filter === "SYNCED"
-                ? orderModel.filter((o) => o.finalized && o.uiState.displayed)
+                ? orderModel.filter(this.syncedOrderFilter)
+                : this.state.filter === "CANCELLED"
+                ? orderModel.filter(this.cancelledOrderFilter)
                 : orderModel.filter(this.activeOrderFilter);
 
-        if (this.state.filter && !["ACTIVE_ORDERS", "SYNCED"].includes(this.state.filter)) {
+        if (
+            this.state.filter &&
+            !["ACTIVE_ORDERS", "SYNCED", "CANCELLED"].includes(this.state.filter)
+        ) {
             orders = orders.filter((order) => {
                 const screen = order.getScreenData();
                 return this._getScreenToStatusMap()[screen.name] === this.state.filter;
@@ -597,15 +613,29 @@ export class TicketScreen extends Component {
         return order.employee_id ? order.employee_id.name : "";
     }
     getStatus(order) {
+        if (order.state === "cancel") {
+            return _t("Cancelled");
+        }
         if (
             order.finalized &&
             (order.getScreenData().name === "" || this.state.filter === "SYNCED")
         ) {
             return _t("Paid");
-        } else {
-            const screen = order.getScreenData();
-            return this._getOrderStates().get(this._getScreenToStatusMap()[screen.name])?.text;
         }
+        const screen = order.getScreenData();
+        return this._getOrderStates().get(this._getScreenToStatusMap()[screen.name])?.text;
+    }
+    getStatusDecoration(status) {
+        if (status === "Ongoing" || status === "Payment") {
+            return "info";
+        }
+        if (status === "Receipt" || status === "Paid") {
+            return "success";
+        }
+        if (status === "Cancelled") {
+            return "danger";
+        }
+        return "secondary";
     }
     /**
      * If the order is the only order and is empty
@@ -632,8 +662,7 @@ export class TicketScreen extends Component {
             order.finalized ||
             order.payment_ids.some(
                 (payment) => payment.isElectronic() && payment.getPaymentStatus() === "done"
-            ) ||
-            order.finalized
+            )
         );
     }
     isHighlighted(order) {
@@ -867,25 +896,18 @@ export class TicketScreen extends Component {
     _getOrderStates() {
         // We need the items to be ordered, therefore, Map is used instead of normal object.
         const states = new Map();
-        states.set("ACTIVE_ORDERS", {
-            text: _t("Active"),
-        });
+        states.set("ACTIVE_ORDERS", { text: _t("Active") });
         // The spaces are important to make sure the following states
         // are under the category of `Active`.
-        states.set("ONGOING", {
-            text: _t("Ongoing"),
-            indented: true,
-        });
-        states.set("RECEIPT", {
-            text: _t("Receipt"),
-            indented: true,
-        });
+        states.set("ONGOING", { text: _t("Ongoing"), indented: true });
+        states.set("RECEIPT", { text: _t("Receipt"), indented: true });
         if (this.pos.config.set_tip_after_payment) {
             states.set("OPEN", { text: _t("Open"), indented: true });
             states.set("TIPPING", { text: _t("Tipping"), indented: true });
         } else {
             states.set("PAYMENT", { text: _t("Payment"), indented: true });
         }
+        states.set("CANCELLED", { text: _t("Cancelled") });
         return states;
     }
     //#region SEARCH SYNCED ORDERS
