@@ -54,6 +54,9 @@ export class CallDebrief extends Component {
 
         this.onMediaLoadedCallback = null;
 
+        // Tracks active record ID to bypass this.props update lag during async paging
+        this.activeResId = this.props.record.resId;
+
         onWillStart(() => this._loadData(this.props));
 
         onWillUpdateProps(async (nextProps) => {
@@ -61,6 +64,7 @@ export class CallDebrief extends Component {
             const hasFieldChanged =
                 this.props.record.data[this.props.name] !== nextProps.record.data[nextProps.name];
             if (hasIdChanged || hasFieldChanged) {
+                this.activeResId = nextProps.record.resId;
                 await this._loadData(nextProps);
             }
         });
@@ -166,7 +170,7 @@ export class CallDebrief extends Component {
         try {
             artifacts = await this.orm.read("mail.call.artifact", artifactIds, fieldsToRead);
         } catch (e) {
-            if (this.props.record.resId !== initialResId) {
+            if (this.activeResId !== initialResId) {
                 return;
             }
             this.state.error = _t("Could not load call recordings");
@@ -174,7 +178,8 @@ export class CallDebrief extends Component {
             return;
         }
 
-        if (this.props.record.resId !== initialResId) {
+        if (this.activeResId !== initialResId) {
+            console.log("[CallDebrief _loadData] Aborted due to activeResId !== initialResId!");
             return;
         }
 
@@ -185,7 +190,7 @@ export class CallDebrief extends Component {
         const mediaIds = artifacts.flatMap((a) => a.media_id?.[0] ?? []);
         const attachmentData = await this.orm.read("ir.attachment", mediaIds, ["mimetype"]);
 
-        if (this.props.record.resId !== initialResId) {
+        if (this.activeResId !== initialResId) {
             return;
         }
 
@@ -220,6 +225,8 @@ export class CallDebrief extends Component {
         if (segments.length > 0) {
             this.state.currentSegment = segments[0];
         }
+
+        return artifacts;
     }
 
     /**
