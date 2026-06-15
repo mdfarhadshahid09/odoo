@@ -365,6 +365,23 @@ class AccountMove(models.Model):
         fields_list.append('l10n_it_edi_attachment_file')
         return fields_list
 
+    def _should_detach_attachments(self):
+        # EXTENDS account
+        return self.l10n_it_edi_is_self_invoice or super()._should_detach_attachments()
+
+    def _detach_attachments(self):
+        # EXTENDS account
+        moves_with_it_attachments = self.filtered(lambda move: move.l10n_it_edi_attachment_file)
+
+        super()._detach_attachments()
+
+        moves_with_it_attachments.invalidate_recordset(fnames=['l10n_it_edi_attachment_name', 'l10n_it_edi_attachment_file'])
+        to_clear = moves_with_it_attachments.filtered(
+            lambda m: not m.l10n_it_edi_attachment_file
+                      and m.l10n_it_edi_attachment_name
+        )
+        to_clear.write({'l10n_it_edi_attachment_name': False})
+
     # -------------------------------------------------------------------------
     # Business actions
     # -------------------------------------------------------------------------
