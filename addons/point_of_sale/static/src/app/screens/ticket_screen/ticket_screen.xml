@@ -200,7 +200,7 @@
                                         <i t-attf-class="fa {{this.doPrint.status === 'loading' ? 'fa-fw fa-spin fa-circle-o-notch' : 'fa-print'}} me-1" />Print Receipt
                                     </button>
                                 </div>
-                                <div class="subpads d-flex flex-column">
+                                <div t-if="this.showSubPad" class="subpads d-flex flex-column">
                                     <Numpad class="'pb-2'" buttons="this.getNumpadButtons()"/>
                                         <ActionpadWidget
                                             order="this.getSelectedOrder()"
