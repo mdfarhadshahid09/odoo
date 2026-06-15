@@ -108,6 +108,20 @@ export const CROSS_TAB_CLIENT_MESSAGE = {
 const PING_INTERVAL = 30_000;
 const UNAVAILABLE_AS_REMOTE = _t("This action can only be done in the call tab.");
 const CALL_FULLSCREEN_ID = Symbol("CALL_FULLSCREEN");
+/**
+ * Meeting view state that {@link Rtc.viewToRestore} brings back when leaving the temporary mode
+ * that replaced it (PIP or true browser fullscreen). Values mirror the {@link Rtc.isFullscreen}
+ * and {@link Rtc.isBrowserFullscreen} flags.
+ *
+ * - `FULLSCREEN`: the full-window overlay (browser header kept visible).
+ * - `BROWSER_FULLSCREEN`: true browser fullscreen (no browser UI).
+ *
+ * @typedef {"fullscreen"|"browser-fullscreen"} ViewToRestore
+ */
+const VIEW_TO_RESTORE = Object.freeze({
+    FULLSCREEN: "fullscreen",
+    BROWSER_FULLSCREEN: "browser-fullscreen",
+});
 
 /**
  * @param {Array<RTCIceServer>} iceServers
@@ -328,10 +342,13 @@ export class Rtc extends Record {
      * switching layouts/modes uses the full-window overlay.
      */
     isBrowserFullscreen = false;
-    /** Whether the meeting view was open before opening PIP. */
-    hadFullscreen = false;
-    /** Whether the meeting view was in true browser fullscreen before opening PIP. */
-    hadBrowserFullscreen = false;
+    /**
+     * Meeting view state to restore when leaving the temporary mode that replaced it (PIP or true
+     * browser fullscreen), or undefined when there is nothing to restore.
+     *
+     * @type {ViewToRestore|undefined}
+     */
+    viewToRestore;
     /** @type {RtcLog} */
     logs = {};
     notifications = proxy(new Map());
@@ -677,10 +694,12 @@ export class Rtc extends Record {
 
     async openPip(options) {
         if (this.isHost) {
-            this.hadFullscreen = this.isFullscreen;
-            this.hadBrowserFullscreen = this.isBrowserFullscreen;
             if (this.isFullscreen) {
+                const wasBrowserFullscreen = this.isBrowserFullscreen;
                 this.exitFullscreen();
+                this.viewToRestore = wasBrowserFullscreen
+                    ? VIEW_TO_RESTORE.BROWSER_FULLSCREEN
+                    : VIEW_TO_RESTORE.FULLSCREEN;
             }
             await this.pipService.openPip(options);
             return;
@@ -829,20 +848,41 @@ export class Rtc extends Record {
      */
     async enterFullscreen(props, { browserFullscreen = false } = {}) {
         const Meeting = registry.category("discuss.call/components").get("Meeting");
+        this.viewToRestore =
+            browserFullscreen && this.isFullscreen && !this.isBrowserFullscreen
+                ? VIEW_TO_RESTORE.FULLSCREEN
+                : undefined;
         this.store.fullscreenChannel = this.channel;
         this.isBrowserFullscreen = browserFullscreen;
         await this.fullscreen.enter(Meeting, {
             id: CALL_FULLSCREEN_ID,
             keepBrowserHeader: !browserFullscreen,
+            onNativeExit: browserFullscreen ? () => this.exitBrowserFullscreen() : undefined,
             props,
             rootId: this.rootEl?.getRootNode()?.host?.id,
         });
     }
 
     async exitFullscreen() {
+        this.viewToRestore = undefined;
         this.store.fullscreenChannel = null;
         this.isBrowserFullscreen = false;
         await this.fullscreen.exit(CALL_FULLSCREEN_ID);
+    }
+
+    /**
+     * Exit true browser fullscreen. If the meeting view was open before browser fullscreen was
+     * requested, it stays open as the full-window overlay (browser header visible); otherwise
+     * the meeting view is closed altogether.
+     *
+     * @returns {Promise<void>}
+     */
+    async exitBrowserFullscreen() {
+        if (this.viewToRestore === VIEW_TO_RESTORE.FULLSCREEN && this.channel) {
+            await this.enterFullscreen();
+            return;
+        }
+        await this.exitFullscreen();
     }
 
     /**
@@ -2528,13 +2568,12 @@ export const rtcService = {
         rtc.registerOnChange(rtc.pipService.state, "active", () => {
             const isPipMode = rtc.pipService.state.active;
             if (!isPipMode) {
-                if (rtc.hadFullscreen && rtc.channel) {
+                if (rtc.viewToRestore && rtc.channel) {
                     rtc.enterFullscreen(undefined, {
-                        browserFullscreen: rtc.hadBrowserFullscreen,
+                        browserFullscreen: rtc.viewToRestore === VIEW_TO_RESTORE.BROWSER_FULLSCREEN,
                     });
                 }
-                rtc.hadFullscreen = false;
-                rtc.hadBrowserFullscreen = false;
+                rtc.viewToRestore = undefined;
                 rtc.channel?.openChatWindow();
             }
             rtc.isPipMode = isPipMode;
