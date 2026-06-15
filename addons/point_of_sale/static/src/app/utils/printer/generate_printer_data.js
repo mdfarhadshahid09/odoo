@@ -363,19 +363,32 @@ export class GeneratePrinterData {
                     order: order.raw,
                     config: this.config.raw,
                     company: this.company.raw,
-                    partner: order.partner_id ? order.partner_id.raw : false,
                     preset: order.preset_id ? order.preset_id.raw : false,
                     extra_data: {
                         ...this.commonExtraData,
+                        prefix_order_name: _t("Order"),
+                        order_name:
+                            order.floating_order_name ||
+                            order.tracking_number ||
+                            order.pos_reference,
                         reprint: Boolean(reprint),
                         time: DateTime.now().toFormat("HH:mm"),
-                        internal_note: getStrNotes(change.internal_note) || false,
-                        general_customer_note: orderChange.general_customer_note || false,
+                        internal_note: !changeData.title
+                            ? getStrNotes(change.internal_note) || false
+                            : false,
+                        general_customer_note: !changeData.title
+                            ? change.general_customer_note || false
+                            : false,
                         employee_name: order.employee_id?.name || order.user_id?.name || false,
                         preset_time: order.presetDateTime || false,
                     },
                     conditions: {
-                        module_pos_restaurant: this.config.module_pos_restaurant,
+                        show_tracking_number: Boolean(
+                            order.floating_order_name || !order.tracking_number
+                        ),
+                        show_pos_reference: Boolean(
+                            order.floating_order_name || order.tracking_number
+                        ),
                     },
                     _rawChange: reprint ? null : changes[0],
                 });
