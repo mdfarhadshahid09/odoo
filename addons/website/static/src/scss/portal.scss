@@ -2,10 +2,15 @@
     @include o-apply-colors('portal-card');
     @include o-apply-colors('portal-card-custom');
     @include o-add-gradient('portal-gradient');
+    @include transition(background-color 150ms linear);
 
     @if o-website-value('portal-card-border-width') {
         border: o-website-value('portal-card-border-style') o-color('portal-card-border-color') !important;
         border-width: o-website-value('portal-card-border-width') !important;
     }
     border-radius: o-website-value('portal-card-border-radius') !important;
+
+    &:hover {
+        background-color: color-mix(in srgb, var(--background-color) 90%, var(--color));
+    }
 }
