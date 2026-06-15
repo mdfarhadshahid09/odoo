@@ -90,8 +90,8 @@ class AccountEdiXmlUBLDE(models.AbstractModel):
         node = vals['document_node']['cbc:BuyerReference']
 
         customer = vals['customer']
-        if customer.peppol_eas == "0204":
-            node['_text'] = customer.peppol_endpoint
+        if customer.commercial_partner_id.peppol_eas == "0204":
+            node['_text'] = customer.commercial_partner_id.peppol_endpoint
 
         if not node['_text']:
             node['_text'] = 'N/A'
