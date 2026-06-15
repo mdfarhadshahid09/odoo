@@ -16,6 +16,7 @@ export const backgroundOptionProps = {
 
 export class BackgroundOption extends BaseOptionComponent {
     static template = "html_builder.BackgroundOption";
+    static propShape = backgroundOptionProps;
     static components = {
         BackgroundImageOption,
         BackgroundPositionOption,
@@ -23,7 +24,7 @@ export class BackgroundOption extends BaseOptionComponent {
         ImageFilterOption,
         ImageFormatOption,
     };
-    props = props(backgroundOptionProps);
+    props = props(this.constructor.propShape);
 
     setup() {
         super.setup();
