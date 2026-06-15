@@ -38,6 +38,7 @@ import { WebsiteBuilder } from "@website/builder/website_builder";
 import { session } from "@web/session";
 import { getTranslatedElements } from "./translated_elements_getter.hoot";
 import { BackgroundShapeOptionPlugin } from "@html_builder/plugins/background_option/background_shape_option_plugin";
+import { renderToElement } from "@web/core/utils/render";
 
 class Website extends models.Model {
     _name = "website";
@@ -287,6 +288,9 @@ export async function setupWebsiteBuilder(
         },
         _t() {
             return (source, ...substitutions) => source;
+        },
+        renderToElement(element, context) {
+            return renderToElement(element, context);
         },
     });
 

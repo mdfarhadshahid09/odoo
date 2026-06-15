@@ -2,7 +2,17 @@ import { BuilderAction } from "@html_builder/core/builder_action";
 import { Plugin } from "@html_editor/plugin";
 import { registry } from "@web/core/registry";
 import { generateGMapLink } from "@website/js/utils";
-import { renderToElement } from "@web/core/utils/render";
+
+export class MapTranslationPlugin extends Plugin {
+    static id = "mapTranslation";
+    /** @type {import("plugins").WebsiteResources} */
+    resources = {
+        // Prevent copying the `span.rich_description_content` on copy/paste
+        content_not_editable_selectors:
+            "[data-oe-translation-state]:has(> .rich_description_content)",
+        content_editable_selectors: "[data-oe-translation-state] > .rich_description_content",
+    };
+}
 
 export class MapOptionPlugin extends Plugin {
     static id = "mapOption";
@@ -20,23 +30,12 @@ export class MapOptionPlugin extends Plugin {
                 return true;
             }
         },
+        content_not_editable_selectors: ".s_map",
+        content_editable_selectors: ".s_map .rich_description_content",
+        // Prevent the overlay of `s_map` when clicking on the description
+        // (which prevents future clicks in the description)
+        has_overlay_options: { hasOption: (el) => el.matches(".s_map .rich_description") },
     };
-
-    setup() {
-        this.upgradeSnippets();
-    }
-
-    // TODO: Remove this method when data-vxml is reintroduced.
-    upgradeSnippets() {
-        // Ensure that all map snippets have the correct editable/not-editable classes
-        // This is for pages which already existed before the plugin was created.
-        const mapSnippetEls = this.document.querySelectorAll(".s_map");
-        mapSnippetEls.forEach((mapSnippetEl) => {
-            mapSnippetEl.classList.add("o_not_editable");
-            mapSnippetEl.dataset.vxml = "001";
-            mapSnippetEl.querySelector(".map_container").classList.remove("o_not_editable");
-        });
-    }
 }
 
 export class MapUpdateSrcAction extends BuilderAction {
@@ -60,27 +59,31 @@ export class MapUpdateSrcAction extends BuilderAction {
 }
 export class MapDescriptionAction extends BuilderAction {
     static id = "mapDescription";
+    static dependencies = ["builderOptions", "websiteBridge"];
     isApplied({ editingElement }) {
-        return !!editingElement.querySelector(".description");
+        // `.rich_description` replaced `.description` (kept for compatibility)
+        return !!editingElement.querySelector(".description, .rich_description");
     }
     apply({ editingElement }) {
-        editingElement.append(renderToElement("website.MapsDescription"));
+        const newEl = this.dependencies.websiteBridge.renderToElement("website.MapsDescription");
+        editingElement.append(newEl);
+        this.dependencies.builderOptions.setNextTarget(newEl);
+        // The snippet used to have `o_not_editable`, remove it for compatibility
+        editingElement.classList.remove("o_not_editable");
     }
     clean({ editingElement }) {
-        editingElement.querySelector(".description").remove();
+        editingElement.querySelector(".description, .rich_description").remove();
     }
 }
 export class MapDescriptionTextAction extends BuilderAction {
     static id = "mapDescriptionTextValue";
     getValue({ editingElement }) {
-        return (
-            editingElement.querySelector(".description")?.textContent.trim().replace(/\s+/g, " ") ||
-            ""
-        );
+        return editingElement.textContent.trim().replace(/\s+/g, " ");
     }
     apply({ editingElement, value }) {
-        return (editingElement.querySelector(".description").textContent = value);
+        return (editingElement.textContent = value);
     }
 }
 
 registry.category("website-plugins").add(MapOptionPlugin.id, MapOptionPlugin);
+registry.category("translation-plugins").add(MapTranslationPlugin.id, MapTranslationPlugin);

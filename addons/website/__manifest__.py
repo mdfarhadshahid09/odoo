@@ -387,6 +387,7 @@
             'website/static/tests/interactions/**/*',
             'website/static/tests/builder/**/*',
             ('include', 'website.website_builder_assets'),
+            'website/static/src/builder/**/*.edit.xml',
             'website/static/tests/mock_server/**/*',
             'website/static/tests/redirect_field.test.js',
             'website/static/tests/new_content_systray_item.test.js',
