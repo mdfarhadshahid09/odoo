@@ -9,9 +9,10 @@ import {
 } from "@odoo/hoot-dom";
 import { Component, xml, proxy } from "@odoo/owl";
 import { defineStyle, mountWithCleanup } from "@web/../tests/web_test_helpers";
-import { ColorPicker, DEFAULT_COLORS } from "@web/core/color_picker/color_picker";
-import { CustomColorPicker } from "@web/core/color_picker/custom_color_picker/custom_color_picker";
+import { ColorPicker, DEFAULT_COLORS } from "@html_editor/components/color_picker/color_picker";
+import { CustomColorPicker } from "@html_editor/components/color_picker/custom_color_picker/custom_color_picker";
 import { registry } from "@web/core/registry";
+import { getIframeInput } from "./_helpers/iframe_input";
 
 test("basic rendering", async () => {
     await mountWithCleanup(ColorPicker, {
@@ -153,7 +154,7 @@ class AdditionalTab extends Component {
 
 test.tags("desktop");
 test("should trigger color preview callbacks only once when hovering button having nested elements", async () => {
-    registry.category("color_picker_tabs").add("web.test", {
+    registry.category("color_picker_tabs").add("html_editor.test", {
         id: "test",
         name: "Test",
         component: AdditionalTab,
@@ -265,7 +266,11 @@ test("custom color picker sets default color as selected", async () => {
             defaultColor: "#FF0000",
         },
     });
-    expect("input.o_hex_input").toHaveValue("#FF0000");
+    const hexInputEl = await getIframeInput(
+        ".o_color_picker_inputs iframe.o_hex_iframe",
+        "input[name='hex_input']"
+    );
+    expect(hexInputEl).toHaveValue("#FF0000");
 });
 
 test("should preserve color slider when picking max lightness color", async () => {
@@ -306,9 +311,14 @@ test("should preserve color slider when picking max lightness color", async () =
 
 test("custom color picker change color on click in hue slider", async () => {
     await mountWithCleanup(CustomColorPicker, { props: { selectedColor: "#FF0000" } });
-    expect("input.o_hex_input").toHaveValue("#FF0000");
+    const hexInputEl = await getIframeInput(
+        ".o_color_picker_inputs iframe.o_hex_iframe",
+        "input[name='hex_input']"
+    );
+    expect(hexInputEl).toHaveValue("#FF0000");
     await click(".o_color_slider");
-    expect("input.o_hex_input").not.toHaveValue("#FF0000");
+    await animationFrame();
+    expect(hexInputEl).not.toHaveValue("#FF0000");
 });
 
 class ExtraTab extends Component {
@@ -317,7 +327,7 @@ class ExtraTab extends Component {
 }
 
 test("can register an extra tab", async () => {
-    registry.category("color_picker_tabs").add("web.extra", {
+    registry.category("color_picker_tabs").add("html_editor.extra", {
         id: "extra",
         name: "Extra",
         component: ExtraTab,
@@ -337,7 +347,7 @@ test("can register an extra tab", async () => {
     await animationFrame();
     expect("button.extra-tab").toHaveClass("active");
     expect(".o_font_color_selector>p:last-child").toHaveText("Color picker extra tab");
-    registry.category("color_picker_tabs").remove("web.extra");
+    registry.category("color_picker_tabs").remove("html_editor.extra");
 });
 
 test("should mark default color as selected when it is selected", async () => {

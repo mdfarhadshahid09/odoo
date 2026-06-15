@@ -1,15 +1,15 @@
 import { useExternalListener, useLayoutEffect, useRef } from "@web/owl2/utils";
 import { Component, proxy } from "@odoo/owl";
-import { CustomColorPicker } from "@web/core/color_picker/custom_color_picker/custom_color_picker";
+import { CustomColorPicker } from "@html_editor/components/color_picker/custom_color_picker/custom_color_picker";
 import { usePopover } from "@web/core/popover/popover_hook";
 import { isCSSColor, isColorGradient, normalizeCSSColor } from "@web/core/utils/colors";
 import { cookie } from "@web/core/browser/cookie";
-import { POSITION_BUS } from "../position/position_hook";
-import { registry } from "../registry";
+import { POSITION_BUS } from "@web/core/position/position_hook";
+import { registry } from "@web/core/registry";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { isMobileOS } from "@web/core/browser/feature_detection";
-import { getActiveHotkey } from "../hotkeys/hotkey_service";
+import { getActiveHotkey } from "@web/core/hotkeys/hotkey_service";
 
 // These colors are already normalized as per normalizeCSSColor in @web/legacy/js/widgets/colorpicker
 export const DEFAULT_COLORS = [
@@ -38,7 +38,7 @@ export const DEFAULT_THEME_COLOR_VARS = [
 ];
 
 export class ColorPicker extends Component {
-    static template = "web.ColorPicker";
+    static template = "html_editor.ColorPicker";
     static components = { CustomColorPicker, Dropdown, DropdownItem };
     static props = {
         state: {
@@ -330,8 +330,15 @@ export class ColorPicker extends Component {
         }
     }
 
-    onMouseEnter() {
-        if (this.state.currentColorPreview) {
+    onMouseEnter(ev) {
+        const previousTarget = ev.relatedTarget;
+        const parentIframe = previousTarget?.ownerDocument?.defaultView?.frameElement;
+        const mouseEnteredFromWithinPicker =
+            this.root.el.contains(previousTarget) || this.root.el.contains(parentIframe);
+        // Re-apply the current preview only when the mouse genuinely
+        // re-enters the picker from outside. Moving between internal
+        // boundaries (like iframe inputs) should not reset previews.
+        if (this.state.currentColorPreview && !mouseEnteredFromWithinPicker) {
             // Sometimes the previews can be reverted outside of the color
             // picker, for example, if a user hovers any of the previewable
             // options in html builder. So here we reset the preview and apply
