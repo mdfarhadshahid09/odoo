@@ -38,6 +38,8 @@ export class DisableSnippetsPlugin extends Plugin {
             this.addDomListener(offcanvasEl, "hidden.bs.offcanvas", this._disableSnippets);
         });
 
+        this.snippetModel.bus.addEventListener("snippets_loaded", this._disableSnippets);
+
         this.disableUndroppableSnippets();
     }
 
