@@ -281,6 +281,9 @@ export class Dropdown extends Component {
     }
 
     popoverCloseOnClickAway(target) {
+        if (target.closest && target.closest("[data-ignore-popover-close='true']")) {
+            return false;
+        }
         const rootNode = target.getRootNode();
         if (rootNode instanceof ShadowRoot) {
             target = rootNode.host;

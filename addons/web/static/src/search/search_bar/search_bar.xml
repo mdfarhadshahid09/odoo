@@ -113,6 +113,7 @@
                             t-on-click="this.onSearchClick"
                             t-on-input="this.onSearchInput"
                             t-on-compositionend="this.onCompositionEnd"
+                            data-ignore-popover-close="true"
                         />
                     </div>
                 </div>
