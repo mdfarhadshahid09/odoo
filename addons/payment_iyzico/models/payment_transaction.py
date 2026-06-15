@@ -105,6 +105,7 @@ class PaymentTransaction(models.Model):
         self.provider_reference = payment_data.get("paymentId")
 
         # Update the payment method.
+        payment_method = self.env["payment.method"]
         if bool(payment_data.get("cardType")):
             payment_method_code = payment_data.get("cardAssociation", "")
             payment_method = self.provider_id._get_pm_from_code(
@@ -112,8 +113,6 @@ class PaymentTransaction(models.Model):
             )
         elif bool(payment_data.get("bankName")):
             payment_method = self.provider_id._get_pm_from_code("bank_transfer")
-        else:
-            payment_method = self.provider_id._get_pm_from_code("unknown")
         self.payment_method_id = payment_method or self.payment_method_id
 
         # Update the payment state.

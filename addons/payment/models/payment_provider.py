@@ -57,6 +57,7 @@ class PaymentProvider(models.Model):
         string="Supported Payment Methods",
         comodel_name="payment.method",
         inverse_name="provider_id",
+        copy=False,
         context={"active_test": False},
     )
     displayable_pm_ids = fields.One2many(
@@ -548,20 +549,23 @@ class PaymentProvider(models.Model):
 
     def copy(self, default=None):
         """Override of `base` to copy the payment methods linked to the providers."""
-        new_provider = super().copy(default)
-        primary_pms = self.payment_method_ids.filtered("is_primary")
-        brand_pms = self.payment_method_ids - primary_pms
-        primary_method_map = {}
-        for method in primary_pms:
-            new_method = method.copy({"provider_id": new_provider.id})
-            primary_method_map[method.id] = new_method.id
-        for method in brand_pms:
-            new_primary_id = primary_method_map.get(method.primary_payment_method_id.id)
-            method.copy({
-                "provider_id": new_provider.id,
-                **({"primary_payment_method_id": new_primary_id} if new_primary_id else {}),
-            })
-        return new_provider
+        new_providers = self.env["payment.provider"]
+        for provider in self:
+            new_provider = super(PaymentProvider, provider).copy(default)
+            primary_pms = provider.payment_method_ids.filtered("is_primary")
+            brand_pms = provider.payment_method_ids - primary_pms
+            primary_method_map = {}
+            for method in primary_pms:
+                new_method = method.copy({"provider_id": new_provider.id})
+                primary_method_map[method.id] = new_method.id
+            for method in brand_pms:
+                new_primary_id = primary_method_map.get(method.primary_payment_method_id.id)
+                method.copy({
+                    "provider_id": new_provider.id,
+                    **({"primary_payment_method_id": new_primary_id} if new_primary_id else {}),
+                })
+            new_providers += new_provider
+        return new_providers
 
     def copy_data(self, default=None):
         default = dict(default or {})
@@ -1084,16 +1088,15 @@ class PaymentProvider(models.Model):
         """
         existing_providers = self.search(self._get_provider_domain(provider_code, **kwargs))
         main_provider = existing_providers[:1]
+        main_provider._activate_default_pms()
         existing_provider_companies = existing_providers.company_id
         companies_needing_provider = self.env["res.company"].search([
             ("id", "not in", existing_provider_companies.ids),
             ("parent_id", "=", False),
         ])
-        new_providers = self.env["payment.provider"]
         for company in companies_needing_provider:
             # Create a copy of the provider for each company.
-            new_providers |= main_provider.copy({"company_id": company.id})
-        (main_provider | new_providers)._activate_default_pms()
+            main_provider.copy({"company_id": company.id})
         self._toggle_post_processing_cron()
 
     @api.model

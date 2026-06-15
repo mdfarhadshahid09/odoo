@@ -33,17 +33,6 @@
         <field name="provider_id" ref="payment.payment_provider_mercado_pago"/>
     </record>
 
-    <!-- Generic payment method representing an unknown payment method -->
-    <record id="payment_method_unknown" model="payment.method">
-        <field name="name">Payment method</field>
-        <field name="code">unknown</field>
-        <field name="active">False</field>
-        <field name="sequence">1000</field>
-        <field name="image" type="bytes" file="payment/static/img/unknown.png"/>
-        <field name="support_tokenization">True</field>
-        <field name="provider_id" ref="payment.payment_provider_mercado_pago"/>
-    </record>
-
     <!-- === PAYMENT METHOD BRANDS === -->
 
     <record id="payment_method_amex" model="payment.method">
