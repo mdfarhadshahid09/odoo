@@ -45,6 +45,7 @@ patch(PosSession.prototype, {
             "account.cash.rounding",
             "res.country",
             "res.country.state",
+            "pos.pack.operation.lot",
         ];
     },
     getModelsToLoad(opts) {
