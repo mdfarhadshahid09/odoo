@@ -67,6 +67,11 @@ class HrAttendanceOvertimeLine(models.Model):
     def action_refuse(self):
         self.write({'status': 'refused'})
 
+    def action_reset(self):
+        for overtime in self:
+            overtime.manual_duration = overtime.duration  # in case duration was changed while being refused/approved, we want to reset it to the original value
+        self.write({'status': 'to_approve'})
+
     def action_open_linked_attendance(self):
         self.ensure_one()
         return {

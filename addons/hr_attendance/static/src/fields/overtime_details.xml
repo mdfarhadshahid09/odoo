@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hr_attendance.OvertimeDetails">
+        <div class="o_field_tags d-inline-flex flex-wrap"
+             t-custom-ref="overtimeDetails">
+
+            <div class="d-inline-flex text-info cursor-pointer"
+                tabindex="0"
+                t-on-click="this.onClickDetails"
+                t-on-keydown="onKeyDown">
+
+                <t t-out="this.formattedTotal"/>
+
+            </div>
+        </div>
+    </t>
+
+    <t t-name="hr_attendance.OvertimeDetailsPopover">
+        <div class="overtime-popover popover">
+            <div class="popover-header">
+                <div class="d-flex align-items-center">
+                    <div class="h5 mt-1 me-auto">
+                        Overtime Details
+                    </div>
+                    <button type="button"
+                            class="btn btn-sm btn-ghost-secondary"
+                            t-on-click="this.props.close">
+                        <span class="fa fa-close"/>
+                    </button>
+                </div>
+            </div>
+            <div class="popover-body p-0 overflow-auto">
+                <ListRenderer t-props="this.rendererProps"/>
+            </div>
+        </div>
+    </t>
+</templates>

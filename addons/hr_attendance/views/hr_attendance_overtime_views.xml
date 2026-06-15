@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hr_attendance_overtime_line_popover_view_list" model="ir.ui.view">
+        <field name="name">hr.attendance.overtime.line.popover.list</field>
+        <field name="model">hr.attendance.overtime.line</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="rule_ids" widget="many2many_tags" string="Applied Rules"/>
+                <field name="manual_duration" widget="float_time" string="Overtime"/>
+                <field name="amount_rate" widget="percentage" string="Overtime Pay Rate"/>
+            </list>
+        </field>
+    </record>
+</odoo>
