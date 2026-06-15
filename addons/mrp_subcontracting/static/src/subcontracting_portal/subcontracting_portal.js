@@ -1,10 +1,10 @@
-import { useExternalListener, useLayoutEffect } from "@web/owl2/utils";
+import { useLayoutEffect } from "@web/owl2/utils";
 import { useService } from '@web/core/utils/hooks';
 import { ActionContainer } from '@web/webclient/actions/action_container';
 import { MainComponentsContainer } from "@web/core/main_components_container";
 import { useOwnDebugContext } from "@web/core/debug/debug_context";
 import { session } from '@web/session';
-import { Component } from "@odoo/owl";
+import { Component, useListener } from "@odoo/owl";
 
 export class SubcontractingPortalWebClient extends Component {
     static components = { ActionContainer, MainComponentsContainer };
@@ -20,7 +20,7 @@ export class SubcontractingPortalWebClient extends Component {
             },
             () => []
         );
-        useExternalListener(window, "click", this.onGlobalClick, { capture: true });
+        useListener(window, "click", this.onGlobalClick.bind(this), { capture: true });
     }
 
     async _showView() {
@@ -57,4 +57,3 @@ export class SubcontractingPortalWebClient extends Component {
         }
     }
 }
-
