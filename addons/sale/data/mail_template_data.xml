@@ -168,8 +168,8 @@
                                 <t t-if="(not hasattr(line, 'is_delivery') or not line.is_delivery) and not line.combo_item_id">
                                     <table width="100%" style="max-width: 590px; font-size: 14px; border-collapse: collapse;" role="presentation">
                                         <tr>
-                                            <td width="24%" style="max-width: 120px; padding: 0 10px 10px 0; vertical-align: top;">
-                                                <img t-attf-src="/web/image/product.product/{{ line.product_id.id }}/image_128" t-attf-style="width: 64px; height: {{object.website_id and object.website_id._get_product_image_ratio_height() or '64px'}}; object-fit: cover; object-position: center;" alt="Product image"></img>
+                                            <td style="width: 64px; padding: 0 10px 10px 0; vertical-align: top;">
+                                                <img t-attf-src="/web/image/product.product/{{ line.product_id.id }}/image_128" t-attf-style="width: 100%; height: {{object.website_id and object.website_id._get_product_image_ratio_height() or '64px'}}; object-fit: cover; object-position: center;" alt="Product image"></img>
                                             </td>
                                             <td align="left" style="vertical-align: top; padding-bottom: 22px;">
                                                 <h3 t-attf-style="mso-line-height-rule:exactly; margin:0; font-size: 14px; {{'margin-bottom: 6px;' if line.product_type == 'combo' else ''}}">
@@ -335,7 +335,7 @@
                                 </tr>
                             </table>
                         </div>
-                        <table t-if="object.partner_shipping_id and not object.only_services" width="295" style="vertical-align: top; font-size: 14px; margin-bottom: 12px;" align="left" role="presentation">
+                        <table t-if="object.partner_shipping_id and not object.only_services" width="295" style="vertical-align: top; font-size: 14px; margin-bottom: 12px;" role="presentation">
                             <tr>
                                 <td style="padding-bottom: 4px; font-weight: bold;">
                                     <t
@@ -356,7 +356,7 @@
                                 </td>
                             </tr>
                         </table>
-                        <table t-if="object.partner_invoice_id" width="295" style="vertical-align: top; opacity: 0.8; font-size: 14px;" align="left" role="presentation">
+                        <table t-if="object.partner_invoice_id" width="295" style="vertical-align: top; opacity: 0.8; font-size: 14px;" role="presentation">
                             <tr>
                                 <td style="padding-bottom: 4px;">
                                     <span style="font-weight:bold;">Billing</span>
