@@ -32,7 +32,6 @@ This module allows to generate a project/task from sales orders.
     ],
     'assets': {
         'web.assets_backend': [
-            'sale_project/static/src/components/**/*',
             'sale_project/static/src/fields/**/*',
             'sale_project/static/src/core/**/*',
             'sale_project/static/src/views/**/*',
