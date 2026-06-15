@@ -200,6 +200,7 @@ export const viewProps = {
     loadIrFilters: t.any().optional(false),
     className: t.any().optional(""),
 };
+const viewPropsType = t.object(viewProps);
 
 export class View extends Component {
     static _download = async function () {};
@@ -212,7 +213,7 @@ export class View extends Component {
     props = props();
 
     setup() {
-        applyDefaults(this.props, viewProps);
+        this.props = this.applyViewDefaults(this.props);
         const { arch, fields, resModel, searchViewArch, searchViewFields, type } = this.props;
         if (!resModel) {
             throw Error(`View props should have a "resModel" key`);
@@ -247,6 +248,13 @@ export class View extends Component {
         onWillUpdateProps((nextProps) => this.onWillUpdateProps(nextProps));
 
         useDebugCategory("view", { component: this });
+    }
+
+    /**
+     * @param {ViewProps} props
+     */
+    applyViewDefaults(props) {
+        return applyDefaults(props, viewPropsType);
     }
 
     /**
@@ -341,7 +349,7 @@ export class View extends Component {
 
         const archXmlDoc = parseXML(arch.replace(/&amp;nbsp;/g, nbsp));
         for (const action of ACTIONS) {
-            if (action in this.props.context && !this.props.context[action]) {
+            if (action in context && !context[action]) {
                 archXmlDoc.setAttribute(action, "0");
             }
         }
@@ -479,6 +487,7 @@ export class View extends Component {
      * @param {ViewProps} nextProps
      */
     onWillUpdateProps(nextProps) {
+        nextProps = this.applyViewDefaults(nextProps);
         const oldProps = pick(this.props, "arch", "type", "resModel");
         const newProps = pick(nextProps, "arch", "type", "resModel");
         if (JSON.stringify(oldProps) !== JSON.stringify(newProps)) {
