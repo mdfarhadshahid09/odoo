@@ -828,6 +828,9 @@ class IrModuleModule(models.Model):
 
             mod._update_from_terp(terp)
 
+        langs = self.env['res.lang']._get_active_langs().mapped('code')
+        self._load_module_manifest_terms(langs)
+
         return res
 
     def _update_from_terp(self, terp):
@@ -998,6 +1001,24 @@ class IrModuleModule(models.Model):
                     _logger.info('module %s: no translation for language %s', module_name, lang)
 
         translation_importer.save(overwrite=overwrite)
+
+    @api.model
+    def _load_module_manifest_terms(self, langs):
+        """Load module manifest translations for all non-installed modules."""
+        if not langs:
+            return
+
+        translation_importer = TranslationImporter(self.env.cr, verbose=False)
+        module_names = self.search([('state', '!=', 'installed')]).mapped('name')
+
+        for module_name in module_names:
+            xmlid = f'base.module_{module_name}'
+            for lang in langs:
+                for po_path in get_po_paths(module_name, lang):
+                    _logger.info('module %s: loading manifest translation file %s for language %s', module_name, po_path, lang)
+                    translation_importer.load_file(po_path, lang, xmlids={xmlid})
+
+                translation_importer.save(force_overwrite=True)
 
     @api.model
     def _extract_resource_attachment_translations(self, module, lang):

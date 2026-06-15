@@ -3,16 +3,21 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 16.0+e\n"
+"Project-Id-Version: Odoo Server 19.4a1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2022-11-10 17:44+0000\n"
-"PO-Revision-Date: 2022-11-10 17:44+0000\n"
+"POT-Creation-Date: 2026-05-13 14:52+0000\n"
+"PO-Revision-Date: 2026-05-13 14:52+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: \n"
 "Plural-Forms: \n"
+
+#. module: test_translation
+#: model:ir.module.module,description:base.module_test_translation
+msgid "A module to test translation."
+msgstr ""
 
 #. module: test_translation
 #. odoo-javascript
@@ -521,6 +526,11 @@ msgstr ""
 #. module: test_translation
 #: model:test.translation.model1,name:test_translation.test_translation_model1_record1
 msgid "Tableware"
+msgstr ""
+
+#. module: test_translation
+#: model:ir.module.module,shortdesc:base.module_test_translation
+msgid "Test Translation"
 msgstr ""
 
 #. module: test_translation
