@@ -6,6 +6,7 @@ import {
     props,
     proxy,
     types,
+    untrack,
     useEffect,
     xml,
 } from "@odoo/owl";
@@ -385,6 +386,22 @@ export function useVisible(refOrName, cb, { ready = true } = {}) {
         () => [getEl(), state.ready]
     );
     return state;
+}
+
+/**
+ * Runs `callback` once initially and again whenever any reactive value read in
+ * `computeDependencies` changes. Only the reads inside `computeDependencies`
+ * subscribe; `callback` runs untracked and receives the dependencies as arguments.
+ *
+ * @template {readonly any[]} [T=any[]]
+ * @param {() => T} computeDependencies
+ * @param {(...deps: T) => void} callback
+ */
+export function useOnChange(computeDependencies, callback) {
+    useEffect(() => {
+        const dependencies = computeDependencies();
+        untrack(() => callback(...dependencies));
+    });
 }
 
 /**
