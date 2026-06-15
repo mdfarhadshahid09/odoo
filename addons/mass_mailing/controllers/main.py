@@ -6,8 +6,7 @@ import urllib.parse
 
 from datetime import timedelta
 from markupsafe import Markup, escape
-from lxml import etree
-from werkzeug.exceptions import BadRequest, NotFound, Unauthorized
+from werkzeug.exceptions import BadRequest, Forbidden, NotFound, Unauthorized
 
 from odoo import _, fields, http, tools
 from odoo.http import request, Response
@@ -556,3 +555,16 @@ class MassMailController(http.Controller):
     @http.route('/mailing/mobile/preview', methods=['GET'], type='http', auth='user', website=True)
     def mass_mailing_preview_mobile_content(self):
         return request.render("mass_mailing.preview_content_mobile", {})
+
+    # ------------------------------------------------------------
+    # WEBCLIENT
+    # ------------------------------------------------------------
+
+    @http.route(['/odoo/mailing/add_to_lists/<int:wizard_id>/results'], type='http', auth='user')
+    def mass_mailing_webclient_add_res_partners_results(self, wizard_id):
+        """Allow showing a shorter link in `mailing.contact.to.list`'s `_action_add_res_partners` notification."""
+        if not request.env.user._is_internal():
+            raise Forbidden()
+        action = request.env.ref('mass_mailing.action_view_mass_mailing_contacts')
+        wizard = request.env['mailing.contact.to.list'].browse(wizard_id)
+        return request.redirect(f"/web#action={action.id}&domain=[('id', 'in', {wizard.contact_ids.ids})]")

@@ -59,7 +59,7 @@ class MailingContactToList(models.TransientModel):
                     if len(contacts) > 1 else self.env._("1 opted out.")
                 )
         message_parts.append(' %s.')
-        action = self.env.ref('mass_mailing.action_view_mass_mailing_contacts')
+        self.contact_ids = contacts
         return {
             'type': 'ir.actions.client',
             'tag': 'display_notification',
@@ -67,7 +67,7 @@ class MailingContactToList(models.TransientModel):
                 'className': 'o_line_clamp_3',
                 'links': [{
                     'label': self.env._('View results'),
-                    'url': f"/web#action={action.id}&domain=[('id', 'in', {contacts.ids})]",
+                    'url': f"/odoo/mailing/add_to_lists/{self.id}/results",
                 }],
                 'message': " ".join(message_parts),
                 'next': {'type': 'ir.actions.act_window_close'},
