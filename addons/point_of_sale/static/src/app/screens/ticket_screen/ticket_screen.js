@@ -735,8 +735,16 @@ export class TicketScreen extends Component {
             .map((info) => info[0]);
 
         if (idsNotInCacheOrOutdated.length > 0) {
-            await this.pos.data.read("pos.order", Array.from(new Set(idsNotInCacheOrOutdated)));
+            await this._fetchNotInCachedOrOutdatedOrders(idsNotInCacheOrOutdated);
         }
+    }
+    async _fetchNotInCachedOrOutdatedOrders(idsNotInCacheOrOutdated) {
+        const data = await this.pos.data.call("pos.order", "get_ticket_screen_orders", [
+            Array.from(new Set(idsNotInCacheOrOutdated)),
+        ]);
+        const missingRecords = await this.pos.data.missingRecursive(data);
+        this.pos.models.loadData(missingRecords, [], false);
+        return data;
     }
 }
 
