@@ -28,6 +28,7 @@ export class FileInput extends Component {
         hidden: t.boolean().optional(false),
         multiUpload: t.boolean().optional(false),
         onUpload: t.function().optional(() => () => {}),
+        onWillUploadFiles: t.function().optional(),
         beforeOpen: t.function().optional(() => async () => true),
         resId: t.number().optional(),
         resModel: t.string().optional(),
