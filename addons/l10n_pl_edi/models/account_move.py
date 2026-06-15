@@ -2,8 +2,10 @@ import logging
 import re
 from xml.dom.minidom import parseString
 
+from base64 import b64decode, b64encode, urlsafe_b64encode
 from dateutil.relativedelta import relativedelta
 from lxml import etree
+from hashlib import sha256
 from stdnum.pl.nip import compact
 from decimal import Decimal
 
@@ -281,6 +283,28 @@ class AccountMove(models.Model):
         ksef_values = self._l10n_pl_edi_get_xml_values()
         xml_content = self.env['ir.qweb']._render(qweb_template.id, ksef_values)
         return "\n".join([line for line in xml_content.splitlines() if line.strip()])
+
+    def _l10n_pl_edi_generate_qr_link(self):
+        self.ensure_one()
+        if self.l10n_pl_edi_attachment_file:
+            mode = self.env['ir.config_parameter'].sudo().get_param('l10n_pl_edi_ksef.mode') or 'prod'
+            base_link = "https://qr.ksef.mf.gov.pl/invoice/" if mode == 'prod' else "https://qr-test.ksef.mf.gov.pl/invoice/"
+            return (
+                f"{base_link}"
+                f"{self.company_id.vat[2:] if self.company_id.vat[:2] == 'PL' else self.company_id.vat}/"
+                f"{self.invoice_date.strftime('%d-%m-%Y')}/"
+                f"{urlsafe_b64encode(sha256(b64decode(self.l10n_pl_edi_attachment_file)).digest()).decode()}"
+            )
+        return ""
+
+    def _l10n_pl_edi_generate_qr(self):
+        self.ensure_one()
+        return b64encode(self.env['ir.actions.report'].barcode(
+            'QR',
+            self._l10n_pl_edi_generate_qr_link(),
+            width=180,
+            height=180,
+        ))
 
     def _l10n_pl_edi_get_status_mapping(self):
         """
