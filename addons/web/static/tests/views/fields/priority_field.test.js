@@ -91,8 +91,8 @@ test("PriorityField tooltip", async () => {
 
     // check data-tooltip attribute (used by the tooltip service)
     const stars = queryAll(".o_field_widget .o_priority button.o_priority_star");
-    expect(stars[0]).toHaveAttribute("data-tooltip", "Selection: Blocked");
-    expect(stars[1]).toHaveAttribute("data-tooltip", "Selection: Done");
+    expect(stars[0]).toHaveAttribute("data-tooltip", "Set Selection: No Priority");
+    expect(stars[1]).toHaveAttribute("data-tooltip", "Set Selection: Done");
 });
 
 test("PriorityField in form view", async () => {
