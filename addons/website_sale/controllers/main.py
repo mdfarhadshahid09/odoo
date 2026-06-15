@@ -697,10 +697,28 @@ class WebsiteSale(payment_portal.PaymentPortal):
                 indent=2,
             )
         values.update(self._get_additional_shop_values(values, **post))
-
+        values["has_available_filters"] = nb_filter_sections > 0
         values["default_expand_filter_sections"] = nb_filter_sections < MAX_EXPANDED_FILTER_SECTIONS
 
         return request.render("website_sale.products", values)
+
+    @route(["/shop/product_reload"], type="jsonrpc", auth="public", website=True)
+    def shop_product_reload(
+        self, page=0, category=None, search="", min_price=0.0, max_price=0.0, tags="", **post
+    ):
+        response = self.shop(
+            page=page,
+            category=category,
+            search=search,
+            min_price=min_price,
+            max_price=max_price,
+            tags=tags,
+            **post,
+        )
+        values = response.qcontext
+        html_content = request.env["ir.ui.view"]._render_template("website_sale.products", values)
+
+        return {"count": values["search_count"], "html": str(html_content)}
 
     @route(
         [
