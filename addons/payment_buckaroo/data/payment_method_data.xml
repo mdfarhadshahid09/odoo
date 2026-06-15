@@ -446,7 +446,7 @@
 
     <record id="payment_method_wero_brand" model="payment.method">
         <field name="name">Wero</field>
-        <field name="code">wero</field>
+        <field name="code">wero_brand</field>
         <field name="active">False</field>
         <field name="sequence">1000</field>
         <field name="primary_payment_method_id" eval="ref('payment_buckaroo.payment_method_ideal')"/>

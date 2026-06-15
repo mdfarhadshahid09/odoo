@@ -162,22 +162,22 @@ class TestPaymentMethod(PaymentCommon):
         payment_utils.add_to_report(report, self.provider)
 
         # Prepare a payment method with an incompatible country.
-        invalid_country_pm = self.payment_method.copy()
+        invalid_country_pm = self.payment_method.copy({"code": "unknown_country"})
         belgium = self.env.ref("base.be")
         invalid_country_pm.supported_country_ids = [Command.set([belgium.id])]
         france = self.env.ref("base.fr")
         self.partner.country_id = france
 
         # Prepare a payment method with an incompatible currency.
-        invalid_currency_pm = self.payment_method.copy()
+        invalid_currency_pm = self.payment_method.copy({"code": "unknown_currency"})
         invalid_currency_pm.supported_currency_ids = [Command.set([self.currency_euro.id])]
 
         # Prepare a payment method without support for tokenization.
-        no_tokenization_pm = self.payment_method.copy()
+        no_tokenization_pm = self.payment_method.copy({"code": "unknown_no_token"})
         no_tokenization_pm.support_tokenization = False
 
         # Prepare a payment method without support for express checkout.
-        no_express_checkout_pm = self.payment_method.copy()
+        no_express_checkout_pm = self.payment_method.copy({"code": "unknown_no_express"})
         no_express_checkout_pm.support_express_checkout = False
 
         # Get compatible payment methods to generate their availability report.
