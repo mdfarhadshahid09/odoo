@@ -45,7 +45,24 @@ function useClickAway(callback) {
     useEarlyExternalListener(window, "pointerdown", pointerDownHandler, { capture: true });
     useEarlyExternalListener(window, "blur", blurHandler, { capture: true });
     useEarlyExternalListener(window, "popstate", navigationHandler, { capture: true });
+    if (preventIframeSelection) {
+        for (const iframeEl of document.querySelectorAll("iframe")) {
+            useEarlyExternalListener(
+                iframeEl.contentWindow,
+                "pointerdown",
+                (ev) => {
+                    // Do not start a text selection in an iframe while the popover is opened.
+                    ev.preventDefault();
+                    callback(iframeEl);
+                },
+                { capture: true, once: true }
+            );
+        }
+    }
 }
+
+// TODO In master use a parameter
+let preventIframeSelection = false;
 
 const POPOVERS = new WeakMap();
 /**
@@ -115,6 +132,7 @@ export class Popover extends Component {
         closeOnClickAway: { optional: true, type: Function },
         closeOnEscape: { optional: true, type: Boolean },
         setActiveElement: { optional: true, type: Boolean },
+        preventIframeSelection: { optional: true, type: Boolean },
 
         // Technical props
         ref: { optional: true, type: Function },
@@ -148,6 +166,7 @@ export class Popover extends Component {
         onWillDestroy(() => POPOVERS.delete(this.props.target));
 
         if (this.props.target.isConnected) {
+            preventIframeSelection = this.props.preventIframeSelection;
             useClickAway(this.onClickAway.bind(this));
 
             if (this.props.closeOnEscape) {
