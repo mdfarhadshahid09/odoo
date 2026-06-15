@@ -4,6 +4,7 @@ import { EventBus, markRaw, toRaw } from "@odoo/owl";
 import { makeContext } from "@web/core/context";
 import { Domain } from "@web/core/domain";
 import { WarningDialog } from "@web/core/errors/error_dialogs";
+import { localeCompare } from "@web/core/l10n/utils";
 import { ConnectionLostError } from "@web/core/network/rpc";
 import { shallowEqual } from "@web/core/utils/arrays";
 import { KeepLast, Mutex } from "@web/core/utils/concurrency";
@@ -700,6 +701,18 @@ export class RelationalModel extends Model {
                     );
                 }
             });
+        }
+
+        const groupByField = config.groupBy?.[0];
+        const fieldName = groupByField?.split(":")[0];
+        const field = fieldName && config.fields[fieldName];
+        if (groupByField?.includes(".") && field?.selection) {
+            const isUpper = (s) => Boolean(s && s[0] === s[0].toUpperCase());
+            groups.sort(
+                (a, b) =>
+                    isUpper(b.displayName) - isUpper(a.displayName) ||
+                    localeCompare(a.displayName, b.displayName)
+            );
         }
         config.currentGroups = { params, groups };
 
