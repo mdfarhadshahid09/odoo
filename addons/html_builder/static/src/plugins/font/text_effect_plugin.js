@@ -22,7 +22,6 @@ export class TextEffectPlugin extends Plugin {
     /** @type {import("plugins").EditorResources} */
     resources = {
         builder_actions: {
-            SetTextEffectAction,
             UpdateTextEffectAction,
         },
         toolbar_items: [
@@ -265,7 +264,11 @@ export class TextEffectPlugin extends Plugin {
         return {};
     }
     isTextEffectActive() {
-        return !!this.getTextEffect();
+        const textEffectEl = this.getTextEffect();
+        if (!textEffectEl) {
+            return false;
+        }
+        return !!Object.keys(JSON.parse(textEffectEl.dataset.textEffect || "{}")).length;
     }
     isTextEffectDisabled() {
         return 2 <= this.dependencies.selection.getTargetedNodes().size;
@@ -277,54 +280,46 @@ export class TextEffectPlugin extends Plugin {
     }
 }
 
-export class SetTextEffectAction extends BuilderAction {
-    static id = "setTextEffect";
-
-    apply({ editingElement, value }) {
-        editingElement.dataset.textEffect = value;
-        TextEffectUtil.applyConfiguredEffects(editingElement);
-    }
-}
-
 export class UpdateTextEffectAction extends BuilderAction {
     static id = "updateTextEffect";
 
-    getValue({ editingElement, params: { mainParam: variable } }) {
-        const jsonText = editingElement.dataset.textEffect;
-        if (jsonText) {
-            const json = JSON.parse(jsonText);
-            let value = json[variable] || TextEffectUtil.defaults[variable];
-            if (variable.toLowerCase().endsWith("color")) {
-                value = TextEffectUtil.getActualColor(value, this.document);
-            }
-            if (variable === "toggleShadow") {
-                return Object.keys(json).some((key) => key.startsWith("shadow")) ? "toggle" : false;
-            }
-            return value;
+    getValue({ editingElement, params: { mainParam: variable, shadowIndex = 0 } }) {
+        const json = JSON.parse(editingElement.dataset.textEffect || "{}");
+        if (variable === "toggleShadow") {
+            return TextEffectUtil.getShadowCount(json) ? "toggle" : false;
         }
-    }
-    isApplied({ editingElement, params: { mainParam: variable }, value }) {
-        return this.getValue({ editingElement, params: { mainParam: variable } }) === value;
-    }
-    apply({ editingElement, params: { mainParam: variable }, value }) {
-        const jsonText = editingElement.dataset.textEffect;
-        let json = {};
-        if (jsonText) {
-            json = JSON.parse(jsonText);
+        let value;
+        if (TextEffectUtil.isShadowParam(variable)) {
+            value =
+                TextEffectUtil.getShadows(json)[shadowIndex]?.[variable] ||
+                TextEffectUtil.defaults[variable];
+        } else {
+            value = json[variable] || TextEffectUtil.defaults[variable];
         }
-        if (value && value !== TextEffectUtil.defaults[variable]) {
-            if (variable === "toggleShadow") {
-                if (this.getValue({ editingElement, params: { mainParam: "toggleShadow" } })) {
-                    delete json.shadowColor;
-                    delete json.shadowBlur;
-                    delete json.shadowOffsetX;
-                    delete json.shadowOffsetY;
-                } else {
-                    json.shadowBlur = "2px";
-                }
+        if (variable.toLowerCase().endsWith("color")) {
+            value = TextEffectUtil.getActualColor(value, this.document);
+        }
+        return value;
+    }
+    isApplied({ editingElement, params, value }) {
+        return this.getValue({ editingElement, params }) === value;
+    }
+    apply({ editingElement, params: { mainParam: variable, shadowIndex = 0 }, value }) {
+        const json = JSON.parse(editingElement.dataset.textEffect || "{}");
+        if (variable === "toggleShadow") {
+            if (this.getValue({ editingElement, params: { mainParam: "toggleShadow" } })) {
+                delete json.shadows;
+            } else {
+                TextEffectUtil.setShadowParam(json, "shadowBlur", 0, "2px");
+            }
+        } else if (value && value !== TextEffectUtil.defaults[variable]) {
+            if (TextEffectUtil.isShadowParam(variable)) {
+                TextEffectUtil.setShadowParam(json, variable, shadowIndex, value);
             } else {
                 json[variable] = value;
             }
+        } else if (TextEffectUtil.isShadowParam(variable)) {
+            TextEffectUtil.deleteShadowParam(json, variable, shadowIndex);
         } else {
             delete json[variable];
         }
