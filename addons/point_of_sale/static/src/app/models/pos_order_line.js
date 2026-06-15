@@ -438,6 +438,17 @@ export class PosOrderline extends PosOrderlineAccounting {
     get prepQty() {
         return this.prep_line_ids?.reduce((sum, pl) => sum + pl.quantity - pl.cancelled, 0) ?? 0;
     }
+
+    isServiceFeeApplicable() {
+        return !this.isTipLine() && !this.isServiceFeeLine();
+    }
+    isServiceFeeLine() {
+        const serviceFeeProductIds = this.models["pos.preset"]
+            .getAll()
+            .map((preset) => preset.service_fee_product_id?.id)
+            .filter(Boolean);
+        return serviceFeeProductIds.includes(this.product_id?.id);
+    }
 }
 
 registry.category("pos_available_models").add(PosOrderline.pythonModel, PosOrderline);

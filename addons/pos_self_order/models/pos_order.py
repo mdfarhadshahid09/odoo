@@ -249,6 +249,8 @@ class PosOrder(models.Model):
                 self._compute_combo_price(line)
             elif line.product_id == self.preset_id.delivery_product_id:
                 self._compute_line_price(line, price=self.preset_id.delivery_product_price)
+            elif line.product_id == self.preset_id.service_fee_product_id:
+                self._compute_service_fee_price(line)
             elif not line.combo_parent_id:
                 self._compute_line_price(line)
 
@@ -275,6 +277,45 @@ class PosOrder(models.Model):
         taxes = tax_ids_after_fiscal_position.compute_all(price, self.currency_id, line.qty, product=product, partner=self.partner_id)
         line.price_subtotal = taxes['total_excluded']
         line.price_subtotal_incl = taxes['total_included']
+
+    def _compute_service_fee_price(self, service_fee_line):
+        preset = self.preset_id
+        if not preset.service_fee:
+            service_fee_line.price_unit = 0
+            return
+
+        applicable_lines = self.lines.filtered(lambda line: line.product_id != preset.service_fee_product_id)
+        if not applicable_lines:
+            service_fee_line.price_unit = 0
+            return
+
+        if preset.service_fee_type == 'fixed':
+            price_unit = preset.service_fee_amount
+        else:  # percent
+            def grouping_function(base_line):
+                return {'product_id': preset.service_fee_product_id}
+
+            base_lines = [line._prepare_base_line_for_taxes_computation() for line in applicable_lines]
+            if preset.service_fee_based_on == 'pre_discount':
+                for bl in base_lines:
+                    bl['discount'] = 0
+            self.env['account.tax']._add_tax_details_in_base_lines(base_lines, self.company_id)
+            self.env['account.tax']._round_base_lines_tax_details(base_lines, self.company_id)
+            reduced = self.env['account.tax']._reduce_base_lines_to_target_amount(
+                base_lines,
+                self.company_id,
+                preset.service_fee_type,
+                preset.service_fee_amount * 100,
+                grouping_function=grouping_function,
+            )
+            price_unit = sum(bl['price_unit'] for bl in reduced)
+
+        service_fee_line.price_unit = price_unit
+        service_fee_line.tax_ids = service_fee_line.product_id.taxes_id._filter_taxes_by_company(self.company_id)
+        tax_ids = self.fiscal_position_id.map_tax(service_fee_line.tax_ids)
+        taxes = tax_ids.compute_all(price_unit, self.currency_id, 1, product=service_fee_line.product_id, partner=self.partner_id)
+        service_fee_line.price_subtotal = taxes['total_excluded']
+        service_fee_line.price_subtotal_incl = taxes['total_included']
 
     def _compute_combo_price(self, parent_line):
         """
