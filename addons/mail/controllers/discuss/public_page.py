@@ -108,16 +108,17 @@ class PublicPageController(http.Controller):
             return request.redirect(f"/odoo/action-mail.action_discuss?active_id={channel.id}")
         return self._response_discuss_public_template(store, channel)
 
-    def _response_discuss_public_template(self, store: Store, channel):
+    def _response_discuss_public_template(self, store: Store, channel=None):
         store.add_global_values(
             companyName=request.env.company.name,
             inPublicPage=True,
         )
-        store.add(channel, "_store_channel_fields")
-        store.add_model_values(
-            "DiscussApp",
-            lambda res: res.one("thread", [], as_thread=True, value=channel),
-        )
+        if channel:
+            store.add(channel, "_store_channel_fields")
+            store.add_model_values(
+                "DiscussApp",
+                lambda res: res.one("thread", [], as_thread=True, value=channel),
+            )
         return request.render(
             "mail.discuss_public_channel_template",
             {
